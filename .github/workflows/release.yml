@@ -2,7 +2,7 @@ name: Verify and publish signed APK
 on:
   push:
     branches: [main]
-    paths: ['dist/Dump.apk', '.github/workflows/release.yml']
+    paths: ['dist/Dump.apk']
 permissions:
   contents: write
 jobs:
@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 2
       - name: Check signer, alignment and package
         run: |
           set -euo pipefail
@@ -33,7 +34,15 @@ jobs:
       - name: Prepare Android 15 virtual device
         run: bash tests/device.sh prepare
       - name: Test save and install over the signed app on Android 15
-        run: SIGNED_APK=dist/Dump.apk timeout 300 bash tests/device.sh test
+        run: |
+          if git cat-file -e HEAD^:dist/Dump.apk 2>/dev/null; then
+            git show HEAD^:dist/Dump.apk > /tmp/previous.apk
+            bt="$ANDROID_HOME/build-tools/35.0.0"
+            "$bt/apksigner" verify --print-certs /tmp/previous.apk | grep -Fx "Signer #1 certificate SHA-256 digest: $(cat signing.sha256)"
+            code() { "$bt/aapt2" dump badging "$1" | sed -n "s/^package:.*versionCode='\\([0-9]*\\)'.*/\\1/p"; }
+            test "$(code dist/Dump.apk)" -gt "$(code /tmp/previous.apk)"
+          fi
+          SIGNED_APK=dist/Dump.apk timeout 300 bash tests/device.sh test
       - uses: actions/upload-artifact@v4
         if: always()
         with:
