@@ -48,10 +48,17 @@ public class MainActivity extends Activity {
     GradientDrawable round(int color,float r){
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(r));return d;
     }
+    Typeface bodyFont,labelFont;
+    Typeface smallFont(int weight){
+        Typeface face=new Typeface.Builder(getAssets(),"PretendardVariable.ttf")
+            .setFontVariationSettings("'wght' "+weight).setWeight(weight).build();
+        return face!=null?face:Typeface.create(weight>=600?"sans-serif-medium":"sans-serif",Typeface.NORMAL);
+    }
     TextView text(String s,float size,int color,boolean bold){
         TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);
-        t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));
-        t.setLetterSpacing(-.025f);t.setIncludeFontPadding(false);t.setGravity(Gravity.CENTER_VERTICAL);
+        if(size<20)t.setTypeface(bold?labelFont:bodyFont);
+        else t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));
+        t.setLetterSpacing(size<20?-.012f:-.025f);t.setIncludeFontPadding(false);t.setGravity(Gravity.CENTER_VERTICAL);
         return t;
     }
     void gap(LinearLayout l,int n){l.addView(new Space(this),lp(MATCH,dp(n)));}
@@ -148,6 +155,7 @@ public class MainActivity extends Activity {
     android.animation.ValueAnimator glide;
     public void onCreate(Bundle state){
         palette();super.onCreate(state);
+        bodyFont=smallFont(460);labelFont=smallFont(625);
         db=new Records(this);
         draft=getPreferences(0).getString("draft","");
         if(state!=null){tab=state.getInt("tab");selected=LocalDate.parse(state.getString("selected"));draft=state.getString("draft","");}
@@ -391,39 +399,32 @@ public class MainActivity extends Activity {
         parent.addView(l,lp(MATCH,WRAP));line(parent);
     }
     void calendar(){
-        LinearLayout bar=box(true);
+        LinearLayout bar=box(true),agenda=box(false);
         bar.addView(text(selected.getYear()+"년 "+selected.getMonthValue()+"월",24,INK,true),flex());
-        bar.addView(action("오늘",BLUE,()->{selected=today;render(true);}));
-        for(int step:new int[]{-1,1})bar.addView(icon(step<0?"이전":"다음",INK,22,()->{selected=selected.plusMonths(step);render(true);}),lp(dp(44),dp(48)));
-        body.addView(bar,lp(MATCH,WRAP));gap(body,12);
         LocalDate first=selected.withDayOfMonth(1);Set<LocalDate> days=new HashSet<>();
         for(Item i:db.read("saved=0 AND day>=? AND day<?","day",first.toString(),first.plusMonths(1).toString()))days.add(i.day);
-        int offset=first.getDayOfWeek().getValue()%7;
-        for(int r=-1;r<(offset+first.lengthOfMonth()+6)/7;r++){
-            LinearLayout week=box(true);
-            for(int col=0;col<7;col++){
-                int day=r*7+col-offset+1;
-                LocalDate date=first.plusDays(day-1);boolean visible=day>0&&day<=first.lengthOfMonth();
-                boolean active=selected.equals(date);int color=active?WHITE:today.equals(date)?BLUE:col==0?(dark?0xffffa8b1:0xffb32948):INK;
-                TextView cell=text(r<0?"일월화수목금토".substring(col,col+1):visible?""+day:"",r<0?13:16,r<0?MUTED:color,active||today.equals(date));
-                cell.setGravity(Gravity.CENTER);
-                FrameLayout tile=new FrameLayout(this);tile.addView(cell);
-                if(visible){
-                    if(active)tile.setBackground(round(FILL,16));
-                    if(days.contains(date)){
-                        View dot=new View(this);dot.setBackground(round(active?WHITE:BLUE,3));dot.setTranslationY(dp(16));
-                        tile.addView(dot,new FrameLayout.LayoutParams(dp(4),dp(4),Gravity.CENTER));
-                    }
-                    tap(tile,()->{selected=date;render(false);});
-                }
-                week.addView(tile,new LinearLayout.LayoutParams(0,dp(r<0?28:44),1));
-            }
-            body.addView(week,lp(MATCH,WRAP));
-        }
-        section(selected.format(dateFmt),"");
+        DayGrid grid=new DayGrid(this,selected,false,days,day->{
+            selected=day;showAgenda(agenda,true);
+        });
+        bar.addView(action("오늘",BLUE,()->{
+            if(YearMonth.from(today).equals(YearMonth.from(selected)))grid.select(today);
+            else{selected=today;render(true);}
+        }));
+        for(int step:new int[]{-1,1})bar.addView(icon(step<0?"이전":"다음",INK,22,()->{
+            selected=selected.plusMonths(step);render(true);
+        }),lp(dp(44),dp(48)));
+        body.addView(bar,lp(MATCH,WRAP));gap(body,12);
+        body.addView(grid,lp(MATCH,WRAP));gap(body,20);
+        body.addView(agenda,lp(MATCH,WRAP));showAgenda(agenda,false);
+    }
+    void showAgenda(LinearLayout agenda,boolean animate){
+        agenda.removeAllViews();
+        TextView heading=text(selected.format(dateFmt),21,INK,true);pad(heading,4,2);
+        agenda.addView(heading,lp(MATCH,WRAP));gap(agenda,4);
         List<Item> items=onDay(selected);
-        if(items.isEmpty())empty(body,"이 날짜에 기록을 추가해보세요.");
-        for(Item i:items)row(body,i,false,null);
+        if(items.isEmpty())empty(agenda,"이 날짜에 기록을 추가해보세요.");
+        for(Item i:items)row(agenda,i,false,null);
+        if(animate&&android.animation.ValueAnimator.areAnimatorsEnabled())enter(agenda,5);
     }
     MotionSheet sheet(LinearLayout content){
         MotionSheet d=new MotionSheet(this,content);
@@ -453,7 +454,7 @@ public class MainActivity extends Activity {
         },6000);
     }
     EditText field(String hint,String initial){
-        EditText e=new EditText(this);e.setTextSize(17);e.setTextColor(INK);e.setHintTextColor(MUTED);
+        EditText e=new EditText(this);e.setTypeface(bodyFont);e.setLetterSpacing(-.012f);e.setTextSize(17);e.setTextColor(INK);e.setHintTextColor(MUTED);
         e.setBackground(round(FIELD,16));e.setHint(hint);e.setText(initial);pad(e,14,13);e.setSelection(initial.length());return e;
     }
     void keyboard(EditText e){

@@ -137,42 +137,19 @@ final class GlassPrompt {
         LinearLayout calendar=a.box(false);
         calendar.setBackground(a.round(a.FIELD,20));a.pad(calendar,7,6);
         p.stack.addView(calendar,a.lp(MATCH,WRAP));
-        class Month {
-            LocalDate value=initial;
-            void draw(){
-                calendar.removeAllViews();
-                LinearLayout nav=a.box(true);
-                nav.addView(a.icon("이전",a.BLUE,20,()->{value=value.minusMonths(1);draw();}),a.lp(a.dp(43),a.dp(44)));
-                TextView month=a.text(value.getYear()+"년 "+value.getMonthValue()+"월",16,a.INK,true);
-                month.setGravity(Gravity.CENTER);
-                a.pad(month,1,1);nav.addView(month,a.flex());
-                nav.addView(a.icon("다음",a.BLUE,20,()->{value=value.plusMonths(1);draw();}),a.lp(a.dp(43),a.dp(44)));
-                calendar.addView(nav,a.lp(MATCH,WRAP));
-                LocalDate first=value.withDayOfMonth(1);int offset=first.getDayOfWeek().getValue()%7;
-                for(int week=-1;week<6;week++){
-                    LinearLayout row=a.box(true);
-                    for(int c=0;c<7;c++){
-                        int n=week*7+c+1-offset;
-                        boolean valid=n>0&&n<=first.lengthOfMonth();
-                        boolean selected=valid&&n==value.getDayOfMonth();
-                        boolean today=valid&&first.withDayOfMonth(n).equals(a.today);
-                        String label=week<0?"일월화수목금토".substring(c,c+1):valid?""+n:"";
-                        TextView cell=a.text(label,week<0?12:15,selected?WHITE:today?a.BLUE:week<0?a.MUTED:a.INK,selected||today);
-                        cell.setGravity(Gravity.CENTER);
-                        if(selected||today)cell.setBackground(a.round(selected?a.FILL:a.PALE,18));
-                        if(valid){
-                            cell.setSelected(selected);
-                            a.tap(cell,()->{value=first.withDayOfMonth(n);draw();});
-                        }
-                        row.addView(cell,new LinearLayout.LayoutParams(0,a.dp(week<0?26:38),1));
-                    }
-                    calendar.addView(row,a.lp(MATCH,WRAP));
-                }
-            }
-        }
-        Month m=new Month();m.draw();
-        p.stack.addView(a.action("오늘",a.BLUE,()->{m.value=LocalDate.now();m.draw();}),a.lp(MATCH,WRAP));
-        p.buttons("적용",()->{p.dialog.dismiss();accept.accept(m.value);});
+        LocalDate[] chosen={initial};
+        LinearLayout nav=a.box(true);
+        TextView month=a.text(initial.getYear()+"년 "+initial.getMonthValue()+"월",16,a.INK,true);
+        month.setGravity(Gravity.CENTER);
+        DayGrid grid=new DayGrid(a,initial,true,java.util.Collections.emptySet(),d->{
+            chosen[0]=d;month.setText(d.getYear()+"년 "+d.getMonthValue()+"월");
+        });
+        nav.addView(a.icon("이전",a.BLUE,20,()->grid.select(chosen[0].minusMonths(1))),a.lp(a.dp(43),a.dp(44)));
+        nav.addView(month,a.flex());
+        nav.addView(a.icon("다음",a.BLUE,20,()->grid.select(chosen[0].plusMonths(1))),a.lp(a.dp(43),a.dp(44)));
+        calendar.addView(nav,a.lp(MATCH,WRAP));calendar.addView(grid,a.lp(MATCH,WRAP));
+        p.stack.addView(a.action("오늘",a.BLUE,()->grid.select(LocalDate.now())),a.lp(MATCH,WRAP));
+        p.buttons("적용",()->{p.dialog.dismiss();accept.accept(chosen[0]);});
         p.dialog.show();
     }
 }

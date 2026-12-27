@@ -210,7 +210,14 @@ PYROW
   sleep 1
   dump_ui /tmp/restored.xml
   grep -q '돌보러 가기' /tmp/restored.xml
+  click_label '캘린더'
+  click_label '14'
+  click_label '15'
+  adb exec-out screencap -p > calendar.png
+  dump_ui /tmp/calendar.xml
+  grep -q '월 15일' /tmp/calendar.xml
   click_label '빠른 기록'
+  sleep 1
   adb shell input text 4256
   sleep 1
   if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent BACK; sleep 1; fi

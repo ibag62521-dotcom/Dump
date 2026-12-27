@@ -1,0 +1,151 @@
+package app.isol.dump;
+
+import android.animation.*;
+import android.graphics.*;
+import android.view.*;
+import android.widget.*;
+import java.time.*;
+import java.util.*;
+import java.util.function.Consumer;
+import java.time.format.DateTimeFormatter;
+
+// One indicator under real, accessible day cells. Only the date and agenda change on a tap.
+final class DayGrid extends ViewGroup {
+    private final MainActivity a;
+    private final boolean compact;
+    private final Set<LocalDate> marked;
+    private final Consumer<LocalDate> onPick;
+    private final int head,row;
+    private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF bounds=new RectF();
+    private final DateTimeFormatter full=DateTimeFormatter.ofPattern("yyyy년 M월 d일 EEEE",Locale.KOREAN);
+    private final TextView[] numbers=new TextView[32];
+    private int offset,count,rows;
+    private LocalDate value;
+    private float cx,cy,stretch,opacity=1;
+    private ValueAnimator travel;
+    private Shader glass;
+    DayGrid(MainActivity host,LocalDate day,boolean small,Set<LocalDate> markedDays,Consumer<LocalDate> listener){
+        super(host);a=host;compact=small;marked=markedDays;onPick=listener;
+        head=a.dp(small?26:28);row=a.dp(small?38:44);
+        setWillNotDraw(false);
+        month(day);
+    }
+    private int color(int n){
+        if(value.withDayOfMonth(n).equals(a.today))return a.BLUE;
+        return (offset+n-1)%7==0?(a.dark?0xffffacb5:0xffb32948):a.INK;
+    }
+    private void month(LocalDate day){
+        stop();
+        value=day;
+        removeAllViews();Arrays.fill(numbers,null);
+        offset=day.withDayOfMonth(1).getDayOfWeek().getValue()%7;
+        count=day.lengthOfMonth();rows=compact?6:(offset+count+6)/7;
+        for(int c=0;c<7;c++){
+            TextView v=a.text("일월화수목금토".substring(c,c+1),compact?12:13,a.MUTED,false);
+            v.setGravity(Gravity.CENTER);addView(v);
+        }
+        for(int n=1;n<=count;n++){
+            LocalDate d=value.withDayOfMonth(n);
+            boolean active=d.equals(value);
+            TextView v=numbers[n]=a.text(""+n,compact?15:16,active?MainActivity.WHITE:color(n),active||d.equals(a.today));
+            v.setGravity(Gravity.CENTER);v.setSelected(active);
+            v.setContentDescription(d.format(full)+(marked.contains(d)?", 기록 있음":""));
+            v.setOnClickListener(view->select(d));
+            addView(v);
+        }
+        requestLayout();
+    }
+    protected void onMeasure(int w,int h){
+        int width=MeasureSpec.getSize(w);
+        setMeasuredDimension(width,resolveSize(head+rows*row,h));
+        for(int n=0;n<getChildCount();n++)getChildAt(n).measure(
+            MeasureSpec.makeMeasureSpec(width/7,MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(n<7?head:row,MeasureSpec.EXACTLY));
+    }
+    protected void onLayout(boolean changed,int l,int t,int r,int b){
+        int w=r-l;
+        for(int n=0;n<getChildCount();n++){
+            int index=n<7?n:offset+n-7;
+            int col=index%7,y=n<7?0:head+row*(index/7);
+            getChildAt(n).layout(col*w/7,y,(col+1)*w/7,y+(n<7?head:row));
+        }
+        if(changed||travel==null){
+            stop();
+            TextView selected=numbers[value.getDayOfMonth()];
+            cx=x(selected);cy=y(selected);
+            glass=new LinearGradient(0,-row*.48f,0,row*.48f,
+                a.dark?0xff4383f5:0xff357cff,a.FILL,Shader.TileMode.CLAMP);
+        }
+    }
+    private static float x(View v){return (v.getLeft()+v.getRight())*.5f;}
+    private static float y(View v){return (v.getTop()+v.getBottom())*.5f;}
+    private void stop(){
+        if(travel!=null){travel.removeAllListeners();travel.cancel();travel=null;}
+        stretch=0;opacity=1;
+    }
+    protected void onDetachedFromWindow(){stop();super.onDetachedFromWindow();}
+    void select(LocalDate target){
+        if(target.equals(value))return;
+        if(!YearMonth.from(value).equals(YearMonth.from(target))){
+            int side=target.isAfter(value)?1:-1;
+            month(target);onPick.accept(target);
+            animate().cancel();setTranslationX(a.dp(10)*side);setAlpha(.7f);
+            animate().translationX(0).alpha(1).setDuration(210).setInterpolator(MainActivity.ease).start();
+            return;
+        }
+        stop();
+        int old=value.getDayOfMonth(),next=target.getDayOfMonth();
+        numbers[old].setSelected(false);
+        numbers[old].setTextColor(color(old));
+        numbers[old].setTypeface(value.equals(a.today)?a.labelFont:a.bodyFont);
+        value=target;
+        TextView cell=numbers[next];
+        cell.setSelected(true);cell.setTypeface(a.labelFont);
+        onPick.accept(value);
+        float x0=cx,y0=cy,x1=x(cell),y1=y(cell);
+        float distance=(float)Math.hypot(x1-x0,y1-y0);
+        if(!ValueAnimator.areAnimatorsEnabled()||distance<1||getWidth()==0){
+            cx=x1;cy=y1;cell.setTextColor(MainActivity.WHITE);invalidate();return;
+        }
+        // For larger jumps fade through the intervening days instead of sweeping over their text.
+        boolean far=distance>row*1.85f;
+        int idle=color(next);
+        travel=ValueAnimator.ofFloat(0,1);
+        travel.setDuration(far?255:225);
+        travel.setInterpolator(new android.view.animation.LinearInterpolator());
+        travel.addUpdateListener(anim->{
+            float t=anim.getAnimatedFraction();
+            float p=Impact.smooth(t);
+            cx=x0+(x1-x0)*p;cy=y0+(y1-y0)*p;
+            float arc=4*p*(1-p);
+            stretch=far?-.16f*arc:.065f*arc;
+            opacity=far?1-.88f*arc:1;
+            cell.setTextColor(p>.56f?MainActivity.WHITE:idle);
+            invalidate();
+        });
+        travel.addListener(new AnimatorListenerAdapter(){
+            public void onAnimationEnd(Animator anim){travel=null;cell.setTextColor(MainActivity.WHITE);}
+        });
+        travel.start();
+    }
+    protected void onDraw(Canvas canvas){
+        super.onDraw(canvas);
+        float radius=Math.min(row*.465f,getWidth()/15f);
+        float corner=radius*.82f;
+        canvas.save();canvas.translate(cx,cy);canvas.scale(1+stretch,1-Math.abs(stretch)*.55f);
+        bounds.set(-radius,-radius,radius,radius);
+        paint.setStyle(Paint.Style.FILL);paint.setShader(glass);paint.setAlpha((int)(255*opacity));
+        canvas.drawRoundRect(bounds,corner,corner,paint);
+        paint.setShader(null);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1,a.dp(.7f)));
+        paint.setColor(0x4cffffff);paint.setAlpha((int)(76*opacity));
+        canvas.drawRoundRect(bounds,corner,corner,paint);canvas.restore();
+        paint.setStyle(Paint.Style.FILL);
+        for(LocalDate d:marked){
+            TextView v=numbers[d.getDayOfMonth()];
+            if(v==null)continue;
+            paint.setColor(d.equals(value)&&Math.abs(cx-x(v))<radius*.6f&&Math.abs(cy-y(v))<radius*.6f?MainActivity.WHITE:a.BLUE);
+            canvas.drawCircle(x(v),y(v)+Math.min(a.dp(14),radius*.76f),a.dp(2),paint);
+        }
+    }
+}
