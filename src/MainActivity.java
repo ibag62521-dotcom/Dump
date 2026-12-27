@@ -169,7 +169,9 @@ public class MainActivity extends Activity {
         LinearLayout header=box(true);pad(header,3,1);
         TextView logo=text("Dump",34,BLUE,true);logo.setTypeface(Typeface.create("sans-serif-black",0));logo.setLetterSpacing(-.052f);
         header.addView(logo);Symbol star=new Symbol(this,"별",BLUE);star.setTranslationY(-dp(12));header.addView(star,lp(dp(15),dp(15)));
-        header.addView(new Space(this),flex());header.addView(icon("화면 모드",INK,24,this::appearance),lp(dp(48),dp(48)));header.addView(icon("검색",INK,26,this::search),lp(dp(48),dp(48)));
+        header.addView(new Space(this),flex());
+        header.addView(icon("알림 설정",INK,24,this::defaults),lp(dp(46),dp(48)));
+        header.addView(icon("화면 모드",INK,24,this::appearance),lp(dp(48),dp(48)));header.addView(icon("검색",INK,26,this::search),lp(dp(48),dp(48)));
         screen.addView(header,lp(MATCH,WRAP));
         scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         body=box(false);scroll.addView(body,new ScrollView.LayoutParams(MATCH,WRAP));
@@ -185,7 +187,8 @@ public class MainActivity extends Activity {
         nav.addOnLayoutChangeListener((v,l,t,r,b,a,c,d,e)->{if(r-l!=d-a)moveTab(false);});
         indicator=new View(this);GradientDrawable pill=round(PALE,30);pill.setStroke(dp(1),dark?0x7292caff:0xcaffffff);indicator.setBackground(pill);nav.addView(indicator,new FrameLayout.LayoutParams(1,MATCH));
         drawTabs();render(false);
-        if(state==null&&Intent.ACTION_SEND.equals(getIntent().getAction())){
+        if(state==null&&Alerts.OPEN.equals(getIntent().getAction()))openReminder(getIntent());
+        else if(state==null&&Intent.ACTION_SEND.equals(getIntent().getAction())){
             String shared=getIntent().getStringExtra(Intent.EXTRA_TEXT);
             if(shared!=null)root.post(()->edit(null,appendDraft(shared)));
         }else if(state!=null&&state.getBoolean("editing"))root.post(()->edit(null,draft));
@@ -225,7 +228,63 @@ public class MainActivity extends Activity {
         super.onSaveInstanceState(state);state.putInt("tab",tab);state.putString("selected",selected.toString());
         state.putString("draft",activeInput==null?draft:activeInput.getText().toString());state.putBoolean("editing",activeInput!=null);
     }
-    protected void onResume(){super.onResume();if(!today.equals(LocalDate.now())){today=LocalDate.now();render(false);}}
+    AlertSheet alertSheet;
+    void defaults(){
+        alertSheet=new AlertSheet(this,null,"",value->{
+            Alerts.prefs(this).edit().putString("defaults",value).apply();
+            for(Item i:db.read("rule='' AND time<>'' AND type IN (1,2)","id")){
+                i.fire=Alerts.next(this,i,System.currentTimeMillis());
+                if(!new Reminder(value).enabled){i.later=0;Alerts.clear(this,i.id);}
+                db.times(i);
+            }
+            Alerts.arm(db);
+            if(new Reminder(value).enabled)askNotifications();
+            toast("기본 알림 설정을 저장했어요.");
+        });
+    }
+    void askNotifications(){
+        if(Alerts.allowed(this))return;
+        if(android.os.Build.VERSION.SDK_INT>=33&&(!Alerts.prefs(this).getBoolean("asked",false)||shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS"))){
+            Alerts.prefs(this).edit().putBoolean("asked",true).apply();
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},42);
+        }else toast("상단 종 모양에서 알림을 허용해 주세요.");
+    }
+    void afterSave(Item i){
+        if(i.fire<=0)return;
+        if(!Alerts.allowed(this))askNotifications();
+        else if(!Alerts.exact(this))toast("정확한 알림은 상단 종 모양에서 허용해 주세요.");
+        else if(getSystemService(NotificationManager.class).getNotificationChannel(Alerts.channel(this,Alerts.rule(this,i.rule))).getImportance()==NotificationManager.IMPORTANCE_NONE)
+            toast("기기 알림 카테고리가 꺼져 있어요.");
+    }
+    public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==42){
+            Alerts.refresh(db,false);
+            if(alertSheet!=null)alertSheet.status();
+            if(!Alerts.allowed(this))toast("알림이 꺼져 있어요. 상단 종 모양에서 변경할 수 있어요.");
+            else if(!Alerts.exact(this))toast("정확한 알림은 상단 종 모양에서 허용해 주세요.");
+        }
+    }
+    void openReminder(Intent intent){
+        long id=intent.getLongExtra("note",0);
+        if(id==0)return;
+        root.post(()->{
+            if(isFinishing()||isDestroyed())return;
+            Item i=db.find(id);
+            if(i!=null)edit(i,"");
+        });
+    }
+    protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        if(Alerts.OPEN.equals(intent.getAction()))openReminder(intent);
+    }
+    protected void onResume(){
+        super.onResume();
+        Alerts.refresh(db,false);
+        if(alertSheet!=null)alertSheet.status();
+        if(!today.equals(LocalDate.now()))today=LocalDate.now();
+        if(dialogs.isEmpty())render(false);
+    }
     protected void onStop(){
         if(activeInput!=null)remember(activeInput.getText().toString());
         super.onStop();
@@ -426,7 +485,7 @@ public class MainActivity extends Activity {
         };
         watch(q,find);find.run();keyboard(q);
     }
-    void review(Pair pair,Item old,LocalDate date,Dialog parent){
+    void review(Pair pair,Item old,LocalDate date,Dialog parent,String rule){
         LinearLayout list=box(false),bar=box(true);
         bar.addView(text("일정 2개 확인",22,INK,true),flex());
         list.addView(bar,lp(MATCH,WRAP));
@@ -485,11 +544,11 @@ public class MainActivity extends Activity {
                 Item row=rows[i];row.day=date;row.type=EVENT;row.time=times[i];
                 row.title=names[i].getText().toString().trim();
                 if(row.title.isEmpty()){names[i].setError("일정 이름을 입력하세요.");return;}
-                row.saved=old!=null&&old.saved;
+                row.saved=old!=null&&old.saved;row.rule=rule;
             }
             if(old!=null)rows[0].id=old.id;
             db.savePair(rows[0],rows[1]);if(tab==3)selected=date;
-            if(old==null)finishDraft();d.dismiss();parent.dismiss();render(true);toast("일정 2개를 저장했어요.");
+            if(old==null)finishDraft();d.dismiss();parent.dismiss();render(true);toast("일정 2개를 저장했어요.");afterSave(rows[0].fire>0?rows[0]:rows[1]);
         });
         confirm.setBackground(round(FILL,26));list.addView(confirm,lp(MATCH,dp(52)));
     }
@@ -512,6 +571,13 @@ public class MainActivity extends Activity {
         segments.addView(choice,new FrameLayout.LayoutParams(MATCH,WRAP));
         panel.addView(segments,lp(MATCH,WRAP));gap(panel,9);
         panel.addView(when,lp(MATCH,WRAP));
+        LinearLayout alarm=box(true);alarm.setBackground(round(FIELD,18));pad(alarm,13,4);
+        alarm.addView(new Symbol(this,"알림 설정",BLUE),lp(dp(20),dp(20)));
+        TextView alarmLabel=text("알림",15,INK,true);pad(alarmLabel,8,6);alarm.addView(alarmLabel);
+        TextView alarmSummary=text("",14,BLUE,true);alarmSummary.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);pad(alarmSummary,4,6);
+        alarm.addView(alarmSummary,flex());
+        alarm.addView(new Symbol(this,"다음",MUTED),lp(dp(16),dp(16)));alarm.setMinimumHeight(dp(48));
+        panel.addView(alarm,lp(MATCH,WRAP));
         EditText price=field("금액 (원)",item.cost==0?"":""+item.cost);price.setInputType(InputType.TYPE_CLASS_NUMBER);
         panel.addView(price,lp(MATCH,WRAP));gap(panel,9);
         TextView preview=text("",14,MUTED,false);pad(preview,3,6);preview.setMaxLines(3);preview.setEllipsize(TextUtils.TruncateAt.END);
@@ -532,7 +598,17 @@ public class MainActivity extends Activity {
         class Editor {
             int type=item.type;
             LocalDate date=fresh?base:item.day;
-            String clock=item.time;
+            String clock=item.time,rule=item.rule;
+            void settings(){
+                if(clock.isEmpty()&&proposal==null){
+                    LocalTime t=LocalTime.now().plusHours(1);
+                    new TimePickerDialog(MainActivity.this,(v,h,m)->{
+                        clock=LocalTime.of(h,m).toString();manualTime=true;update();settings();
+                    },t.getHour(),t.getMinute(),true).show();
+                    return;
+                }
+                alertSheet=new AlertSheet(MainActivity.this,dialog,rule,value->{rule=value;update();});
+            }
             boolean fixed=!fresh,manualDay=!fresh,manualTime=!fresh,manualCost=!fresh,writing;
             Parser parsed;
             Pair proposal;
@@ -590,6 +666,11 @@ public class MainActivity extends Activity {
                 when.addView(day,flex());
                 proposal=type!=EVENT?null:parsed.pair!=null?parsed.pair:fresh?null:Parser.recover(clock,input.getText().toString().trim());
                 split.setVisibility(!fresh&&proposal!=null?View.VISIBLE:View.GONE);
+                alarm.setVisibility(type==EVENT||type==TASK?View.VISIBLE:View.GONE);
+                Reminder config=Alerts.rule(MainActivity.this,rule);
+                String status=clock.isEmpty()&&proposal==null?"시간 선택":config.summary();
+                if(config.enabled&&(!clock.isEmpty()||proposal!=null)&&!Alerts.allowed(MainActivity.this))status="권한 필요 · "+status;
+                alarmSummary.setText(status);
                 if(proposal==null&&(type==EVENT||type==TASK)){
                     when.addView(action(clock.isEmpty()?"시간 추가":clock,BLUE,()->{
                         LocalTime time=clock.isEmpty()?LocalTime.now():LocalTime.parse(clock);
@@ -612,33 +693,33 @@ public class MainActivity extends Activity {
                 preview.setText(title().isEmpty()?"날짜와 금액을 적으면 자동으로 분류해요.":summary);
             }
             void save(){
-                if(fresh&&proposal!=null){review(proposal,null,date,dialog);return;}
+                if(fresh&&proposal!=null){review(proposal,null,date,dialog,rule);return;}
                 if(title().isEmpty()){input.setError("내용을 적어주세요.");return;}
                 long cost=type==COST?amount(price.getText().toString()):0;
                 if(type==COST&&cost==0){price.setError("1원 이상 금액을 입력하세요.");price.requestFocus();return;}
-                item.type=type;item.title=title();item.day=date;item.cost=cost;
+                item.rule=type==EVENT||type==TASK?rule:"";item.type=type;item.title=title();item.day=date;item.cost=cost;
                 item.time=type==TASK||type==EVENT?clock:"";item.done=type==TASK&&item.done;
                 db.write(item);if(tab==3)selected=date;
-                if(fresh)finishDraft();dialog.dismiss();render(true);
+                if(fresh)finishDraft();dialog.dismiss();render(true);afterSave(item);
                 if(!date.equals(today)||tab==2&&fresh)toast(date.format(dateFmt)+"에 저장했어요.");
             }
         }
-        Editor ui=new Editor();
+        Editor ui=new Editor();tap(alarm,ui::settings);
         choice.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol)ui.move(false);});
         for(int k=0;k<4;k++){
             int n=k;TextView chip=action(labels[k],MUTED,()->{ui.fixed=true;ui.type=n;ui.update();});
             pad(chip,1,6);chip.setMinHeight(dp(40));ui.chips[k]=chip;choice.addView(chip,flex());
         }
         watch(input,ui::update);watch(price,()->{if(!ui.writing){ui.manualCost=true;if(!fresh)ui.update();}});ui.update();
-        tap(split,()->{if(ui.proposal!=null)review(ui.proposal,old,ui.date,dialog);});
+        tap(split,()->{if(ui.proposal!=null)review(ui.proposal,old,ui.date,dialog,ui.rule);});
         tap(save,ui::save);save.setBackground(round(FILL,25));gap(panel,6);panel.addView(save,lp(MATCH,dp(51)));
         if(!fresh){
             LinearLayout buttons=box(true);
             buttons.addView(action(item.saved?"보관 해제":"보관함으로",BLUE,()->{
                 item.saved=!item.saved;db.write(item);dialog.dismiss();render(false);
                 offerUndo(item.saved?"보관함으로 옮겼어요":"보관을 해제했어요",()->{
-                    ContentValues change=new ContentValues();change.put("saved",!item.saved);
-                    db.getWritableDatabase().update("notes",change,"id=?",new String[]{Long.toString(item.id)});
+                    Item latest=db.find(item.id);
+                    if(latest!=null){latest.saved=!item.saved;db.write(latest);}
                 });
             }),flex());
             buttons.addView(action("삭제",dark?0xffff99a3:0xffb52038,()->new AlertDialog.Builder(this).setTitle("기록을 삭제할까요?").setNegativeButton("취소",null)

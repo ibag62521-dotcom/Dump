@@ -2,33 +2,43 @@ package app.isol.dump;
 import android.content.*;
 import android.database.Cursor;
 import android.database.sqlite.*;
-import java.time.LocalDate;
+import java.time.*;
 import java.util.*;
 
 final class Records extends SQLiteOpenHelper {
     static final class Item {
-        long id, cost;
-        String title="",time="";
+        long id,cost,fire,later;
+        String title="",time="",rule="";
         LocalDate day=LocalDate.now();
         int type;
-        boolean done, saved;
+        boolean done,saved;
         Item(){}
         Item(Cursor c){
             id=c.getLong(0);title=c.getString(1);type=c.getInt(2);day=LocalDate.parse(c.getString(3));
             time=c.getString(4);cost=c.getLong(5);done=c.getInt(6)!=0;saved=c.getInt(7)!=0;
+            rule=c.getString(8);fire=c.getLong(9);later=c.getLong(10);
         }
+        boolean timed(){return !saved&&!done&&!time.isEmpty()&&(type==Parser.EVENT||type==Parser.TASK);}
         String subtitle(){
             String info=type==Parser.COST?Parser.won(cost):time.isEmpty()?"":time;
             return Parser.labels[type]+"  ·  "+day.toString().replace('-','.')+(info.isEmpty()?"":"  ·  "+info);
         }
     }
-    Records(Context context){super(context,"dump.db",null,1);}
+    final Context context;
+    Records(Context context){super(context,"dump.db",null,2);this.context=context.getApplicationContext();}
     public void onCreate(SQLiteDatabase db){
         db.execSQL("CREATE TABLE notes(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,type INTEGER,day TEXT,time TEXT,cost INTEGER,done INTEGER,saved INTEGER)");
         db.execSQL("CREATE INDEX by_day ON notes(saved,day,time)");
+        onUpgrade(db,1,2);
     }
     public void onUpgrade(SQLiteDatabase db,int from,int to){
-        throw new IllegalStateException("Missing migration "+from+" to "+to);
+        if(from!=1||to!=2)throw new IllegalStateException("Missing migration "+from+" to "+to);
+        db.execSQL("ALTER TABLE notes ADD COLUMN rule TEXT NOT NULL DEFAULT ''");
+        db.execSQL("ALTER TABLE notes ADD COLUMN fire INTEGER NOT NULL DEFAULT 0");
+        db.execSQL("ALTER TABLE notes ADD COLUMN later INTEGER NOT NULL DEFAULT 0");
+        db.execSQL("CREATE INDEX next_fire ON notes(fire)");
+        db.execSQL("CREATE INDEX next_later ON notes(later)");
+        db.execSQL("UPDATE notes SET fire=-1 WHERE saved=0 AND done=0 AND type IN (1,2) AND time<>''");
     }
     List<Item> read(String where,String order,String... args){
         ArrayList<Item> result=new ArrayList<>();
@@ -37,18 +47,33 @@ final class Records extends SQLiteOpenHelper {
         }
         return result;
     }
-    void write(Item i){
+    Item find(long id){
+        List<Item> rows=read("id=?","id",Long.toString(id));
+        return rows.isEmpty()?null:rows.get(0);
+    }
+    void store(Item i){
         ContentValues v=new ContentValues();
         if(i.id!=0)v.put("id",i.id);
         v.put("title",i.title);v.put("day",i.day.toString());v.put("time",i.time);v.put("type",i.type);
-        v.put("cost",i.cost);v.put("done",i.done);v.put("saved",i.saved);
+        v.put("cost",i.cost);v.put("done",i.done);v.put("saved",i.saved);v.put("rule",i.rule);
+        i.fire=Alerts.next(context,i,System.currentTimeMillis());
+        i.later=0;v.put("fire",i.fire);v.put("later",0);
         i.id=getWritableDatabase().replaceOrThrow("notes",null,v);
     }
+    void times(Item i){
+        ContentValues v=new ContentValues();v.put("fire",i.fire);v.put("later",i.later);
+        getWritableDatabase().update("notes",v,"id=?",new String[]{Long.toString(i.id)});
+    }
+    void write(Item i){store(i);Alerts.clear(context,i.id);Alerts.arm(this);}
     void savePair(Item first,Item second){
         SQLiteDatabase db=getWritableDatabase();
         db.beginTransaction();
-        try{write(first);write(second);db.setTransactionSuccessful();}
+        try{store(first);store(second);db.setTransactionSuccessful();}
         finally{db.endTransaction();}
+        Alerts.clear(context,first.id);Alerts.arm(this);
     }
-    void remove(Item i){getWritableDatabase().delete("notes","id=?",new String[]{Long.toString(i.id)});}
+    void remove(Item i){
+        getWritableDatabase().delete("notes","id=?",new String[]{Long.toString(i.id)});
+        Alerts.clear(context,i.id);Alerts.arm(this);
+    }
 }

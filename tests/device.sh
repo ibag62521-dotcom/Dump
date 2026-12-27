@@ -109,6 +109,7 @@ adb shell am start -W -n app.isol.dump/.MainActivity
 sleep 3
 adb exec-out screencap -p > dark.png
 if [[ -z "${SIGNED_APK:-}" ]]; then
+  adb shell pm grant app.isol.dump android.permission.POST_NOTIFICATIONS
   adb shell am force-stop app.isol.dump
   adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '1시 5시에 돌보러 가야하고 다시 와야해'"
   sleep 3
@@ -177,6 +178,12 @@ PYROW
   dump_ui /tmp/closed.xml
   grep -q '오늘' /tmp/closed.xml
   click_label '돌보러 가기'
+  click_label '알림'
+  adb exec-out screencap -p > reminders.png
+  dump_ui /tmp/reminders.xml
+  grep -q '표시 방식' /tmp/reminders.xml
+  adb shell input keyevent BACK
+  sleep 1
   click_label '보관함으로'
   # UIAutomator waits for an idle window and can miss the six-second undo.
   adb exec-out screencap -p > undo.png
