@@ -1,0 +1,85 @@
+package app.isol.dump;
+
+import android.animation.ValueAnimator;
+import android.view.Gravity;
+import android.view.View;
+import android.view.animation.LinearInterpolator;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+
+import static app.isol.dump.Parser.*;
+
+// Both fields share one measured space, independent of the category indicator.
+final class EditorDetails extends FrameLayout {
+    private final View alarm;
+    private final EditText price, title;
+    private View current;
+    private boolean bound;
+    private float expansion;
+    private ValueAnimator change;
+
+    EditorDetails(MainActivity host,View alarm,EditText price,EditText title){
+        super(host);
+        this.alarm=alarm;this.price=price;this.title=title;
+        setBackground(host.round(host.FIELD,17));
+        price.setBackground(null);
+        // Keep both measured, including when one is invisible.
+        for(View field:new View[]{alarm,price}){
+            field.setMinimumHeight(host.dp(48));
+            field.setVisibility(INVISIBLE);
+            field.setAlpha(0);
+            addView(field,new LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.WRAP_CONTENT,Gravity.CENTER_VERTICAL));
+        }
+    }
+    protected void onMeasure(int w,int h){
+        super.onMeasure(w,h);
+        setMeasuredDimension(getMeasuredWidth(),Math.round(getMeasuredHeight()*expansion));
+    }
+    void select(int type){
+        View next=type==COST?price:(type==EVENT||type==TASK?alarm:null);
+        if(bound&&next==current)return;
+        if(change!=null)change.cancel();
+        if(price.hasFocus()&&next!=price)title.requestFocus();
+        current=next;
+        boolean animate=bound&&isLaidOut()&&ValueAnimator.areAnimatorsEnabled();
+        bound=true;
+        if(!animate){finish();return;}
+        final float start=expansion,end=next==null?0:1;
+        final float fromAlarm=alarm.getAlpha(),fromPrice=price.getAlpha();
+        if(next!=null)next.setVisibility(VISIBLE);
+        alarm.setEnabled(next==alarm);
+        price.setEnabled(next==price);
+        change=ValueAnimator.ofFloat(0,1);
+        change.setDuration(start==end?135:175);
+        change.setInterpolator(new LinearInterpolator());
+        change.addUpdateListener(v->{
+            float t=v.getAnimatedFraction();
+            if(t>=1){finish();return;}
+            if(start!=end){
+                expansion=start+(end-start)*Impact.smooth(t);
+                setAlpha(expansion);requestLayout();
+            }
+            // Fade out first so the two labels never compete for contrast.
+            float out=1-Impact.smooth(t/.5f);
+            float in=Impact.smooth((t-.4f)/.6f);
+            alarm.setAlpha(next==alarm?fromAlarm+(1-fromAlarm)*in:fromAlarm*out);
+            price.setAlpha(next==price?fromPrice+(1-fromPrice)*in:fromPrice*out);
+        });
+        change.start();
+    }
+    private void finish(){
+        expansion=current==null?0:1;
+        setAlpha(expansion);
+        for(View field:new View[]{alarm,price}){
+            boolean active=field==current;
+            field.setVisibility(active?VISIBLE:INVISIBLE);
+            field.setAlpha(active?1:0);
+            field.setEnabled(active);
+        }
+        requestLayout();
+    }
+    protected void onDetachedFromWindow(){
+        if(change!=null){change.cancel();finish();}
+        super.onDetachedFromWindow();
+    }
+}

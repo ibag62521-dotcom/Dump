@@ -633,15 +633,15 @@ public class MainActivity extends Activity {
         segments.addView(choice,new FrameLayout.LayoutParams(MATCH,WRAP));
         panel.addView(segments,lp(MATCH,WRAP));gap(panel,9);
         panel.addView(when,lp(MATCH,WRAP));
-        LinearLayout alarm=box(true);alarm.setBackground(round(FIELD,18));pad(alarm,13,4);
+        LinearLayout alarm=box(true);pad(alarm,13,4);
         alarm.addView(new Symbol(this,"알림 설정",BLUE),lp(dp(20),dp(20)));
         TextView alarmLabel=text("알림",15,INK,true);pad(alarmLabel,8,6);alarm.addView(alarmLabel);
         TextView alarmSummary=text("",14,BLUE,true);alarmSummary.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);pad(alarmSummary,4,6);
         alarm.addView(alarmSummary,flex());
         alarm.addView(new Symbol(this,"다음",MUTED),lp(dp(16),dp(16)));alarm.setMinimumHeight(dp(48));
-        panel.addView(alarm,lp(MATCH,WRAP));
         EditText price=field("금액 (원)",item.cost==0?"":""+item.cost);price.setInputType(InputType.TYPE_CLASS_NUMBER);
-        panel.addView(price,lp(MATCH,WRAP));gap(panel,9);
+        EditorDetails details=new EditorDetails(this,alarm,price,input);
+        panel.addView(details,lp(MATCH,WRAP));gap(panel,9);
         TextView preview=text("",14,MUTED,false);pad(preview,3,6);preview.setMaxLines(3);preview.setEllipsize(TextUtils.TruncateAt.END);
         panel.addView(preview,lp(MATCH,WRAP));gap(panel,8);
         Dialog dialog=sheet(panel);
@@ -717,14 +717,8 @@ public class MainActivity extends Activity {
                         }
                     }
                 }
-                boolean changed=highlighted>=0&&highlighted!=type;
                 if(highlighted!=type)move(true);
-                if(changed){
-                    View target=type==COST?price:type==EVENT||type==TASK?alarm:preview;
-                    target.animate().cancel();target.setTranslationY(dp(7));target.setScaleY(.91f);
-                    target.animate().translationY(0).scaleY(1).setDuration(365).setInterpolator(spring).start();
-                }
-                price.setVisibility(type==COST?View.VISIBLE:View.GONE);
+                details.select(type);
                 when.removeAllViews();
                 TextView day=action(date.getYear()==today.getYear()?date.format(dateFmt):date.toString(),BLUE,()->{
                     GlassPrompt.date(MainActivity.this,date,value->{date=value;manualDay=true;update();});
@@ -732,7 +726,6 @@ public class MainActivity extends Activity {
                 when.addView(day,flex());
                 proposal=type!=EVENT?null:parsed.pair!=null?parsed.pair:fresh?null:Parser.recover(clock,input.getText().toString().trim());
                 split.setVisibility(!fresh&&proposal!=null?View.VISIBLE:View.GONE);
-                alarm.setVisibility(type==EVENT||type==TASK?View.VISIBLE:View.GONE);
                 Reminder config=Alerts.rule(MainActivity.this,rule);
                 String status=clock.isEmpty()&&proposal==null?"시간 선택":config.summary();
                 if(config.enabled&&(!clock.isEmpty()||proposal!=null)&&!Alerts.allowed(MainActivity.this))status="권한 필요 · "+status;

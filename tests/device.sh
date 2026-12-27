@@ -161,6 +161,27 @@ PYROW
   click_label '돌보러 가기'
   dump_ui /tmp/open.xml
   grep -q '기록 편집' /tmp/open.xml
+  # The selector must stay at the same height when the optional field changes.
+  click_label '할 일'
+  dump_ui /tmp/task.xml
+  click_label '지출'
+  dump_ui /tmp/cost.xml
+  adb exec-out screencap -p > amount.png
+  click_label '일정'
+  dump_ui /tmp/event.xml
+  python3 - <<'PYFIELDS'
+from xml.etree import ElementTree as ET
+positions=[]
+for mode in ('open','task','cost','event'):
+    ui=ET.parse('/tmp/'+mode+'.xml')
+    positions.append(ui.find(".//node[@text='지출']").get('bounds'))
+    alarm=ui.find(".//node[@text='알림']")
+    edits=ui.findall(".//node[@class='android.widget.EditText']")
+    assert (alarm is None)==(mode=='cost'), mode
+    assert len(edits)==(2 if mode=='cost' else 1), mode
+assert len(set(positions))==1, positions
+print('Smoke: unchanged selector bounds through event, task, price and event',positions)
+PYFIELDS
   read -r handle end < <(python3 - <<'PYROW'
 from xml.etree import ElementTree as ET
 import re
