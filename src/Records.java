@@ -44,5 +44,11 @@ final class Records extends SQLiteOpenHelper {
         v.put("cost",i.cost);v.put("done",i.done);v.put("saved",i.saved);
         i.id=getWritableDatabase().replaceOrThrow("notes",null,v);
     }
+    void savePair(Item first,Item second){
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try{write(first);write(second);db.setTransactionSuccessful();}
+        finally{db.endTransaction();}
+    }
     void remove(Item i){getWritableDatabase().delete("notes","id=?",new String[]{Long.toString(i.id)});}
 }

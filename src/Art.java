@@ -16,6 +16,7 @@ final class Art {
         paths.put("인박스","M2 14 L5 5 Q5.4 4 7 4 H17 Q18.6 4 19 5 L22 14 V19 Q22 20 20 20 H4 Q2 20 2 19 Z M2 14 H8 Q9 17 12 17 Q15 17 16 14 H22");
         paths.put("보관함","M2 6 Q2 4 4 4 H9 L11.5 7 H20 Q22 7 22 9 V18 Q22 20 20 20 H4 Q2 20 2 18 Z");
         paths.put("캘린더","M4 5 H20 Q21 5 21 7 V19 Q21 21 19 21 H5 Q3 21 3 19 V7 Q3 5 4 5 Z M3 10 H21 M7 3 V7 M17 3 V7");
+        paths.put("화면 모드","M12 2.5 C24.6 2.5 24.6 21.5 12 21.5 C-0.6 21.5 -0.6 2.5 12 2.5 Z M12 3 L12 21 M15 4 V20 M18 6 V18");
         paths.put("검색","M17.5 10 C17.5 20 2.5 20 2.5 10 C2.5 0 17.5 0 17.5 10 Z M16 16 L22 22");
         paths.put("마이크","M9 5 C9 1 15 1 15 5 V12 C15 16 9 16 9 12 Z M5 10 V12 C5 21 19 21 19 12 V10 M12 19 V22 M9 22 H15");
         paths.put("지출","M3 9 H17 V15 Q17 21 10 21 Q3 21 3 15 Z M17 10 H19 C23 10 23 16 17 16 M7 6 Q6 5 7 3 M11 6 Q10 5 11 3 M15 6 Q14 5 15 3");
@@ -53,13 +54,30 @@ final class Art {
             super(c);
             path=parse(paths.get(name));
             p.setColor(color);p.setStrokeWidth(1.85f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
-            p.setStyle(name.equals("별")||name.equals("홈")&&color==BLUE?Paint.Style.FILL_AND_STROKE:Paint.Style.STROKE);
+            p.setStyle(name.equals("별")||name.equals("홈")&&(color==BLUE||color==0xff92caff||color==0xff104ecd)?Paint.Style.FILL_AND_STROKE:Paint.Style.STROKE);
         }
         protected void onDraw(Canvas c){
             float size=Math.min(getWidth(),getHeight())*.92f;
             c.translate((getWidth()-size)/2,(getHeight()-size)/2);
             c.scale(size/24,size/24);c.drawPath(path,p);
         }
+    }
+    static final class Atmosphere extends Drawable {
+        final boolean night;
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Shader sky,glow,ice,halo;
+        Atmosphere(boolean dark){night=dark;}
+        protected void onBoundsChange(Rect b){
+            float w=b.width(),h=b.height(); if(w<=0||h<=0)return;
+            sky=new LinearGradient(0,0,w,h,night?0xff080f20:0xfffbfdff,night?0xff090d19:0xfff2f6ff,Shader.TileMode.CLAMP);
+            glow=new RadialGradient(w*.05f,h*.91f,w*.65f,night?0x883257ac:0x7a93c1ff,0,Shader.TileMode.CLAMP);
+            ice=new RadialGradient(w*.93f,h*.8f,w*.7f,night?0x52266394:0x778fe7f3,0,Shader.TileMode.CLAMP);
+            halo=new RadialGradient(w*.81f,h*.1f,w*.79f,night?0x443250ac:0x49adc9ff,0,Shader.TileMode.CLAMP);
+        }
+        public void draw(Canvas c){for(Shader s:new Shader[]{sky,glow,ice,halo}){p.setShader(s);c.drawRect(getBounds(),p);}}
+        public int getOpacity(){return PixelFormat.OPAQUE;}
+        public void setAlpha(int a){p.setAlpha(a);}
+        public void setColorFilter(ColorFilter f){p.setColorFilter(f);}
     }
     static final class Waves extends View {
         final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -68,19 +86,20 @@ final class Art {
         Shader sky;
         float phase;
         ValueAnimator loop;
-        Waves(Context c){super(c);}
+        final boolean night;
+        Waves(Context c,boolean dark){super(c);night=dark;}
         protected void onSizeChanged(int w,int h,int oldW,int oldH){
             if(w<1||h<1)return;
             float r=getResources().getDisplayMetrics().density*26;
             clip.reset();clip.addRoundRect(0,0,w,h,r,r,Path.Direction.CW);
-            sky=new LinearGradient(0,h,w,0,new int[]{0xff102da5,0xff104ce4,0xff4795ff},null,Shader.TileMode.CLAMP);
+            sky=new LinearGradient(0,h,w,0,night?new int[]{0xcb102570,0xce12479c,0xc9409ed9}:new int[]{0xf0092ba3,0xf0104ce4,0xe54795ff},null,Shader.TileMode.CLAMP);
             for(int i=0;i<4;i++)
-                glass[i]=new LinearGradient(w*.35f,h,w,h*.3f,new int[]{0x12ffffff,0x70b9faff,0x208efbff,0x88c5eaff,0x32ffffff},null,Shader.TileMode.CLAMP);
+                glass[i]=new LinearGradient(w*.35f,h,w,h*.3f,new int[]{0x22ffffff,0x94c2faff,0x229af8ff,0x9bd0efff,0x38ffffff},null,Shader.TileMode.CLAMP);
         }
         void motion(boolean on){
             if(loop!=null){loop.cancel();loop=null;}
             if(!on||!isAttachedToWindow()||!ValueAnimator.areAnimatorsEnabled())return;
-            loop=ValueAnimator.ofFloat(0,(float)(Math.PI*2));loop.setDuration(14500);
+            loop=ValueAnimator.ofFloat(0,(float)(Math.PI*2));loop.setDuration(11200);
             loop.setRepeatCount(ValueAnimator.INFINITE);loop.setInterpolator(new LinearInterpolator());
             loop.addUpdateListener(a->{phase=(float)a.getAnimatedValue();invalidate();});loop.start();
         }
@@ -96,7 +115,7 @@ final class Art {
                 edge.cubicTo(w*(.81f+z*.04f),h*(y-.12f),w*.78f,h*(.09f+i*.15f),w*1.05f,h*(.16f+i*.12f-z*.065f));
                 edge.lineTo(w*1.05f,h*1.14f);edge.close();
                 brush.setShader(glass[i]);brush.setStyle(Paint.Style.FILL);brush.setAlpha(200);c.drawPath(edge,brush);
-                brush.setShader(null);brush.setStyle(Paint.Style.STROKE);brush.setColor(0x88e1fbff);brush.setStrokeWidth(w*.0022f);c.drawPath(edge,brush);
+                brush.setShader(null);brush.setStyle(Paint.Style.STROKE);brush.setColor(0xbae1fbff);brush.setStrokeWidth(w*.0022f);c.drawPath(edge,brush);
             }
         }
     }

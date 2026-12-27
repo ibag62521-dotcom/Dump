@@ -20,10 +20,10 @@ import static app.isol.dump.Parser.*;
 import app.isol.dump.Records.Item;
 
 public class MainActivity extends Activity {
-    static final int MATCH=-1, WRAP=-2, WHITE=0xffffffff, LINE=0xffdee5f3;
+    static final int MATCH=-1, WRAP=-2, WHITE=0xffffffff;
     static final String[] tabs={"홈","인박스","보관함","캘린더"};
     static final Interpolator ease=new PathInterpolator(.2f,.85f,.22f,1);
-    static final Interpolator spring=new PathInterpolator(.23f,1.23f,.39f,1);
+    static final Interpolator spring=t->t>=1?1f:(float)(1-Math.exp(-6.8*t)*(Math.cos(10*t)+.68*Math.sin(10*t)));
     final DateTimeFormatter dateFmt=DateTimeFormatter.ofPattern("M월 d일 EEEE",Locale.KOREAN);
     Records db;
     FrameLayout root,nav;
@@ -58,8 +58,8 @@ public class MainActivity extends Activity {
         v.setOnTouchListener((a,e)->{
             int k=e.getActionMasked();
             if(k==0||k==1||k==3){
-                float f=k==0?.965f:1f;
-                a.animate().scaleX(f).scaleY(f).setDuration(k==0?90:270).setInterpolator(k==0?ease:spring).start();
+                float f=k==0?.945f:1f;
+                a.animate().scaleX(f).scaleY(k==0?.907f:1f).setDuration(k==0?88:435).setInterpolator(k==0?ease:spring).start();
             }
             return false;
         });
@@ -72,23 +72,86 @@ public class MainActivity extends Activity {
     TextView action(String label,int color,Runnable run){
         TextView t=text(label,16,color,true);t.setGravity(Gravity.CENTER);pad(t,10,11);t.setMinHeight(dp(48));tap(t,run);return t;
     }
+    int INK=0xff10172a,MUTED=0xff505e77,BLUE=0xff104ecd,PALE=0x994f96ff,LINE=0x26466099;
+    int FILL=0xff154fe7,FIELD=0xbfffffff;
+    boolean dark;
+    int theme;
+    boolean night(int mode){
+        return mode==2||(mode==0&&(getResources().getConfiguration().uiMode&48)==32);
+    }
+    void palette(){
+        theme=getPreferences(0).getInt("appearance",0);
+        dark=night(theme);
+        if(dark){
+            setTheme(android.R.style.Theme_Material_NoActionBar);
+            INK=0xfff6f8ff;MUTED=0xffbfcae1;BLUE=0xff92caff;PALE=0x524f83d5;
+            FILL=0xff225ad2;FIELD=0x753b4d69;LINE=0x38bfdaff;
+        }else PALE=0x9dcfe4ff;
+    }
+    public void onConfigurationChanged(android.content.res.Configuration c){
+        super.onConfigurationChanged(c);
+        if(theme==0&&dark!=night(0))recreate();
+    }
+    void appearance(){
+        LinearLayout l=box(false);
+        LinearLayout top=box(true);top.addView(text("화면 모드",22,INK,true),flex());
+        l.addView(top,lp(MATCH,WRAP));gap(l,10);
+        Dialog d=sheet(l);
+        top.addView(icon("닫기",MUTED,23,d::dismiss),lp(dp(44),dp(44)));
+        String[] options={"기기 설정 따르기","라이트 모드","다크 모드"};
+        for(int i=0;i<options.length;i++){
+            int k=i;
+            LinearLayout row=box(true);pad(row,16,13);
+            row.addView(text(options[i],17,theme==i?BLUE:INK,theme==i),flex());
+            if(i==theme){
+                row.setBackground(round(PALE,19));
+                row.addView(new Symbol(this,"완료",BLUE),lp(dp(23),dp(23)));
+            }
+            tap(row,()->{
+                d.dismiss();
+                if(k==theme)return;
+                getPreferences(0).edit().putInt("appearance",k).apply();
+                recreate();
+            });
+            l.addView(row,lp(MATCH,dp(54)));gap(l,4);
+        }
+    }
+    GradientDrawable lens(int r,boolean panel){
+        int[] shades=dark?(panel?new int[]{0xe2263552,0xce121c32,0xea1c2d46}:new int[]{0x9f3e506f,0x65182640,0x98334769})
+            :(panel?new int[]{0xedffffff,0xd4e6f1ff,0xeaffffff}:new int[]{0xdaffffff,0x65ffffff,0xb3f8ffff});
+        GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,shades);
+        g.setCornerRadius(dp(r));g.setStroke(Math.max(1,dp(.8f)),dark?0x57cedfff:0xeaffffff);
+        return g;
+    }
     void glass(View v,int r){
-        GradientDrawable d=round(0xfaffffff,r);d.setStroke(dp(1),0xffeef3ff);v.setBackground(d);
-        v.setElevation(dp(6));if(android.os.Build.VERSION.SDK_INT>=28){v.setOutlineAmbientShadowColor(0xff7492d4);v.setOutlineSpotShadowColor(0xff8ea4cd);}
+        v.setBackground(lens(r,false));v.setElevation(dp(5));
+        if(android.os.Build.VERSION.SDK_INT>=28){
+            v.setOutlineAmbientShadowColor(dark?0xff010817:0xff6683ba);
+            v.setOutlineSpotShadowColor(dark?0xff020512:0xff80a1d4);
+        }
+    }
+    int sheets;
+    void blur(boolean open){
+        sheets=Math.max(0,sheets+(open?1:-1));
+        if(android.os.Build.VERSION.SDK_INT>=31){
+            root.setRenderEffect(sheets>0?RenderEffect.createBlurEffect(dp(9),dp(9),Shader.TileMode.CLAMP):null);
+        }
     }
     void enter(View v,float y){
-        v.setAlpha(0);v.setTranslationY(dp(y));
-        v.animate().alpha(1).translationY(0).setDuration(320).setInterpolator(ease).start();
+        v.animate().cancel();v.setAlpha(0);v.setTranslationY(dp(y));
+        v.setScaleX(.975f);v.setScaleY(.95f);
+        v.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(470).setInterpolator(spring).start();
     }
+    android.animation.ValueAnimator glide;
     public void onCreate(Bundle state){
-        super.onCreate(state);
+        palette();super.onCreate(state);
         db=new Records(this);
         if(state!=null){tab=state.getInt("tab");selected=LocalDate.parse(state.getString("selected"));draft=state.getString("draft","");}
         Window win=getWindow();
         win.setStatusBarColor(Color.TRANSPARENT);win.setNavigationBarColor(Color.TRANSPARENT);
-        win.getDecorView().setSystemUiVisibility(0x00002000|0x10|0x400|0x100|0x200);
+        win.getDecorView().setSystemUiVisibility((dark?0:0x2010)|0x400|0x100|0x200);
         root=new FrameLayout(this);
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{WHITE,0xfff5f8ff,0xfff3f6fe}));
+        root.setBackground(new Atmosphere(dark));
         setContentView(root);
         root.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
@@ -102,7 +165,7 @@ public class MainActivity extends Activity {
         LinearLayout header=box(true);pad(header,3,1);
         TextView logo=text("Dump",34,BLUE,true);logo.setTypeface(Typeface.create("sans-serif-black",0));logo.setLetterSpacing(-.052f);
         header.addView(logo);Symbol star=new Symbol(this,"별",BLUE);star.setTranslationY(-dp(12));header.addView(star,lp(dp(15),dp(15)));
-        header.addView(new Space(this),flex());header.addView(icon("검색",INK,26,this::search),lp(dp(48),dp(48)));
+        header.addView(new Space(this),flex());header.addView(icon("화면 모드",INK,24,this::appearance),lp(dp(48),dp(48)));header.addView(icon("검색",INK,26,this::search),lp(dp(48),dp(48)));
         screen.addView(header,lp(MATCH,WRAP));
         scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         body=box(false);scroll.addView(body,new ScrollView.LayoutParams(MATCH,WRAP));
@@ -114,7 +177,7 @@ public class MainActivity extends Activity {
         tap(quick,()->edit(null,draft));screen.addView(quick,lp(MATCH,WRAP));gap(screen,12);
         nav=new FrameLayout(this);glass(nav,33);pad(nav,5,5);screen.addView(nav,lp(MATCH,dp(67)));
         nav.addOnLayoutChangeListener((v,l,t,r,b,a,c,d,e)->{if(r-l!=d-a)moveTab(false);});
-        indicator=new View(this);indicator.setBackground(round(PALE,30));nav.addView(indicator,new FrameLayout.LayoutParams(1,MATCH));
+        indicator=new View(this);GradientDrawable pill=round(PALE,30);pill.setStroke(dp(1),dark?0x7292caff:0xcaffffff);indicator.setBackground(pill);nav.addView(indicator,new FrameLayout.LayoutParams(1,MATCH));
         drawTabs();render(false);
         if(state==null&&Intent.ACTION_SEND.equals(getIntent().getAction())){
             String shared=getIntent().getStringExtra(Intent.EXTRA_TEXT);
@@ -125,9 +188,19 @@ public class MainActivity extends Activity {
         int span=(nav.getWidth()-dp(10))/4;
         if(span<1)return;
         if(indicator.getLayoutParams().width!=span){indicator.getLayoutParams().width=span;indicator.requestLayout();}
-        indicator.animate().cancel();
-        if(animate)indicator.animate().translationX(tab*span).setDuration(340).setInterpolator(spring).start();
-        else indicator.setTranslationX(tab*span);
+        if(glide!=null)glide.cancel();
+        float from=indicator.getTranslationX(),target=tab*span;
+        if(!animate){indicator.setTranslationX(target);return;}
+        glide=android.animation.ValueAnimator.ofFloat(0,1);
+        glide.setDuration(510);glide.setInterpolator(new android.view.animation.LinearInterpolator());
+        glide.addUpdateListener(a->{
+            float t=(float)a.getAnimatedValue();
+            float p=spring.getInterpolation(t);
+            float stretch=(float)(Math.sin(t*11)*Math.exp(-5*t));
+            indicator.setTranslationX(Math.max(0,Math.min(3*span,from+(target-from)*p)));
+            indicator.setScaleX(t==1?1:1+.39f*stretch);
+            indicator.setScaleY(t==1?1:1-.18f*stretch);
+        });glide.start();
     }
     void drawTabs(){
         if(nav.getChildCount()>1)nav.removeViewAt(1);
@@ -185,7 +258,7 @@ public class MainActivity extends Activity {
         }
         if(next==null&&!events.isEmpty())next=events.get(events.size()-1);
         Item focus=next;
-        FrameLayout card=new FrameLayout(this);card.addView(new Waves(this),new FrameLayout.LayoutParams(MATCH,MATCH));
+        FrameLayout card=new FrameLayout(this);card.addView(new Waves(this,dark),new FrameLayout.LayoutParams(MATCH,MATCH));
         LinearLayout info=box(false);info.setGravity(Gravity.CENTER_VERTICAL);pad(info,21,17);
         info.addView(text(focus==null?"오늘 일정":focus.time.isEmpty()?"하루 종일":focus.time,focus==null||focus.time.isEmpty()?28:47,WHITE,true));
         gap(info,5);TextView caption=text(focus==null?"＋  새 일정 추가":focus.title,focus==null?18:23,WHITE,true);
@@ -206,15 +279,15 @@ public class MainActivity extends Activity {
         LinearLayout l=box(true);l.setMinimumHeight(dp(62));pad(l,1,8);
         if(i.type==TASK){
             FrameLayout check=new FrameLayout(this);check.setContentDescription(i.done?"완료 취소":"할 일 완료");
-            FrameLayout dot=new FrameLayout(this);GradientDrawable d=round(i.done?BLUE:0,14);d.setStroke(dp(2),BLUE);dot.setBackground(d);
+            FrameLayout dot=new FrameLayout(this);GradientDrawable d=round(i.done?FILL:0,14);d.setStroke(dp(2),BLUE);dot.setBackground(d);
             if(i.done)dot.addView(new Symbol(this,"완료",WHITE));
             check.addView(dot,new FrameLayout.LayoutParams(dp(24),dp(24),Gravity.CENTER));
             tap(check,()->{
                 i.done=!i.done;db.write(i);check.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                dot.removeAllViews();d.setColor(i.done?BLUE:0);
+                dot.removeAllViews();d.setColor(i.done?FILL:0);
                 if(i.done)dot.addView(new Symbol(this,"완료",WHITE));
-                dot.setScaleX(.65f);dot.setScaleY(.65f);
-                dot.animate().scaleX(1).scaleY(1).setDuration(220).setInterpolator(spring).withEndAction(()->{
+                dot.setScaleX(.54f);dot.setScaleY(.65f);
+                dot.animate().scaleX(1).scaleY(1).setDuration(360).setInterpolator(spring).withEndAction(()->{
                     if(dialog!=null)dialog.dismiss();render(false);
                 }).start();
             });
@@ -246,12 +319,12 @@ public class MainActivity extends Activity {
             for(int col=0;col<7;col++){
                 int day=r*7+col-offset+1;
                 LocalDate date=first.plusDays(day-1);boolean visible=day>0&&day<=first.lengthOfMonth();
-                boolean active=selected.equals(date);int color=active?WHITE:today.equals(date)?BLUE:col==0?0xffcc4455:INK;
+                boolean active=selected.equals(date);int color=active?WHITE:today.equals(date)?BLUE:col==0?(dark?0xffffa8b1:0xffb32948):INK;
                 TextView cell=text(r<0?"일월화수목금토".substring(col,col+1):visible?""+day:"",r<0?13:16,r<0?MUTED:color,active||today.equals(date));
                 cell.setGravity(Gravity.CENTER);
                 FrameLayout tile=new FrameLayout(this);tile.addView(cell);
                 if(visible){
-                    if(active)tile.setBackground(round(BLUE,16));
+                    if(active)tile.setBackground(round(FILL,16));
                     if(days.contains(date)){
                         View dot=new View(this);dot.setBackground(round(active?WHITE:BLUE,3));dot.setTranslationY(dp(16));
                         tile.addView(dot,new FrameLayout.LayoutParams(dp(4),dp(4),Gravity.CENTER));
@@ -268,17 +341,22 @@ public class MainActivity extends Activity {
         for(Item i:items)row(body,i,false,null);
     }
     Dialog sheet(LinearLayout content){
-        Dialog d=new Dialog(this,android.R.style.Theme_Material_Light_Dialog_NoActionBar);
-        Window w=d.getWindow();w.setBackgroundDrawable(new ColorDrawable(0));w.setDimAmount(.26f);
+        Dialog d=new Dialog(this,dark?android.R.style.Theme_Material_Dialog_NoActionBar:android.R.style.Theme_Material_Light_Dialog_NoActionBar){
+            protected void onStart(){super.onStart();blur(true);}
+            protected void onStop(){blur(false);super.onStop();}
+        };
+        Window w=d.getWindow();w.setBackgroundDrawable(new ColorDrawable(0));w.setDimAmount(dark?.29f:.14f);
+        w.setNavigationBarColor(Color.TRANSPARENT);
+        w.getDecorView().setSystemUiVisibility(dark?0:0x10);
         w.setGravity(Gravity.BOTTOM);w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        ScrollView sc=new ScrollView(this);sc.setBackground(round(0xfff7f9ff,26));sc.setClipToOutline(true);
-        sc.addView(content);pad(content,18,16);d.setContentView(sc);d.setCanceledOnTouchOutside(true);
-        d.show();w.setLayout(Math.min(dp(620),getResources().getDisplayMetrics().widthPixels),WRAP);enter(sc,38);
+        ScrollView sc=new ScrollView(this);sc.setBackground(android.os.Build.VERSION.SDK_INT>=31?lens(30,true):round(dark?0xf8172338:0xf7f5f9ff,30));sc.setClipToOutline(true);
+        sc.addView(content);pad(content,18,20);d.setContentView(sc);d.setCanceledOnTouchOutside(true);
+        d.show();w.setLayout(Math.min(dp(620),getResources().getDisplayMetrics().widthPixels),WRAP);enter(sc,72);
         return d;
     }
     EditText field(String hint,String initial){
         EditText e=new EditText(this);e.setTextSize(17);e.setTextColor(INK);e.setHintTextColor(MUTED);
-        e.setBackground(round(WHITE,16));e.setHint(hint);e.setText(initial);pad(e,14,13);e.setSelection(initial.length());return e;
+        e.setBackground(round(FIELD,16));e.setHint(hint);e.setText(initial);pad(e,14,13);e.setSelection(initial.length());return e;
     }
     void keyboard(EditText e){
         e.requestFocus();e.postDelayed(()->{if(e.isAttachedToWindow())getSystemService(InputMethodManager.class).showSoftInput(e,InputMethodManager.SHOW_IMPLICIT);},170);
@@ -306,6 +384,68 @@ public class MainActivity extends Activity {
         };
         watch(q,find);find.run();keyboard(q);
     }
+    void review(Pair pair,Item old,LocalDate date,Dialog parent){
+        LinearLayout list=box(false),bar=box(true);
+        bar.addView(text("일정 2개 확인",22,INK,true),flex());
+        list.addView(bar,lp(MATCH,WRAP));
+        empty(list,date.format(dateFmt)+"  ·  "+(old==null?"저장 전 시간을 확인하세요.":"기존 기록을 두 일정으로 나눠요."));
+        Dialog d=sheet(list);
+        bar.addView(icon("닫기",MUTED,23,d::dismiss),lp(dp(44),dp(44)));
+        EditText[] names=new EditText[2];
+        String[] times=pair.times.clone();
+        boolean[] ready={!pair.ambiguous[0],!pair.ambiguous[1]};
+        for(int i=0;i<2;i++){
+            int n=i;
+            LinearLayout card=box(false);card.setBackground(round(FIELD,21));pad(card,10,7);
+            names[i]=field("일정 이름",pair.titles[i]);names[i].setSingleLine(true);
+            names[i].setBackgroundColor(0);pad(names[i],8,8);
+            card.addView(names[i],lp(MATCH,WRAP));
+            LinearLayout row=box(true);
+            TextView clock=action(times[i],BLUE,()->{});
+            row.addView(clock,flex());
+            TextView[] period=new TextView[2];
+            Runnable sync=()->{
+                LocalTime t=LocalTime.parse(times[n]);
+                clock.setText(ready[n]?times[n]:t.format(DateTimeFormatter.ofPattern("h시"+(t.getMinute()==0?"":" mm분"),Locale.KOREAN)));
+                for(int k=0;k<2;k++){
+                    boolean selected=ready[n]&&t.getHour()/12==k;
+                    period[k].setTextColor(selected?WHITE:MUTED);
+                    period[k].setBackground(round(selected?FILL:0,21));
+                }
+            };
+            for(int j=0;j<2;j++){
+                int half=j;
+                period[j]=action(j==0?"오전":"오후",MUTED,()->{
+                    LocalTime t=LocalTime.parse(times[n]);
+                    times[n]=t.withHour(t.getHour()%12+half*12).toString();
+                    ready[n]=true;sync.run();
+                });
+                row.addView(period[j],lp(dp(70),dp(46)));
+            }
+            tap(clock,()->{
+                LocalTime t=LocalTime.parse(times[n]);
+                new TimePickerDialog(this,(v,h,m)->{
+                    times[n]=LocalTime.of(h,m).toString();ready[n]=true;sync.run();
+                },t.getHour(),t.getMinute(),false).show();
+            });
+            sync.run();card.addView(row,lp(MATCH,WRAP));list.addView(card,lp(MATCH,WRAP));gap(list,10);
+        }
+        if(!ready[0]||!ready[1])empty(list,"시간마다 오전 또는 오후를 골라주세요.");
+        TextView confirm=action("일정 2개 저장",WHITE,()->{
+            Item[] rows={new Item(),new Item()};
+            for(int i=0;i<2;i++){
+                if(!ready[i]){toast((i+1)+"번째 일정의 오전·오후를 선택해주세요.");return;}
+                Item row=rows[i];row.day=date;row.type=EVENT;row.time=times[i];
+                row.title=names[i].getText().toString().trim();
+                if(row.title.isEmpty()){names[i].setError("일정 이름을 입력하세요.");return;}
+                row.saved=old!=null&&old.saved;
+            }
+            if(old!=null)rows[0].id=old.id;
+            db.savePair(rows[0],rows[1]);if(tab==3)selected=date;
+            draft="";d.dismiss();parent.dismiss();render(true);toast("일정 2개를 저장했어요.");
+        });
+        confirm.setBackground(round(FILL,26));list.addView(confirm,lp(MATCH,dp(52)));
+    }
     void edit(Item old,String start){
         boolean fresh=old==null;
         LocalDate base=tab==3?selected:today;
@@ -326,12 +466,17 @@ public class MainActivity extends Activity {
         if(fresh){activeInput=input;draft=start;}
         dialog.setOnDismissListener(d->{if(activeInput==input)activeInput=null;});
         top.addView(icon("닫기",MUTED,24,dialog::dismiss),lp(dp(44),dp(44)));
+        TextView split=action("일정 2개로 나누기",BLUE,()->{});
+        split.setBackground(round(PALE,23));
+        panel.addView(split,lp(MATCH,WRAP));
+        TextView save=action("저장",WHITE,()->{});
         class Editor {
             int type=item.type;
             LocalDate date=fresh?base:item.day;
             String clock=item.time;
             boolean fixed=!fresh,manualDay=!fresh,manualTime=!fresh,manualCost=!fresh,writing;
             Parser parsed;
+            Pair proposal;
             TextView[] chips=new TextView[4];
             String title(){
                 String raw=input.getText().toString().trim();
@@ -345,7 +490,7 @@ public class MainActivity extends Activity {
                 if(!manualTime)clock=parsed.time;
                 if(!manualCost){writing=true;price.setText(parsed.cost>0?""+parsed.cost:"");writing=false;}
                 for(int i=0;i<4;i++){
-                    chips[i].setBackground(round(i==type?BLUE:0,18));chips[i].setTextColor(i==type?WHITE:MUTED);chips[i].setSelected(i==type);
+                    chips[i].setBackground(round(i==type?FILL:0,18));chips[i].setTextColor(i==type?WHITE:MUTED);chips[i].setSelected(i==type);
                 }
                 price.setVisibility(type==COST?View.VISIBLE:View.GONE);
                 when.removeAllViews();
@@ -353,16 +498,24 @@ public class MainActivity extends Activity {
                     new DatePickerDialog(MainActivity.this,(v,y,m,d)->{date=LocalDate.of(y,m+1,d);manualDay=true;update();},date.getYear(),date.getMonthValue()-1,date.getDayOfMonth()).show();
                 });
                 when.addView(day,flex());
-                if(type==EVENT||type==TASK){
+                proposal=type!=EVENT?null:parsed.pair!=null?parsed.pair:fresh?null:Parser.recover(clock,input.getText().toString().trim());
+                split.setVisibility(!fresh&&proposal!=null?View.VISIBLE:View.GONE);
+                if(proposal==null&&(type==EVENT||type==TASK)){
                     when.addView(action(clock.isEmpty()?"시간 추가":clock,BLUE,()->{
                         LocalTime time=clock.isEmpty()?LocalTime.now():LocalTime.parse(clock);
                         new TimePickerDialog(MainActivity.this,(v,h,m)->{clock=String.format(Locale.ROOT,"%02d:%02d",h,m);manualTime=true;update();},time.getHour(),time.getMinute(),true).show();
                     }));
                     if(!clock.isEmpty())when.addView(icon("닫기",MUTED,18,()->{clock="";manualTime=true;update();}),lp(dp(40),dp(44)));
                 }
+                save.setText(fresh&&proposal!=null?"일정 2개 확인":!fresh&&proposal!=null?"하나로 저장":"저장");
+                if(proposal!=null){
+                    preview.setText(proposal.titles[0]+"  ·  "+proposal.titles[1]);
+                    return;
+                }
                 preview.setText(title().isEmpty()?"날짜와 금액을 적으면 자동으로 분류해요.":labels[type]+"  ·  "+title());
             }
             void save(){
+                if(fresh&&proposal!=null){review(proposal,null,date,dialog);return;}
                 if(title().isEmpty()){input.setError("내용을 적어주세요.");return;}
                 long cost=type==COST?amount(price.getText().toString()):0;
                 if(type==COST&&cost==0){price.setError("1원 이상 금액을 입력하세요.");price.requestFocus();return;}
@@ -373,17 +526,18 @@ public class MainActivity extends Activity {
                 if(!date.equals(today)||tab==2&&fresh)toast(date.format(dateFmt)+"에 저장했어요.");
             }
         }
-        Editor ui=new Editor();choice.setBackground(round(0xffedf1fc,20));pad(choice,3,3);
+        Editor ui=new Editor();choice.setBackground(round(dark?0x6608162a:0x82ccdcf3,20));pad(choice,3,3);
         for(int k=0;k<4;k++){
             int n=k;TextView chip=action(labels[k],MUTED,()->{ui.fixed=true;ui.type=n;ui.update();});
             pad(chip,1,6);chip.setMinHeight(dp(40));ui.chips[k]=chip;choice.addView(chip,flex());
         }
         watch(input,ui::update);watch(price,()->{if(!ui.writing)ui.manualCost=true;});ui.update();
-        TextView save=action("저장",WHITE,ui::save);save.setBackground(round(BLUE,25));panel.addView(save,lp(MATCH,dp(51)));
+        tap(split,()->{if(ui.proposal!=null)review(ui.proposal,old,ui.date,dialog);});
+        tap(save,ui::save);save.setBackground(round(FILL,25));gap(panel,6);panel.addView(save,lp(MATCH,dp(51)));
         if(!fresh){
             LinearLayout buttons=box(true);
             buttons.addView(action(item.saved?"보관 해제":"보관함으로",BLUE,()->{item.saved=!item.saved;db.write(item);dialog.dismiss();render(false);}),flex());
-            buttons.addView(action("삭제",0xffc83445,()->new AlertDialog.Builder(this).setTitle("기록을 삭제할까요?").setNegativeButton("취소",null)
+            buttons.addView(action("삭제",dark?0xffff99a3:0xffb52038,()->new AlertDialog.Builder(this).setTitle("기록을 삭제할까요?").setNegativeButton("취소",null)
                 .setPositiveButton("삭제",(d,k)->{db.remove(item);dialog.dismiss();render(false);}).show()),flex());
             panel.addView(buttons,lp(MATCH,WRAP));
         }else keyboard(input);

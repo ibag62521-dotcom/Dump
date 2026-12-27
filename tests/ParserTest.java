@@ -17,6 +17,19 @@ class ParserTest {
         assert parse("2027-03-11 발표").date.equals(LocalDate.of(2027,3,11));
         assert parse("아이디어").type==0;
         assert Parser.amount("4500")==4500;
+        for(String txt:new String[]{"1시 5시에 돌보러 가야하고 다시 와야해","한 시 다섯 시에 돌보러 가야 하고 돌아와야 해","1시에 돌보러 가고 5시에 돌아와야 해","1시 5시에 돌보러 가야하고 돌아와야한다고"}){
+            Parser.Pair pair=parse(txt).pair;
+            assert pair!=null : txt;
+            assert pair.titles[0].equals("돌보러 가기")&&pair.titles[1].equals("돌아오기"):String.join("/",pair.titles);
+            assert pair.ambiguous[0]&&pair.ambiguous[1];
+        }
+        Parser.Pair restored=Parser.recover("01:00","5시에 돌보러 가야하고 다시 와야해");
+        assert restored!=null&&restored.titles[1].equals("돌아오기");
+        assert parse("1시부터 5시까지 공부").pair==null;
+        assert parse("2시간 운동").time.isEmpty();
+        assert parse("내일 오후 1시 진료, 오후 5시 귀가").pair.times[1].equals("17:00");
+        assert parse("메모 1시 5시 미정").pair==null;
+        assert parse("내일 1시 모레 5시 병원").pair==null;
         System.out.println("Parser checks passed");
     }
 }

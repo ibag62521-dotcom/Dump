@@ -101,4 +101,39 @@ texts=[n.get("text") for n in ET.parse('/tmp/after.xml').iter()]
 print(texts)
 assert 'DumpSmoke' in texts and '오늘' in texts
 PY
+adb shell cmd uimode night yes
+sleep 3
+adb shell am force-stop app.isol.dump
+adb shell am start -W -n app.isol.dump/.MainActivity
+sleep 3
+adb exec-out screencap -p > dark.png
+if [[ -z "${SIGNED_APK:-}" ]]; then
+  adb shell am force-stop app.isol.dump
+  adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '1시 5시에 돌보러 가야하고 다시 와야해'"
+  sleep 3
+  if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent BACK; sleep 1; fi
+  adb exec-out screencap -p > pair-input.png
+  click_label() {
+    dump_ui /tmp/current.xml
+    python3 - "$1" "${2:-0}" <<'PY'
+import re,sys,subprocess
+from xml.etree import ElementTree as ET
+nodes=ET.parse('/tmp/current.xml')
+matches=[n for n in nodes.iter() if n.get("text")==sys.argv[1]]
+assert matches, [n.get("text") for n in nodes.iter()]
+a,b,c,d=map(int,re.findall('[0-9]+',matches[int(sys.argv[2])].get('bounds')))
+subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
+PY
+    sleep 1
+  }
+  click_label '일정 2개 확인'
+  adb exec-out screencap -p > pair.png
+  click_label '오후' 0
+  click_label '오후' 1
+  click_label '일정 2개 저장'
+  sleep 2
+  adb exec-out screencap -p > result.png
+  dump_ui /tmp/result.xml
+  for label in '돌보러 가기' '돌아오기' '13:00' '17:00'; do grep -q "$label" /tmp/result.xml; done
+fi
 adb emu kill
