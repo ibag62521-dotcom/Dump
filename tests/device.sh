@@ -2,13 +2,23 @@
 set -euo pipefail
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/build-tools/35.0.0:$PATH"
 system='system-images;android-35;google_apis;x86_64'
+if [[ "${1:-}" != 'test' ]]; then
 sudo chmod 666 /dev/kvm
-sdkmanager "$system" emulator "build-tools;35.0.0" | tr "\r" "\n" | tail -4
+timeout 240 sdkmanager "$system" emulator "build-tools;35.0.0" | tr "\r" "\n" | tail -4
 echo no | avdmanager create avd --name dump --package "$system" --device pixel_6
-emulator -avd dump -no-window -no-boot-anim -no-snapshot -noaudio -gpu swiftshader >/tmp/emulator.log 2>&1 &
-trap 'tail -20 /tmp/emulator.log; adb logcat -d -b crash | tail -50' ERR
+if [[ "${1:-}" == 'prepare' ]]; then exit 0; fi
+fi
+adb start-server
+emulator -avd dump -no-window -no-boot-anim -no-snapshot -noaudio -gpu auto -camera-back none -camera-front none -cores 2 >/tmp/emulator.log 2>&1 &
+pid=$!
+trap 'tail -20 /tmp/emulator.log; timeout 10 adb logcat -d -b crash | tail -50' ERR
 timeout 120 adb wait-for-device
-until [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; do sleep 2; done
+for i in {1..60}; do
+  kill -0 "$pid"
+  if timeout 5 adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+  sleep 2
+done
+timeout 10 adb shell getprop sys.boot_completed | grep -q 1
 adb shell input keyevent 82
 adb shell wm size 1080x2340
 adb shell wm density 420
@@ -25,6 +35,7 @@ adb shell am start -W -a android.intent.action.SEND -t text/plain --es android.i
 sleep 3
 adb shell uiautomator dump /sdcard/ui.xml
 adb exec-out cat /sdcard/ui.xml > /tmp/ui.xml
+adb exec-out screencap -p > editor.png
 read -r x y < <(python3 - <<'PY'
 from xml.etree import ElementTree as ET
 import re
@@ -35,7 +46,6 @@ a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
 print((a+c)//2,(b+d)//2)
 PY
 )
-adb exec-out screencap -p > editor.png
 adb shell input tap "$x" "$y"
 sleep 2
 adb install -r /tmp/test.apk
