@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/build-tools/35.0.0:$PATH"
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 system='system-images;android-35;google_apis;x86_64'
 if [[ "${1:-}" != 'test' ]]; then
 sudo chmod 666 /dev/kvm
@@ -8,11 +10,19 @@ timeout 240 sdkmanager "$system" emulator "build-tools;35.0.0" | tr "\r" "\n" | 
 echo no | avdmanager create avd --name dump --package "$system" --device pixel_6
 if [[ "${1:-}" == 'prepare' ]]; then exit 0; fi
 fi
+if [[ ! -f "$ANDROID_AVD_HOME/dump.ini" ]]; then
+  ini=$(find "$HOME" -name dump.ini -print -quit)
+  test -n "$ini"
+  export ANDROID_AVD_HOME="$(dirname "$ini")"
+fi
+emulator -list-avds | grep -Fx dump
 adb start-server
 emulator -avd dump -no-window -no-boot-anim -no-snapshot -noaudio -gpu auto -camera-back none -camera-front none -cores 2 >/tmp/emulator.log 2>&1 &
 pid=$!
 trap 'tail -20 /tmp/emulator.log; timeout 10 adb logcat -d -b crash | tail -50' ERR
-timeout 120 adb wait-for-device
+sleep 4
+kill -0 "$pid"
+timeout 55 adb wait-for-device
 for i in {1..60}; do
   kill -0 "$pid"
   if timeout 5 adb shell getprop sys.boot_completed | grep -q 1; then break; fi

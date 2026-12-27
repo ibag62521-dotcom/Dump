@@ -30,7 +30,7 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "VERSION=$version" >> "$GITHUB_ENV"
           (cd dist && sha256sum Dump.apk > Dump.apk.sha256)
-      - name: Prepare Android 15
+      - name: Prepare Android 15 virtual device
         run: bash tests/device.sh prepare
       - name: Test the signed build on Android 15
         run: SIGNED_APK=dist/Dump.apk timeout 300 bash tests/device.sh test
