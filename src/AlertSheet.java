@@ -5,7 +5,7 @@ import android.content.*;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
-import android.text.InputType;
+
 import android.view.*;
 import android.widget.*;
 import java.util.function.*;
@@ -70,40 +70,16 @@ final class AlertSheet {
         for(int k=0;k<labels.length;k++){
             int n=k;
             TextView v=a.action(labels[k],selected==k?WHITE:a.MUTED,()->{
-                fn.accept(n);draw();
+                if(n!=selected){fn.accept(n);draw();}
             });
             v.setTextSize(14);a.pad(v,1,4);v.setMinHeight(a.dp(41));v.setSelected(k==selected);
             if(k==selected)v.setBackground(a.round(a.FILL,21));
             line.addView(v,a.flex());
         }
         fields.addView(line,a.lp(MATCH,WRAP));
-        if(selected>=0){
-            View v=line.getChildAt(selected);
-            v.setScaleX(.95f);v.setScaleY(.94f);
-            v.animate().scaleX(1).scaleY(1).setInterpolator(spring).setDuration(290).start();
-        }
     }
     void minutes(boolean lead){
-        int[] values=lead?new int[]{0,5,10,15,30,60,120,1440}:new int[]{5,10,15,30,60};
-        String[] names=new String[values.length+1];
-        for(int k=0;k<values.length;k++){
-            int t=values[k];
-            names[k]=t==0?"정시만":t==1440?"하루 전":t+(lead?"분 전":"분 후");
-        }
-        names[values.length]="직접 입력";
-        new AlertDialog.Builder(a).setTitle(lead?"미리 알림":"다시 알림 간격").setItems(names,(d,k)->{
-            if(k<values.length){setMinutes(lead,values[k]);return;}
-            EditText e=a.field("1~1440분","");e.setInputType(InputType.TYPE_CLASS_NUMBER);
-            AlertDialog input=new AlertDialog.Builder(a).setTitle(lead?"몇 분 전에 알릴까요?":"몇 분 후 다시 알릴까요?")
-                .setView(e).setPositiveButton("적용",null).setNegativeButton("취소",null).show();
-            input.getButton(-1).setOnClickListener(v->{
-                int m;
-                try{m=Integer.parseInt(e.getText().toString());}catch(Exception err){m=0;}
-                if(m<1||m>1440){e.setError("1~1440 사이의 숫자를 입력하세요.");return;}
-                setMinutes(lead,m);input.dismiss();
-            });
-            a.keyboard(e);
-        }).show();
+        GlassPrompt.minutes(a,lead,lead?r.lead:r.snooze,n->setMinutes(lead,n));
     }
     void setMinutes(boolean lead,int m){
         if(lead){r.lead=m;if(m==0)r.atTime=true;}else r.snooze=m;

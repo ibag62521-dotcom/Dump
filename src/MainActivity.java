@@ -61,8 +61,8 @@ public class MainActivity extends Activity {
         v.setOnTouchListener((a,e)->{
             int k=e.getActionMasked();
             if(k==0||k==1||k==3){
-                float f=k==0?.945f:1f;
-                a.animate().scaleX(f).scaleY(k==0?.907f:1f).setDuration(k==0?88:435).setInterpolator(k==0?ease:spring).start();
+                float f=k==0?.975f:1f;
+                a.animate().scaleX(f).scaleY(f).setDuration(k==0?95:190).setInterpolator(ease).start();
             }
             return false;
         });
@@ -142,8 +142,8 @@ public class MainActivity extends Activity {
     }
     void enter(View v,float y){
         v.animate().cancel();v.setAlpha(0);v.setTranslationY(dp(y));
-        v.setScaleX(.975f);v.setScaleY(.95f);
-        v.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(470).setInterpolator(spring).start();
+        v.setScaleX(1);v.setScaleY(1);
+        v.animate().alpha(1).translationY(0).setDuration(255).setInterpolator(ease).start();
     }
     android.animation.ValueAnimator glide;
     public void onCreate(Bundle state){
@@ -457,10 +457,24 @@ public class MainActivity extends Activity {
         e.setBackground(round(FIELD,16));e.setHint(hint);e.setText(initial);pad(e,14,13);e.setSelection(initial.length());return e;
     }
     void keyboard(EditText e){
-        e.postDelayed(()->{
-            if(e.isAttachedToWindow()&&e.hasWindowFocus()&&e.requestFocus())
-                getSystemService(InputMethodManager.class).showSoftInput(e,InputMethodManager.SHOW_IMPLICIT);
-        },220);
+        // Wait for the dialog's first focused frame instead of racing the window manager.
+        e.post(()->{
+            if(!e.isAttachedToWindow())return;
+            Runnable focus=()->{
+                if(!e.isAttachedToWindow()||!e.requestFocus())return;
+                e.post(()->{
+                    if(e.isFocused()&&e.hasWindowFocus())
+                        getSystemService(InputMethodManager.class).showSoftInput(e,InputMethodManager.SHOW_IMPLICIT);
+                });
+            };
+            if(e.hasWindowFocus()){focus.run();return;}
+            e.getViewTreeObserver().addOnWindowFocusChangeListener(new ViewTreeObserver.OnWindowFocusChangeListener(){
+                public void onWindowFocusChanged(boolean hasFocus){
+                    if(!hasFocus)return;
+                    e.getViewTreeObserver().removeOnWindowFocusChangeListener(this);focus.run();
+                }
+            });
+        });
     }
     void watch(EditText e,Runnable fn){
         e.addTextChangedListener(new TextWatcher(){
@@ -530,9 +544,9 @@ public class MainActivity extends Activity {
             }
             tap(clock,()->{
                 LocalTime t=LocalTime.parse(times[n]);
-                new TimePickerDialog(this,(v,h,m)->{
-                    times[n]=LocalTime.of(h,m).toString();ready[n]=true;sync.run();
-                },t.getHour(),t.getMinute(),false).show();
+                GlassPrompt.time(this,t,value->{
+                    times[n]=value.toString();ready[n]=true;sync.run();
+                });
             });
             sync.run();card.addView(row,lp(MATCH,WRAP));list.addView(card,lp(MATCH,WRAP));gap(list,10);
         }
@@ -602,9 +616,9 @@ public class MainActivity extends Activity {
             void settings(){
                 if(clock.isEmpty()&&proposal==null){
                     LocalTime t=LocalTime.now().plusHours(1);
-                    new TimePickerDialog(MainActivity.this,(v,h,m)->{
-                        clock=LocalTime.of(h,m).toString();manualTime=true;update();settings();
-                    },t.getHour(),t.getMinute(),true).show();
+                    GlassPrompt.time(MainActivity.this,t,value->{
+                        clock=value.toString();manualTime=true;update();settings();
+                    });
                     return;
                 }
                 alertSheet=new AlertSheet(MainActivity.this,dialog,rule,value->{rule=value;update();});
@@ -661,7 +675,7 @@ public class MainActivity extends Activity {
                 price.setVisibility(type==COST?View.VISIBLE:View.GONE);
                 when.removeAllViews();
                 TextView day=action(date.getYear()==today.getYear()?date.format(dateFmt):date.toString(),BLUE,()->{
-                    new DatePickerDialog(MainActivity.this,(v,y,m,d)->{date=LocalDate.of(y,m+1,d);manualDay=true;update();},date.getYear(),date.getMonthValue()-1,date.getDayOfMonth()).show();
+                    GlassPrompt.date(MainActivity.this,date,value->{date=value;manualDay=true;update();});
                 });
                 when.addView(day,flex());
                 proposal=type!=EVENT?null:parsed.pair!=null?parsed.pair:fresh?null:Parser.recover(clock,input.getText().toString().trim());
@@ -674,7 +688,7 @@ public class MainActivity extends Activity {
                 if(proposal==null&&(type==EVENT||type==TASK)){
                     when.addView(action(clock.isEmpty()?"시간 추가":clock,BLUE,()->{
                         LocalTime time=clock.isEmpty()?LocalTime.now():LocalTime.parse(clock);
-                        new TimePickerDialog(MainActivity.this,(v,h,m)->{clock=String.format(Locale.ROOT,"%02d:%02d",h,m);manualTime=true;update();},time.getHour(),time.getMinute(),true).show();
+                        GlassPrompt.time(MainActivity.this,time,value->{clock=value.toString();manualTime=true;update();});
                     }));
                     if(!clock.isEmpty())when.addView(icon("닫기",MUTED,18,()->{clock="";manualTime=true;update();}),lp(dp(40),dp(44)));
                 }
@@ -722,9 +736,10 @@ public class MainActivity extends Activity {
                     if(latest!=null){latest.saved=!item.saved;db.write(latest);}
                 });
             }),flex());
-            buttons.addView(action("삭제",dark?0xffff99a3:0xffb52038,()->new AlertDialog.Builder(this).setTitle("기록을 삭제할까요?").setNegativeButton("취소",null)
-                .setPositiveButton("삭제",(d,k)->{db.remove(item);dialog.dismiss();render(false);
-                    offerUndo("기록을 삭제했어요",()->db.write(item));}).show()),flex());
+            buttons.addView(action("삭제",dark?0xffff99a3:0xffb52038,()->GlassPrompt.delete(this,item,()->{
+                db.remove(item);dialog.dismiss();render(false);
+                offerUndo("기록을 삭제했어요",()->db.write(item));
+            })),flex());
             panel.addView(buttons,lp(MATCH,WRAP));
         }else keyboard(input);
     }

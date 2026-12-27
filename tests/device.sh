@@ -51,10 +51,6 @@ adb install "$initial"
 adb shell am start -W -n app.isol.dump/.MainActivity
 sleep 5
 adb shell wm dismiss-keyguard
-adb shell input tap 375 1980
-sleep 2
-adb shell input text 739152
-sleep 1
 dump_ui(){
   for n in 1 2 3 4; do
     adb shell rm -f /sdcard/ui.xml
@@ -65,13 +61,30 @@ dump_ui(){
   done
   return 1
 }
+  click_label() {
+    dump_ui /tmp/current.xml
+    python3 - "$1" "${2:-0}" <<'PY'
+import re,sys,subprocess
+from xml.etree import ElementTree as ET
+nodes=ET.parse('/tmp/current.xml')
+matches=[n for n in nodes.iter() if n.get("text")==sys.argv[1] or n.get("class")==sys.argv[1]]
+assert matches, [n.get("text") for n in nodes.iter()]
+a,b,c,d=map(int,re.findall('[0-9]+',matches[int(sys.argv[2])].get('bounds')))
+subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
+PY
+    sleep 1
+  }
+click_label '빠른 기록'
+click_label 'android.widget.EditText'
+adb shell input text 739152
+sleep 1
 if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
   adb shell input keyevent BACK
   sleep 1
 fi
 dump_ui /tmp/ui.xml
-grep -q 'text="739152"' /tmp/ui.xml
 adb exec-out screencap -p > editor.png
+grep -q 'text="739152"' /tmp/ui.xml
 read -r x y < <(python3 - <<'PY'
 from xml.etree import ElementTree as ET
 import re
@@ -115,19 +128,6 @@ if [[ -z "${SIGNED_APK:-}" ]]; then
   sleep 3
   if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent BACK; sleep 1; fi
   adb exec-out screencap -p > pair-input.png
-  click_label() {
-    dump_ui /tmp/current.xml
-    python3 - "$1" "${2:-0}" <<'PY'
-import re,sys,subprocess
-from xml.etree import ElementTree as ET
-nodes=ET.parse('/tmp/current.xml')
-matches=[n for n in nodes.iter() if n.get("text")==sys.argv[1]]
-assert matches, [n.get("text") for n in nodes.iter()]
-a,b,c,d=map(int,re.findall('[0-9]+',matches[int(sys.argv[2])].get('bounds')))
-subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
-PY
-    sleep 1
-  }
   click_label '일정 2개 확인'
   adb exec-out screencap -p > pair.png
   click_label '오후' 0
@@ -178,12 +178,31 @@ PYROW
   dump_ui /tmp/closed.xml
   grep -q '오늘' /tmp/closed.xml
   click_label '돌보러 가기'
+  click_label '삭제'
+  adb exec-out screencap -p > delete.png
+  click_label '취소'
   click_label '알림'
   adb exec-out screencap -p > reminders.png
   dump_ui /tmp/reminders.xml
   grep -q '표시 방식' /tmp/reminders.xml
+  click_label '알림 시점'
+  adb exec-out screencap -p > minutes.png
+  click_label '15분 전'
+  dump_ui /tmp/lead.xml
+  grep -q '15분 전' /tmp/lead.xml
+  click_label '다시 알림'
+  click_label '직접 입력'
+  adb shell input text 25
+  sleep 1
+  if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent BACK; sleep 1; fi
+  click_label '적용'
+  dump_ui /tmp/later.xml
+  grep -q '25분 후' /tmp/later.xml
   adb shell input keyevent BACK
   sleep 1
+  click_label '13:00'
+  adb exec-out screencap -p > clock.png
+  click_label '취소'
   click_label '보관함으로'
   # UIAutomator waits for an idle window and can miss the six-second undo.
   adb exec-out screencap -p > undo.png
