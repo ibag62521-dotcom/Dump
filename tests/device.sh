@@ -53,7 +53,7 @@ sleep 5
 adb shell wm dismiss-keyguard
 adb shell input tap 375 1980
 sleep 2
-adb shell input text DumpSmoke
+adb shell input text 739152
 sleep 1
 dump_ui(){
   for n in 1 2 3 4; do
@@ -69,7 +69,8 @@ if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
   adb shell input keyevent BACK
   sleep 1
 fi
-dump_ui /tmp/ui.xml || true
+dump_ui /tmp/ui.xml
+grep -q 'text="739152"' /tmp/ui.xml
 adb exec-out screencap -p > editor.png
 read -r x y < <(python3 - <<'PY'
 from xml.etree import ElementTree as ET
@@ -99,7 +100,7 @@ python3 - <<'PY'
 from xml.etree import ElementTree as ET
 texts=[n.get("text") for n in ET.parse('/tmp/after.xml').iter()]
 print(texts)
-assert 'DumpSmoke' in texts and '오늘' in texts
+assert '739152' in texts and '오늘' in texts
 PY
 adb shell cmd uimode night yes
 sleep 3
