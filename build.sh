@@ -15,7 +15,7 @@ curl --fail --location --retry 3 --silent --show-error \
   -o out/assets/PretendardVariable.ttf
 test "$(head -c 4 out/assets/PretendardVariable.ttf | od -An -tx1 | tr -d ' ')" = 00010000
 sha256sum out/assets/PretendardVariable.ttf
-javac -encoding UTF-8 -d out/test src/Parser.java tests/ParserTest.java src/Impact.java tests/ImpactTest.java src/Reminder.java tests/ReminderTest.java
+javac -encoding UTF-8 -d out/test src/Parser.java src/Expense.java tests/ParserTest.java src/Impact.java tests/ImpactTest.java src/Reminder.java tests/ReminderTest.java
 java -ea -cp out/test app.isol.dump.ParserTest
 java -ea -cp out/test app.isol.dump.ImpactTest
 java -ea -cp out/test app.isol.dump.ReminderTest

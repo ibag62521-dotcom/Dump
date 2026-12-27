@@ -19,6 +19,7 @@ final class Records extends SQLiteOpenHelper {
             rule=c.getString(8);fire=c.getLong(9);later=c.getLong(10);
         }
         boolean timed(){return !saved&&!done&&!time.isEmpty()&&(type==Parser.EVENT||type==Parser.TASK);}
+        String displayTitle(){return type==Parser.COST?Expense.legacy(title):title;}
         String subtitle(){
             String info=type==Parser.COST?Parser.won(cost):time.isEmpty()?"":time;
             return Parser.labels[type]+"  ·  "+day.toString().replace('-','.')+(info.isEmpty()?"":"  ·  "+info);

@@ -47,7 +47,7 @@ final class GlassPrompt {
         GlassPrompt p=new GlassPrompt(a,"삭제","기록을 삭제할까요?",true);
         LinearLayout target=a.box(false);
         target.setBackground(a.round(a.FIELD,18));a.pad(target,15,13);
-        TextView title=a.text(item.title,17,a.INK,true);
+        TextView title=a.text(item.displayTitle(),17,a.INK,true);
         title.setMaxLines(3);title.setEllipsize(TextUtils.TruncateAt.END);
         target.addView(title,a.lp(MATCH,WRAP));a.gap(target,5);
         target.addView(a.text(item.subtitle(),14,a.MUTED,false),a.lp(MATCH,WRAP));

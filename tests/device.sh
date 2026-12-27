@@ -48,7 +48,7 @@ fi
 initial=/tmp/test.apk
 if [[ -f /tmp/previous.apk ]]; then initial=/tmp/previous.apk; fi
 adb install "$initial"
-adb shell am start -W -n app.isol.dump/.MainActivity
+adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '오늘 커피 4500원짜리 먹었어'"
 sleep 5
 adb shell wm dismiss-keyguard
 dump_ui(){
@@ -74,34 +74,23 @@ subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
 PY
     sleep 1
   }
-click_label '빠른 기록'
-click_label 'android.widget.EditText'
-adb shell input text 739152
-sleep 1
+# Use the app's share entry point for exact Korean input, independent of the device keyboard.
 if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
   adb shell input keyevent BACK
   sleep 1
 fi
 dump_ui /tmp/ui.xml
 adb exec-out screencap -p > editor.png
-grep -q 'text="739152"' /tmp/ui.xml
-read -r x y < <(python3 - <<'PY'
-from xml.etree import ElementTree as ET
-import re
-try: data=ET.parse('/tmp/ui.xml')
-except ET.ParseError:
-    print(540,2160)
-    raise SystemExit
-node=data.find(".//node[@text='저장']")
-if node is None:
-    print(540,2160)
-    raise SystemExit
-a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
-print((a+c)//2,(b+d)//2)
-PY
-)
-adb shell input tap "$x" "$y"
+grep -q '오늘 커피 4500원짜리 먹었어' /tmp/ui.xml
+grep -q 'text="4500"' /tmp/ui.xml
+if [[ "$initial" == /tmp/test.apk ]]; then
+  grep -q '지출  ·  커피  ·  4,500원' /tmp/ui.xml
+fi
+click_label '저장'
 sleep 2
+dump_ui /tmp/before.xml
+grep -q '4,500원' /tmp/before.xml
+adb exec-out screencap -p > before.png
 adb shell dumpsys package app.isol.dump | grep versionCode
 adb install -r /tmp/test.apk
 adb shell dumpsys package app.isol.dump | grep versionCode
@@ -113,7 +102,9 @@ python3 - <<'PY'
 from xml.etree import ElementTree as ET
 texts=[n.get("text") for n in ET.parse('/tmp/after.xml').iter()]
 print(texts)
-assert '739152' in texts and '오늘' in texts
+assert '커피' in texts and '4,500원' in texts and '오늘' in texts
+assert not any('짜리 먹었어' in (text or '') for text in texts)
+print('Smoke: coffee title and 4,500 won persisted')
 PY
 adb shell cmd uimode night yes
 sleep 3

@@ -4,25 +4,22 @@ import java.time.*;
 import java.util.regex.*;
 import java.text.NumberFormat;
 import java.util.Locale;
+import java.time.temporal.TemporalAdjusters;
 
 final class Parser {
     static final int NOTE=0, EVENT=1, TASK=2, COST=3;
     static final String[] labels={"메모","일정","할 일","지출"};
-    static final Pattern MONEY=Pattern.compile("(?<![0-9.,])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:[.][0-9]+)?)\\s*(만|천)?\\s*원");
-    static final Pattern CLOCK=Pattern.compile("(?<!\\d)(오전|오후|저녁|아침|밤)?\\s*([01]?\\d|2[0-3])(?::([0-5]\\d)|시(?!간)(?:\\s*([0-5]?\\d)분|\\s*(반))?)(?!\\d)");
-    static final Pattern DAY=Pattern.compile("오늘|내일|모레|어제|(?:(다음|이번)\\s*주\\s*)?([월화수목금토일])요일|(?:(\\d{4})[./-])?(\\d{1,2})(?:월\\s*|[./-])(\\d{1,2})일?(?![0-9원만천])");
-    static final Pattern TODO=Pattern.compile("^(?:할\\s*일|체크|todo)\\s*[:：]?\\s*",Pattern.CASE_INSENSITIVE);
-    static final Pattern SCHEDULE=Pattern.compile("^(일정|약속)\\s*[:：]?\\s*");
-    static final Pattern PAY=Pattern.compile("^지출\\s*[:：]?\\s*");
+    static final Pattern CLOCK=Pattern.compile("(?<![0-9])(?:(오전|오후|저녁|아침|밤|새벽|낮)\\s*)?([01]?\\d|2[0-3])(?::([0-5]\\d)|시(?!간|즌|대|험|장|작)(?:\\s*([0-5]?\\d)분|\\s*(반))?)(?!\\d)");
+    static final Pattern DAY=Pattern.compile("(?<![가-힣])(?:내일모레|내일모래|모레|글피|오늘|내일|그제|그저께|어제|금일|익일)|(?:(다음|이번|지난)\\s*주\\s*)?([월화수목금토일])요일|(?<![0-9.])(?:(\\d{4})[./-])?(\\d{1,2})(?:월\\s*|[./-])(\\d{1,2})일?(?![0-9]|\\s*(?:원|만\\s*원|천\\s*원|억\\s*원))");
+    static final Pattern PREFIX=Pattern.compile("^(메모|노트|할\\s*일|체크|todo|일정|약속|지출|가계부)(?:\\s*[:：]\\s*|\\s+|$)",Pattern.CASE_INSENSITIVE);
+    static final Pattern SCHEDULE=Pattern.compile("^(일정|약속)(?:\\s*[:：]\\s*|\\s+|$)");
+    static final Pattern OBLIGATION=Pattern.compile("(?:[가-힣]야\\s*(?:하(?:는데|지|고|는|니|죠|자|겠|다)|해|돼|되|함|할|겠)|해야지|해야겠|해야만|해야$|잊지\\s*말|잊으면\\s*안|잊지\\s*않|꼭\\s*하기|알려\\s*줘|리마인드|기억해\\s*줘|(?:사|구매하|결제하|납부하|송금하|내|챙기|제출하|예약하|읽|쓰|먹|마시|연락하)기로|(?:살|낼|보낼|구매할|결제할|납부할|먹을|할)\\s*(?:예정|계획|거야|거예요|거임))");
+    static final Pattern ACTION=Pattern.compile("(?:하기|사기|내기|제출|결제하기|복습|공부|청소|읽기|쓰기|보기|먹기|마시기|가기|전화하기|준비|챙기기|보내기|받기|예약하기|신청하기|확인하기|주문하기|납부하기|끝내기|운동하기|만들기|찾기|연락하기|장보기|정리|구매|하기로|해두기|하자|사자|가자|해야지|잊지 말기|할 것|할일)$");
+    static final Pattern MEETING=Pattern.compile("(?:회의|미팅|면접|약속|시험|강의|수업|면담|세미나|진료|검진|회식|모임|워크숍|콘서트|발표회|생일|기념일|결혼식|상담|예약)(?:[이가]?\\s*(?:있어|있다|있음|예정|잡혔어|확정|이야|야))?$");
+    static final Pattern JOURNAL=Pattern.compile("(?:했어|했다|했음|먹었어|먹었다|갔어|갔다|왔어|왔다|끝났어|좋았어|좋았다|피곤해|피곤했어|였어|였음|재밌었어|즐거웠어|예뻤어|행복했어|좋아|좋다|좋네|좋았네|싫다|힘들었어|맛있었어|맛있다|추워|덥다|흐리다|온다|올까|더라|같아|온대|이래|완료|취소|아니야|싶어|어땠어|기억해둘 것|미정|했어요|했습니다|다녀왔어|마셨어|하지 마|않았어|[?？])$");
+    static final Pattern INFO=Pattern.compile("^(?:아이디어|일기|생각|참고|주소|비밀번호|인증번호|주문번호|전화번호|계좌번호)(?:\\s|[:：]|$)");
     static String won(long n){return NumberFormat.getIntegerInstance(Locale.KOREA).format(n)+"원";}
-    static long amount(String s){
-        Matcher m=MONEY.matcher(s.trim().replaceFirst("원$","")+"원");
-        if(!m.matches())return 0;
-        try{
-            long n=new java.math.BigDecimal(m.group(1).replace(",","")).multiply(java.math.BigDecimal.valueOf("만".equals(m.group(2))?10000:"천".equals(m.group(2))?1000:1)).longValueExact();
-            return n>0&&n<=999999999999L?n:0;
-        }catch(ArithmeticException e){return 0;}
-    }
+    static long amount(String s){return Expense.amount(s);}
     // Keep the two proposed events separate from the original until the user confirms.
     static final class Pair {
         final String[] titles=new String[2], times=new String[2];
@@ -39,7 +36,11 @@ final class Parser {
     }
     static String clockText(MatchResult m){
         int h=Integer.parseInt(m.group(2));
-        if(m.group(1)!=null&&h<=12)h=h%12+("오전".equals(m.group(1))||"아침".equals(m.group(1))?0:12);
+        if(m.group(1)!=null&&h<=12){
+            String period=m.group(1);
+            boolean am=period.equals("오전")||period.equals("아침")||period.equals("새벽")||period.equals("밤")&&h==12;
+            h=h%12+(am?0:12);
+        }
         int min=m.group(3)!=null?Integer.parseInt(m.group(3)):m.group(4)!=null?Integer.parseInt(m.group(4)):m.group(5)!=null?30:0;
         return String.format(Locale.ROOT,"%02d:%02d",h,min);
     }
@@ -84,7 +85,9 @@ final class Parser {
         return pairOf(prefix+title);
     }
     static String spoken(String text){
-        Matcher m=Pattern.compile("(?<![가-힣])((?:열\\s*)?[한두]|세|네|다섯|여섯|일곱|여덟|아홉|열)\\s*시(?!간)").matcher(text);
+        text=text.replaceAll("(오전|오후|저녁|아침|밤|낮|새벽)(?=[한두세네다여일열아])","$1 ")
+            .replaceAll("(?<![가-힣])정오(?=에|\\s|$)","12:00").replaceAll("(?<![가-힣])자정(?=에|\\s|$)","00:00");
+        Matcher m=Pattern.compile("(?<![가-힣])((?:열\\s*)?[한두]|세|네|다섯|여섯|일곱|여덟|아홉|열)\\s*시(?!간|적|험|작|장|대|설|청|즌)").matcher(text);
         StringBuffer out=new StringBuffer();
         while(m.find()){
             int h=java.util.Arrays.asList("","한","두","세","네","다섯","여섯","일곱","여덟","아홉","열","열한","열두").indexOf(m.group(1).replaceAll("\\s",""));
@@ -97,43 +100,96 @@ final class Parser {
     String title, time="";
     long cost;
     LocalDate date;
-    Parser(String raw,LocalDate base){
-        String s=raw.trim();
-        date=base;
-        if(s.startsWith("메모 ")){title=s.substring(3).trim();return;}
-        Matcher d=DAY.matcher(s);
-        boolean dated=d.find();
-        if(dated){
-            try{
-                String day=d.group();
-                if(d.group(2)!=null){
-                    int diff="월화수목금토일".indexOf(d.group(2))+1-base.getDayOfWeek().getValue();
-                    date=base.plusDays("다음".equals(d.group(1))?diff+7:diff<0&&d.group(1)==null?diff+7:diff);
-                }else if(d.group(4)!=null){
-                    date=LocalDate.of(d.group(3)==null?base.getYear():Integer.parseInt(d.group(3)),Integer.parseInt(d.group(4)),Integer.parseInt(d.group(5)));
-                    if(d.group(3)==null&&date.isBefore(base))date=date.plusYears(1);
-                }else date=base.plusDays(day.equals("내일")?1:day.equals("모레")?2:day.equals("어제")?-1:0);
-                s=d.replaceFirst("").trim();
-            }catch(DateTimeException e){dated=false;}
+    private static int prefix(Matcher m){
+        String label=m.group(1);
+        if(label.equals("메모")||label.equals("노트"))return NOTE;
+        if(label.equals("일정")||label.equals("약속"))return EVENT;
+        if(label.equals("지출")||label.equals("가계부"))return COST;
+        return TASK;
+    }
+    private static LocalDate resolveDay(Matcher d,LocalDate base){
+        if(d.group(2)!=null){
+            DayOfWeek dow=DayOfWeek.of("월화수목금토일".indexOf(d.group(2))+1);
+            if(d.group(1)==null)return base.with(TemporalAdjusters.nextOrSame(dow));
+            int week=d.group(1).equals("다음")?1:d.group(1).equals("지난")?-1:0;
+            return base.plusWeeks(week).with(dow);
         }
-        Matcher money=MONEY.matcher(s);
-        if(money.find()&&(cost=amount(money.group()))>0){
-            type=COST;s=PAY.matcher(money.replaceFirst("").trim()).replaceFirst("");
-        }else{
-            s=spoken(s);
+        if(d.group(4)!=null){
+            int y=d.group(3)==null?base.getYear():Integer.parseInt(d.group(3));
+            LocalDate value=LocalDate.of(y,Integer.parseInt(d.group(4)),Integer.parseInt(d.group(5)));
+            return d.group(3)==null&&value.isBefore(base)?value.plusYears(1):value;
+        }
+        switch(d.group()){
+            case "내일":case "익일":return base.plusDays(1);
+            case "모레":case "내일모레":case "내일모래":return base.plusDays(2);
+            case "글피":return base.plusDays(3);
+            case "어제":return base.minusDays(1);
+            case "그제":case "그저께":return base.minusDays(2);
+            default:return base;
+        }
+    }
+    private static String without(String s,Matcher m){
+        String tail=s.substring(m.end()).replaceFirst("^(?:에는|까지는|까지|에도|에|엔|은|는)(?=\\s|$)","");
+        return Expense.tidy(s.substring(0,m.start())+" "+tail);
+    }
+    private void note(String s,LocalDate base){
+        type=NOTE;title=s;date=base;time="";pair=null;
+    }
+    Parser(String raw,LocalDate base){
+        String original=raw.trim(),s=original.replaceAll("\\s+"," ");
+        date=base;
+        int forced=-1;
+        Matcher marker=PREFIX.matcher(s);
+        if(marker.find()){
+            forced=prefix(marker);
+            if(forced==NOTE){note(PREFIX.matcher(original).replaceFirst(""),base);return;}
+            s=s.substring(marker.end());
+        }
+        if(forced<0&&(INFO.matcher(s).find()||s.endsWith("?")||s.endsWith("？"))){note(original,base);return;}
+        Matcher d=DAY.matcher(s);
+        boolean dated=false;
+        if(d.find()){
+            try{
+                date=resolveDay(d,base);dated=true;s=without(s,d);
+            }catch(DateTimeException invalid){/* Keep an invalid date in the title. */}
+        }
+        s=spoken(s);
+        if(forced<0||forced==EVENT){
             pair=pairOf(s);
             if(pair!=null){type=EVENT;title=pair.titles[0];time=pair.times[0];return;}
-            Matcher clock=CLOCK.matcher(s);
-            if(clock.find()){
-                time=clockText(clock);
-                s=clock.replaceFirst(" ").trim().replaceFirst("^에\\s+","");
-            }
-            if(TODO.matcher(s).find()||s.matches(".*(하기|해야지|복습|구매|제출|공부|청소|읽기|챙기기)$")){
-                type=TASK;s=TODO.matcher(s).replaceFirst("");
-            }else if(!time.isEmpty()||dated||SCHEDULE.matcher(s).find()){
-                type=EVENT;s=SCHEDULE.matcher(s).replaceFirst("");
-            }else if(PAY.matcher(s).find()){type=COST;s=PAY.matcher(s).replaceFirst("");}
         }
-        title=s.isEmpty()?raw.trim():s.replaceAll("[ \\t]+"," ");
+        Matcher clock=CLOCK.matcher(s);
+        boolean hasTime=clock.find();
+        if(hasTime){
+            time=clockText(clock);
+            boolean range=s.substring(clock.end()).matches("^\\s*(?:부터|~|–|—|-).*");
+            if(!range)s=without(s,clock);
+        }
+        String text=Expense.tidy(s);
+        Expense money=Expense.find(text,forced==COST);
+        if(money!=null&&!money.multiple)cost=money.value;
+        boolean obligation=OBLIGATION.matcher(text).find();
+        boolean action=ACTION.matcher(text).find();
+        boolean past=JOURNAL.matcher(text).find();
+        boolean future=date.isAfter(base);
+        if(forced>=0)type=forced;
+        else if(money!=null&&money.multiple){note(original,base);return;}
+        else if(obligation)type=TASK;
+        else if(money!=null&&Expense.informational(text)){note(original,base);return;}
+        else if(action&&(money==null||!Expense.spent(text)||future||text.endsWith("하기")))type=TASK;
+        else if(money!=null){
+            if(future&&!Expense.spent(text)){note(original,base);return;}
+            type=COST;
+        }else if(past||text.endsWith("?")||text.endsWith("？")){note(original,base);return;}
+        else if(hasTime||dated||MEETING.matcher(text).find())type=EVENT;
+        else{note(original,base);return;}
+        if(type==COST){
+            time="";
+            title=money!=null&&!money.multiple?money.title():text;
+        }else{
+            title=text;
+            if(type==EVENT&&MEETING.matcher(title).find())title=title.replaceFirst("\\s*(?:[이가]?\\s*(?:있어|있음|있다|잡혔어)|이야)$","").trim();
+        }
+        if(title.isEmpty())title=original;
     }
 }

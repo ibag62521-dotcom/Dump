@@ -30,6 +30,53 @@ class ParserTest {
         assert parse("내일 오후 1시 진료, 오후 5시 귀가").pair.times[1].equals("17:00");
         assert parse("메모 1시 5시 미정").pair==null;
         assert parse("내일 1시 모레 5시 병원").pair==null;
-        System.out.println("Parser checks passed");
+        String[][] spending={
+            {"오늘 커피 4500원짜리 먹었어","커피","4500"},
+            {"오늘 커피 4500원짜리 먹었어라고 했어","커피","4500"},
+            {"오늘 카페에서 아이스 아메리카노 한 잔에 4,500원을 썼어","아이스 아메리카노","4500"},
+            {"오늘 오후 세 시에 커피 4500원 짜리 마셨어","커피","4500"},
+            {"커피 4500원짜리 한 잔 마셨어","커피","4500"},
+            {"커피 4500원 카드 결제","커피","4500"},
+            {"어제 카페에서 사천오백 원짜리 커피 샀어","커피","4500"},
+            {"오늘 저녁에 편의점에서 삼각김밥을 1500원에 샀어","삼각김밥","1500"},
+            {"어제 택시를 타고 만 오천 원 썼어","택시","15000"},
+            {"점심 1.5 만원","점심","15000"},
+            {"택시비 1만 2천500원 결제했어","택시비","12500"},
+            {"커피값으로 4천5백 원 냈어","커피","4500"},
+            {"지출: 책 12,000","책","12000"},
+            {"교통비 ₩1,400","교통비","1400"},
+            {"오늘 점심으로 돈까스 12000원 먹음","돈까스","12000"},
+            {"커피 마셨는데 4500원 나왔어","커피","4500"},
+            {"오늘 4500원 썼어","기타 지출","4500"}
+        };
+        for(String[] row:spending){
+            Parser item=parse(row[0]);
+            assert item.type==Parser.COST&&item.title.equals(row[1])&&item.cost==Long.parseLong(row[2])&&item.time.isEmpty()
+                : row[0]+" -> "+item.title+" "+item.cost+" "+item.type;
+        }
+        for(String raw:new String[]{"내일 커피 4500원짜리 사야 해","내일 2시에 5000원짜리 책 살 거야","오늘 오후 세 시까지 과제 제출해야 해","친구한테 3만원 보내야 돼","택시비 15000원 결제하기","내일 병원 예약해야겠다","할 일: 3시 회의 자료 찾기","아침 아홉 시에 약 먹기"}){
+            assert parse(raw).type==Parser.TASK:raw;
+        }
+        for(String raw:new String[]{"커피 4500원인데 비싸네","오늘은 날씨가 좋다","오늘 3시에 밥 먹었어","내일 비 온대","이번 달 예산 30만원","5000원 환불받았어","오늘 5만원 입금됐어","커피 4500원과 빵 3000원 샀어","인증번호 123456","메모: 내일 2시 회의 3000원","오늘 커피 4500원 안 샀어","4500원짜리 커피 살까?","오늘 3만원 썼어?"}){
+            assert parse(raw).type==Parser.NOTE:raw;
+        }
+        assert parse("메모: 커피 4500원").title.equals("커피 4500원");
+        assert parse("오늘 커피 4500원짜리 먹었어").date.equals(base);
+        assert parse("어제 택시 10000원").date.equals(base.minusDays(1));
+        assert parse("모레 오후 세 시 반 미팅").time.equals("15:30");
+        assert parse("다음주 화요일 오전 열한시에 수업 있어").title.equals("수업");
+        assert parse("내일 정오에 팀플 회의가 있어").time.equals("12:00");
+        assert parse("내일 정오에 팀플 회의가 있어").title.equals("팀플 회의");
+        assert parse("일정: 내일 오후 네시 공부").type==Parser.EVENT;
+        assert parse("내일 오후 3시까지 과제 제출").time.equals("15:00");
+        assert parse("이번 주 금요일 발표").date.equals(base.minusDays(2));
+        assert parse("아침 회의").type==Parser.EVENT;
+        assert parse("1시부터 5시까지 공부").title.contains("1시부터 5시까지");
+        assert parse("아르바이트 2시간").time.isEmpty();
+        assert Expense.legacy("커피 짜리 먹었어").equals("커피");
+        assert Expense.legacy("커피 짜리 세트").equals("커피 짜리 세트");
+        assert Parser.amount("1억 2천만 3천 원")==120003000;
+        assert Parser.amount("0원")==0&&Parser.amount("12,34원")==0&&Parser.amount("0.1원")==0;
+        System.out.println("Parser checks passed including "+spending.length+" exact expense titles and amounts");
     }
 }

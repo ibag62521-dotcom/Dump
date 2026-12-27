@@ -408,7 +408,7 @@ public class MainActivity extends Activity {
             badge.addView(new Symbol(this,i.type==EVENT?"캘린더":labels[i.type],BLUE),new FrameLayout.LayoutParams(dp(22),dp(22),Gravity.CENTER));
             LinearLayout.LayoutParams p=lp(dp(36),dp(36));p.setMargins(dp(4),0,dp(4),0);l.addView(badge,p);
         }
-        LinearLayout center=box(false);pad(center,9,3);TextView title=text(i.title,17,i.done?MUTED:INK,true);
+        LinearLayout center=box(false);pad(center,9,3);TextView title=text(i.displayTitle(),17,i.done?MUTED:INK,true);
         title.setMaxLines(3);title.setEllipsize(TextUtils.TruncateAt.END);if(i.done)title.setPaintFlags(title.getPaintFlags()|Paint.STRIKE_THRU_TEXT_FLAG);
         center.addView(title,lp(MATCH,WRAP));if(detail){gap(center,4);center.addView(text(i.subtitle()+(i.saved?"  ·  보관됨":""),13,MUTED,false),lp(MATCH,WRAP));}
         l.addView(center,flex());
@@ -693,7 +693,7 @@ public class MainActivity extends Activity {
             }
             String title(){
                 String raw=input.getText().toString().trim();
-                if(!fresh||type!=parsed.type||type==NOTE&&!raw.startsWith("메모 "))return raw;
+                if(!fresh||type!=parsed.type)return raw;
                 return parsed.title;
             }
             void update(){
@@ -743,6 +743,10 @@ public class MainActivity extends Activity {
                     return;
                 }
                 String summary=labels[type]+"  ·  "+title();
+                if(fresh&&type==COST){
+                    long value=amount(price.getText().toString());
+                    if(value>0)summary+="  ·  "+won(value);
+                }
                 if(!fresh){
                     String relative=date.equals(today)?"오늘":date.equals(today.plusDays(1))?"내일":date.toString().replace('-','.');
                     summary=labels[type]+"  ·  "+relative;
@@ -773,7 +777,7 @@ public class MainActivity extends Activity {
             int n=k;TextView chip=action(labels[k],MUTED,()->{ui.fixed=true;ui.type=n;ui.update();});
             pad(chip,1,6);chip.setMinHeight(dp(40));ui.chips[k]=chip;choice.addView(chip,flex());
         }
-        watch(input,ui::update);watch(price,()->{if(!ui.writing){ui.manualCost=true;if(!fresh)ui.update();}});ui.update();
+        watch(input,ui::update);watch(price,()->{if(!ui.writing){ui.manualCost=true;ui.update();}});ui.update();
         tap(split,()->{if(ui.proposal!=null)review(ui.proposal,old,ui.date,dialog,ui.rule);});
         tap(save,ui::save);save.setBackground(round(FILL,25));gap(panel,6);panel.addView(save,lp(MATCH,dp(51)));
         if(!fresh){
