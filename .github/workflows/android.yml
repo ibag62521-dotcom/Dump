@@ -24,3 +24,17 @@ jobs:
           name: Dump-unsigned
           path: out/Dump-unsigned.apk
           if-no-files-found: error
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dump-unsigned
+          path: out
+      - name: Start Android and test recording and updates
+        run: bash tests/device.sh

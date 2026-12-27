@@ -10,7 +10,7 @@ final class Parser {
     static final String[] labels={"메모","일정","할 일","지출"};
     static final Pattern MONEY=Pattern.compile("(?<![0-9.,])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+(?:[.][0-9]+)?)\\s*(만|천)?\\s*원");
     static final Pattern CLOCK=Pattern.compile("(?<!\\d)(오전|오후|저녁|아침|밤)?\\s*([01]?\\d|2[0-3])(?::([0-5]\\d)|시(?:\\s*([0-5]?\\d)분|\\s*(반))?)(?!\\d)");
-    static final Pattern DAY=Pattern.compile("오늘|내일|모레|어제|(?:(다음|이번)\\s*주\\s*)?([월화수목금토일])요일|(?:(\\d{4})[./-])?(\\d{1,2})(?:월\\s*|[./-])(\\d{1,2})일?(?![0-9원])");
+    static final Pattern DAY=Pattern.compile("오늘|내일|모레|어제|(?:(다음|이번)\\s*주\\s*)?([월화수목금토일])요일|(?:(\\d{4})[./-])?(\\d{1,2})(?:월\\s*|[./-])(\\d{1,2})일?(?![0-9원만천])");
     static final Pattern TODO=Pattern.compile("^(?:할\\s*일|체크|todo)\\s*[:：]?\\s*",Pattern.CASE_INSENSITIVE);
     static final Pattern SCHEDULE=Pattern.compile("^(일정|약속)\\s*[:：]?\\s*");
     static final Pattern PAY=Pattern.compile("^지출\\s*[:：]?\\s*");
