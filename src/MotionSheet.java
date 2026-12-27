@@ -15,6 +15,7 @@ final class MotionSheet extends Dialog {
     private final MainActivity host;
     private final LinearLayout panel;
     private final View shade;
+    private final FrameLayout stage;
     private ValueAnimator motion;
     private boolean closing;
     private final boolean center;
@@ -37,7 +38,7 @@ final class MotionSheet extends Dialog {
         if(Build.VERSION.SDK_INT>=30)w.setDecorFitsSystemWindows(false);
 
         // The window covers the whole screen. Only its inner card moves.
-        FrameLayout stage=new FrameLayout(a);
+        stage=new FrameLayout(a);
         stage.setClipToPadding(false);
         stage.setClipChildren(false);
         stage.setOnClickListener(v->cancel());
@@ -67,6 +68,7 @@ final class MotionSheet extends Dialog {
         panel.setElevation(a.dp(9));
         panel.setClickable(true);
 
+        if(!center)panel.setPivotY(0);
         panel.setVisibility(View.INVISIBLE);
         stage.addView(panel,new FrameLayout.LayoutParams(MATCH,WRAP,center?Gravity.CENTER:Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));
         if(!center){
@@ -92,7 +94,7 @@ final class MotionSheet extends Dialog {
                 v.removeOnLayoutChangeListener(this);
 
                 v.setVisibility(View.VISIBLE);
-                settle(center?a.dp(7):b-top+a.dp(48),true);
+                settle(center?a.dp(10):Math.min(a.dp(72),(b-top)*.45f),true);
             }
         });
     }
@@ -116,19 +118,29 @@ final class MotionSheet extends Dialog {
     private void place(float y,float alpha){
         panel.setTranslationY(y);
         shade.setAlpha(alpha);
-        if(center)panel.setAlpha(alpha);
+        panel.setAlpha(alpha);
     }
     private void settle(float travel,boolean opening){
         stopMotion();
         float alpha=shade.getAlpha();
-        if(!ValueAnimator.areAnimatorsEnabled()||travel<1){place(0,1);return;}
+        float startX=opening?(center?.91f:.975f):panel.getScaleX();
+        float startY=opening?(center?.91f:.95f):panel.getScaleY();
+        if(!ValueAnimator.areAnimatorsEnabled()||travel<1){
+            place(0,1);panel.setScaleX(1);panel.setScaleY(1);return;
+        }
         place(travel,alpha);
         motion=ValueAnimator.ofFloat(0,1);
         motion.setInterpolator(new LinearInterpolator());
-        motion.setDuration(center?185:opening?360:235);
+        motion.setDuration(center?350:opening?470:385);
         motion.addUpdateListener(anim->{
-            float t=(float)anim.getAnimatedValue();
-            place(travel*Impact.remaining(t,opening),alpha+(1-alpha)*Impact.smooth(t));
+            float t=(float)anim.getAnimatedValue(),p=Impact.spring(t);
+            float room=Math.max(0,panel.getTop()-stage.getPaddingTop()+host.dp(center?18:6));
+            float wave=Impact.stretch(t);
+            float y=Impact.lift(p,travel,room);
+            float margin=Math.max(0,Math.min(panel.getLeft(),stage.getWidth()-panel.getRight())-host.dp(2));
+            panel.setScaleX(Math.min(1+2*margin/Math.max(1,panel.getWidth()),1+(startX-1)*(1-p)+.012f*wave));
+            panel.setScaleY(1+(startY-1)*(1-p)-.010f*wave);
+            place(y,alpha+(1-alpha)*Math.min(1,p));
         });
         motion.start();
     }
@@ -140,7 +152,10 @@ final class MotionSheet extends Dialog {
             case MotionEvent.ACTION_MOVE:
                 float y=e.getRawY()-touchY+offset;
                 float f=Math.max(0,y)/panel.getHeight();
-                place(Math.max(0,y),1-Math.min(1,f));break;
+                panel.setTranslationY(Math.max(0,y));
+                panel.setScaleX(1-.042f*Math.min(1,f));
+                panel.setScaleY(1-.022f*Math.min(1,f));
+                panel.setAlpha(1);shade.setAlpha(1-Math.min(1,f));break;
             case MotionEvent.ACTION_UP:
                 float distance=e.getRawY()-touchY;
                 if(panel.getTranslationY()>Math.min(host.dp(118),panel.getHeight()*.28f)||
@@ -162,14 +177,18 @@ final class MotionSheet extends Dialog {
         }
         stopMotion();
         float from=panel.getTranslationY(),alpha=shade.getAlpha();
-        float to=center?host.dp(5):Math.max(from,panel.getHeight()+host.dp(64));
+        float to=center?host.dp(6):Math.max(from,host.dp(84));
+        float sx=panel.getScaleX(),sy=panel.getScaleY(),opacity=panel.getAlpha();
         motion=ValueAnimator.ofFloat(0,1);
-        motion.setDuration(center?145:240);
+        motion.setDuration(center?165:205);
         motion.setInterpolator(new LinearInterpolator());
         motion.addUpdateListener(anim->{
             float t=(float)anim.getAnimatedValue();
-            place(from+(to-from)*Impact.smooth(t),alpha*(1-Impact.smooth(t)));
-            if(!center)panel.setAlpha(1-Impact.smooth((t-.6f)/.4f));
+            float p=Impact.smooth(t),pull=(float)Math.sin(Math.PI*t);
+            panel.setTranslationY(from+(to-from)*p);
+            panel.setScaleX(sx*(1-(center?.1f:.047f)*p+.009f*pull));
+            panel.setScaleY(sy*(1-(center?.1f:.08f)*p));
+            panel.setAlpha(opacity*(1-p));shade.setAlpha(alpha*(1-p));
         });
         motion.addListener(new AnimatorListenerAdapter(){
             public void onAnimationEnd(Animator anim){closeNow();}

@@ -91,7 +91,7 @@ final class DayGrid extends ViewGroup {
             int side=target.isAfter(value)?1:-1;
             month(target);onPick.accept(target);
             animate().cancel();setTranslationX(a.dp(10)*side);setAlpha(.7f);
-            animate().translationX(0).alpha(1).setDuration(210).setInterpolator(MainActivity.ease).start();
+            animate().translationX(0).alpha(1).setDuration(380).setInterpolator(MainActivity.spring).start();
             return;
         }
         stop();
@@ -112,14 +112,17 @@ final class DayGrid extends ViewGroup {
         boolean far=distance>row*1.85f;
         int idle=color(next);
         travel=ValueAnimator.ofFloat(0,1);
-        travel.setDuration(far?255:225);
+        travel.setDuration(far?460:405);
         travel.setInterpolator(new android.view.animation.LinearInterpolator());
         travel.addUpdateListener(anim->{
             float t=anim.getAnimatedFraction();
-            float p=Impact.smooth(t);
-            cx=x0+(x1-x0)*p;cy=y0+(y1-y0)*p;
-            float arc=4*p*(1-p);
-            stretch=far?-.16f*arc:.065f*arc;
+            float p=Impact.spring(t);
+            float u=Math.min(1,p),arc=4*u*(1-u);
+            float extra=Math.min(distance,row*.72f)*Math.max(0,p-1)/distance;
+            float margin=Math.min(row*.465f,getWidth()/15f);
+            cx=Math.max(margin,Math.min(getWidth()-margin,x0+(x1-x0)*(u+extra)));
+            cy=Math.max(head+margin,Math.min(getHeight()-margin,y0+(y1-y0)*(u+extra)));
+            stretch=(far?-.18f*arc:.045f*arc)+.19f*Impact.stretch(t);
             opacity=far?1-.88f*arc:1;
             cell.setTextColor(p>.56f?MainActivity.WHITE:idle);
             invalidate();

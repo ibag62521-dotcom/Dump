@@ -179,6 +179,8 @@ PYROW
   grep -q '오늘' /tmp/closed.xml
   click_label '돌보러 가기'
   click_label '삭제'
+  dump_ui /tmp/delete.xml
+  grep -q '기록을 삭제할까요' /tmp/delete.xml
   adb exec-out screencap -p > delete.png
   click_label '취소'
   click_label '알림'
@@ -186,6 +188,8 @@ PYROW
   dump_ui /tmp/reminders.xml
   grep -q '표시 방식' /tmp/reminders.xml
   click_label '알림 시점'
+  dump_ui /tmp/minutes.xml
+  grep -q '미리 알림' /tmp/minutes.xml
   adb exec-out screencap -p > minutes.png
   click_label '15분 전'
   dump_ui /tmp/lead.xml
@@ -210,6 +214,17 @@ PYROW
   sleep 1
   dump_ui /tmp/restored.xml
   grep -q '돌보러 가기' /tmp/restored.xml
+  click_label '돌보러 가기'
+  click_label '삭제'
+  click_label '삭제'
+  sleep 1
+  adb exec-out screencap -p > deleted.png
+  adb shell input tap 874 1804
+  sleep 1
+  dump_ui /tmp/undeleted.xml
+  grep -q '돌보러 가기' /tmp/undeleted.xml
+  grep -q '13:00' /tmp/undeleted.xml
+  echo 'Smoke: delete and restore retained the record and time'
   click_label '캘린더'
   click_label '14'
   click_label '15'
@@ -217,12 +232,14 @@ PYROW
   dump_ui /tmp/calendar.xml
   grep -q '월 15일' /tmp/calendar.xml
   click_label '빠른 기록'
-  sleep 1
+  click_label 'android.widget.EditText'
   adb shell input text 4256
   sleep 1
   if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent BACK; sleep 1; fi
+  dump_ui /tmp/draft-entry.xml
+  grep -q 'text="4256"' /tmp/draft-entry.xml
   adb shell input keyevent BACK
-  sleep 1
+  sleep 2
   adb shell am force-stop app.isol.dump
   adb shell am start -W -n app.isol.dump/.MainActivity
   sleep 2

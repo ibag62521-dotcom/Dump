@@ -1,13 +1,23 @@
 package app.isol.dump;
 
-// All sheet transitions stay on one side of their destination.
+// Shared damped response for the navigation lens, sheets and record transitions.
 final class Impact {
     static float smooth(float t){
         t=Math.max(0,Math.min(1,t));
         return t*t*(3-2*t);
     }
-    static float remaining(float t,boolean opening){
-        float u=1-Math.max(0,Math.min(1,t));
-        return u*u*u*(opening?3-2*u:1);
+    static float spring(float t){
+        if(t>=1)return 1;
+        return (float)(1-Math.exp(-6.8*t)*(Math.cos(10*t)+.68*Math.sin(10*t)));
+    }
+    static float stretch(float t){
+        return t>=1?0:(float)(Math.sin(11*t)*Math.exp(-5*t));
+    }
+    // Compress only the overshoot if a tall panel has little headroom.
+    // The top pivot keeps the edge independent of the panel's stretch.
+    static float lift(float p,float distance,float room){
+        float y=(1-p)*distance;
+        if(y>=0||room<=0)return Math.max(0,y);
+        return (float)(room*Math.tanh(y/room));
     }
 }

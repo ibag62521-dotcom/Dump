@@ -20,6 +20,8 @@ final class AlertSheet {
     final Consumer<String> save;
     final TextView allow,exact;
     Reminder r;
+    String moving;
+    int previous;
     AlertSheet(MainActivity host,Dialog parent,String current,Consumer<String> callback){
         a=host;global=parent==null;save=callback;
         r=Alerts.rule(a,current);
@@ -32,7 +34,7 @@ final class AlertSheet {
         if(parent!=null)parent.getWindow().getDecorView().setAlpha(0);
         dialog.setOnDismissListener(d->{
             if(a.alertSheet==this)a.alertSheet=null;
-            if(parent!=null&&parent.isShowing())parent.getWindow().getDecorView().setAlpha(1);
+            if(parent!=null&&parent.isShowing())a.returnToSheet(parent.getWindow().getDecorView());
         });
         allow=a.action("",a.BLUE,this::permission);
         exact=a.action("",a.BLUE,()->{
@@ -65,18 +67,33 @@ final class AlertSheet {
     }
     void choices(String[] labels,int selected,IntConsumer fn){
         LinearLayout line=a.box(true);
-        line.setBackground(a.round(a.dark?0x8c0a162e:0x94d4e4fa,23));
-        a.pad(line,3,3);
+        FrameLayout base=new FrameLayout(a);
+        base.setBackground(a.round(a.dark?0x8c0a162e:0x94d4e4fa,23));
+        a.pad(base,3,3);
+        View pill=new View(a);pill.setBackground(a.round(a.FILL,21));
+        base.addView(pill,new FrameLayout.LayoutParams(1,MATCH));
+        base.addView(line,new FrameLayout.LayoutParams(MATCH,WRAP));
+        boolean animate=labels[0].equals(moving);
+        int old=previous;
         for(int k=0;k<labels.length;k++){
             int n=k;
             TextView v=a.action(labels[k],selected==k?WHITE:a.MUTED,()->{
-                if(n!=selected){fn.accept(n);draw();}
+                if(n==selected)return;
+                previous=selected;moving=labels[0];fn.accept(n);draw();moving=null;
             });
             v.setTextSize(14);a.pad(v,1,4);v.setMinHeight(a.dp(41));v.setSelected(k==selected);
-            if(k==selected)v.setBackground(a.round(a.FILL,21));
             line.addView(v,a.flex());
         }
-        fields.addView(line,a.lp(MATCH,WRAP));
+        line.addOnLayoutChangeListener((v,l,t,right,b,ol,ot,or,ob)->{
+            if(right-l==or-ol)return;
+            View target=line.getChildAt(selected);
+            pill.getLayoutParams().width=target.getWidth();pill.requestLayout();
+            if(animate&&or==ol){
+                pill.setTranslationX(line.getChildAt(old).getLeft());
+                a.slideLens(pill,target.getLeft(),line.getWidth()-target.getWidth());
+            }else pill.setTranslationX(target.getLeft());
+        });
+        fields.addView(base,a.lp(MATCH,WRAP));
     }
     void minutes(boolean lead){
         GlassPrompt.minutes(a,lead,lead?r.lead:r.snooze,n->setMinutes(lead,n));

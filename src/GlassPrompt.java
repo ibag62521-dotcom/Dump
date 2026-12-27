@@ -89,7 +89,7 @@ final class GlassPrompt {
                 (n%60==0?n/60+"시간":n+"분")+(lead?" 전":" 후");
             TextView tile=a.action(value,selected?WHITE:a.INK,()->{
                 if(n<0){
-                    input.setVisibility(View.VISIBLE);minutes.selectAll();a.keyboard(minutes);
+                    input.setVisibility(View.VISIBLE);a.enter(input,7);minutes.selectAll();a.keyboard(minutes);
                 }else{p.dialog.dismiss();accept.accept(n);}
             });
             tile.setSelected(selected);tile.setTextSize(15);a.pad(tile,2,9);
