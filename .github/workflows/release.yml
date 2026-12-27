@@ -2,14 +2,14 @@ name: Verify and publish signed APK
 on:
   push:
     branches: [main]
-    paths: ['dist/Dump.apk']
+    paths: ['dist/Dump.apk', '.github/workflows/release.yml']
 permissions:
   contents: write
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Check signer, alignment and package
@@ -29,6 +29,13 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "VERSION=$version" >> "$GITHUB_ENV"
           (cd dist && sha256sum Dump.apk > Dump.apk.sha256)
+      - name: Test the signed build on Android 15
+        run: SIGNED_APK=dist/Dump.apk bash tests/device.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Screen-check
+          path: "*.png"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
