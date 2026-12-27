@@ -170,6 +170,7 @@ public class MainActivity extends Activity {
         scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         body=box(false);scroll.addView(body,new ScrollView.LayoutParams(MATCH,WRAP));
         screen.addView(scroll,new LinearLayout.LayoutParams(MATCH,0,1));
+        gap(screen,8);
         LinearLayout quick=box(true);glass(quick,30);pad(quick,5,3);
         TextView prompt=text("빠른 기록",17,MUTED,true);pad(prompt,16,8);
         quick.addView(prompt,flex());View div=new View(this);div.setBackgroundColor(LINE);quick.addView(div,lp(dp(1),dp(23)));
@@ -390,6 +391,11 @@ public class MainActivity extends Activity {
         list.addView(bar,lp(MATCH,WRAP));
         empty(list,date.format(dateFmt)+"  ·  "+(old==null?"저장 전 시간을 확인하세요.":"기존 기록을 두 일정으로 나눠요."));
         Dialog d=sheet(list);
+        View previous=parent.getWindow().getDecorView();
+        previous.setAlpha(0f);
+        d.setOnDismissListener(ignored->{
+            if(parent.isShowing())previous.setAlpha(1f);
+        });
         bar.addView(icon("닫기",MUTED,23,d::dismiss),lp(dp(44),dp(44)));
         EditText[] names=new EditText[2];
         String[] times=pair.times.clone();
