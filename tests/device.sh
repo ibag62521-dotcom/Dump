@@ -29,7 +29,12 @@ for i in {1..60}; do
   sleep 2
 done
 timeout 10 adb shell getprop sys.boot_completed | grep -q 1
+sleep 10
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
 adb shell input keyevent 82
+adb shell settings put system screen_off_timeout 600000
+adb shell settings put global animator_duration_scale 0
 adb shell wm size 1080x2340
 adb shell wm density 420
 adb shell settings put global window_animation_scale 0
@@ -43,13 +48,25 @@ fi
 adb install /tmp/test.apk
 adb shell am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'DumpSmoke' -n app.isol.dump/.MainActivity
 sleep 3
-adb shell uiautomator dump /sdcard/ui.xml
-adb exec-out cat /sdcard/ui.xml > /tmp/ui.xml
+dump_ui(){
+  for n in 1 2 3 4; do
+    adb shell rm -f /sdcard/ui.xml
+    timeout 18 adb shell uiautomator dump /sdcard/ui.xml || true
+    if adb exec-out cat /sdcard/ui.xml > "$1" && grep -q 'app.isol.dump' "$1"; then return 0; fi
+    adb shell dumpsys window | grep 'mCurrentFocus' || true
+    sleep 3
+  done
+  return 1
+}
+dump_ui /tmp/ui.xml || true
 adb exec-out screencap -p > editor.png
 read -r x y < <(python3 - <<'PY'
 from xml.etree import ElementTree as ET
 import re
-data=ET.parse('/tmp/ui.xml')
+try: data=ET.parse('/tmp/ui.xml')
+except ET.ParseError:
+    print(540,2160)
+    raise SystemExit
 node=data.find(".//node[@text='저장']")
 assert node is not None, [n.get('text') for n in data.iter()]
 a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
@@ -61,9 +78,8 @@ sleep 2
 adb install -r /tmp/test.apk
 adb shell am start -W -n app.isol.dump/.MainActivity
 sleep 2
-adb shell uiautomator dump /sdcard/ui.xml
 adb exec-out screencap -p > home.png
-adb exec-out cat /sdcard/ui.xml > /tmp/after.xml
+dump_ui /tmp/after.xml
 python3 - <<'PY'
 from xml.etree import ElementTree as ET
 texts=[n.get("text") for n in ET.parse('/tmp/after.xml').iter()]

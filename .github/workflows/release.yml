@@ -32,7 +32,7 @@ jobs:
           (cd dist && sha256sum Dump.apk > Dump.apk.sha256)
       - name: Prepare Android 15 virtual device
         run: bash tests/device.sh prepare
-      - name: Test the signed build on Android 15
+      - name: Test save and install over the signed app on Android 15
         run: SIGNED_APK=dist/Dump.apk timeout 300 bash tests/device.sh test
       - uses: actions/upload-artifact@v4
         if: always()
