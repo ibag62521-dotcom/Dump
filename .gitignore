@@ -1,0 +1,6 @@
+out/
+*.jks
+*.p12
+*.keystore
+local.properties
+*.pem

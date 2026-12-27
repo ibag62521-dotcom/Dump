@@ -1,0 +1,35 @@
+name: Verify and publish signed APK
+on:
+  push:
+    branches: [main]
+    paths: ['dist/Dump.apk']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check signer, alignment and package
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -x "$bt/apksigner" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          fi
+          "$bt/zipalign" -c -p 4 dist/Dump.apk
+          "$bt/apksigner" verify --verbose --print-certs dist/Dump.apk | tee /tmp/signature
+          grep -Fx "Signer #1 certificate SHA-256 digest: $(cat signing.sha256)" /tmp/signature
+          info=$("$bt/aapt2" dump badging dist/Dump.apk | grep '^package:')
+          echo "$info"
+          grep -F "name='app.isol.dump'" <<< "$info"
+          version=$(sed -n "s/.*versionName='\\([^']*\\)'.*/\\1/p" <<< "$info")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          (cd dist && sha256sum Dump.apk > Dump.apk.sha256)
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$VERSION" dist/Dump.apk dist/Dump.apk.sha256 --target "$GITHUB_SHA" --title "Dump $VERSION" --notes "기존 Dump 사용자는 앱을 지우지 않고 Dump.apk를 열어 업데이트하세요."
