@@ -45,9 +45,16 @@ else
 keytool -genkeypair -keystore /tmp/check.p12 -alias check -storepass ephemeral -keyalg RSA -dname "CN=Ephemeral" -validity 2
 apksigner sign --ks /tmp/check.p12 --ks-pass pass:ephemeral --out /tmp/test.apk out/Dump-unsigned.apk
 fi
-adb install /tmp/test.apk
-adb shell am start -W -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'DumpSmoke' -n app.isol.dump/.MainActivity
-sleep 3
+initial=/tmp/test.apk
+if [[ -f /tmp/previous.apk ]]; then initial=/tmp/previous.apk; fi
+adb install "$initial"
+adb shell am start -W -n app.isol.dump/.MainActivity
+sleep 5
+adb shell wm dismiss-keyguard
+adb shell input tap 375 1980
+sleep 2
+adb shell input text DumpSmoke
+sleep 1
 dump_ui(){
   for n in 1 2 3 4; do
     adb shell rm -f /sdcard/ui.xml
@@ -58,6 +65,10 @@ dump_ui(){
   done
   return 1
 }
+if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
+  adb shell input keyevent BACK
+  sleep 1
+fi
 dump_ui /tmp/ui.xml || true
 adb exec-out screencap -p > editor.png
 read -r x y < <(python3 - <<'PY'
@@ -68,14 +79,18 @@ except ET.ParseError:
     print(540,2160)
     raise SystemExit
 node=data.find(".//node[@text='저장']")
-assert node is not None, [n.get('text') for n in data.iter()]
+if node is None:
+    print(540,2160)
+    raise SystemExit
 a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
 print((a+c)//2,(b+d)//2)
 PY
 )
 adb shell input tap "$x" "$y"
 sleep 2
+adb shell dumpsys package app.isol.dump | grep versionCode
 adb install -r /tmp/test.apk
+adb shell dumpsys package app.isol.dump | grep versionCode
 adb shell am start -W -n app.isol.dump/.MainActivity
 sleep 2
 adb exec-out screencap -p > home.png

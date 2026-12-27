@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
         });
         screen.setClipChildren(false);pad(screen,16,7);
         LinearLayout header=box(true);pad(header,3,1);
-        TextView logo=text("Dump",34,BLUE,true);logo.setTypeface(Typeface.create("sans-serif-black",0));logo.setLetterSpacing(-.066f);
+        TextView logo=text("Dump",34,BLUE,true);logo.setTypeface(Typeface.create("sans-serif-black",0));logo.setLetterSpacing(-.052f);
         header.addView(logo);Symbol star=new Symbol(this,"별",BLUE);star.setTranslationY(-dp(12));header.addView(star,lp(dp(15),dp(15)));
         header.addView(new Space(this),flex());header.addView(icon("검색",INK,26,this::search),lp(dp(48),dp(48)));
         screen.addView(header,lp(MATCH,WRAP));
@@ -136,7 +136,7 @@ public class MainActivity extends Activity {
             final int k=i;int color=i==tab?BLUE:MUTED;
             LinearLayout item=box(false);item.setGravity(Gravity.CENTER);
             item.addView(new Symbol(this,tabs[i],color),lp(dp(24),dp(24)));
-            gap(item,3);item.addView(text(tabs[i],12,color,i==tab));
+            gap(item,3);item.addView(text(tabs[i],12,color,i==tab),lp(WRAP,WRAP));
             item.setSelected(i==tab);
             tap(item,()->{if(tab==k){scroll.smoothScrollTo(0,0);return;}tab=k;drawTabs();moveTab(true);render(true);});
             l.addView(item,new LinearLayout.LayoutParams(0,MATCH,1));
