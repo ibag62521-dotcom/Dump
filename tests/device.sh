@@ -136,7 +136,7 @@ PY
   adb exec-out screencap -p > result.png
   dump_ui /tmp/result.xml
   for label in '돌보러 가기' '돌아오기' '13:00' '17:00'; do grep -q "$label" /tmp/result.xml; done
-  adb shell settings put global animator_duration_scale 1
+  adb shell settings put global animator_duration_scale 5
   sleep 1
   # Resolve the row first so UIAutomator waits do not affect the recording.
   read -r x y < <(python3 - <<'PYROW'
@@ -147,14 +147,16 @@ a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
 print((a+c)//2,(b+d)//2)
 PYROW
 )
-  timeout 12 adb shell screenrecord --time-limit 5 --bit-rate 6000000 --size 720x1560 /sdcard/motion.mp4 >/tmp/video.log 2>&1 &
+  timeout 12 adb shell screenrecord --time-limit 8 --bit-rate 3500000 --size 540x1170 /sdcard/motion.mp4 >/tmp/video.log 2>&1 &
   movie=$!
   sleep 1
   adb shell input tap "$x" "$y"
-  sleep 1.5
+  sleep 3.5
   adb exec-out screencap -p > edit.png
   adb shell input keyevent BACK
   wait "$movie" && adb pull /sdcard/motion.mp4 motion.mp4 || cat /tmp/video.log
+  adb shell settings put global animator_duration_scale 1
+  sleep 1
   click_label '돌보러 가기'
   dump_ui /tmp/open.xml
   grep -q '기록 편집' /tmp/open.xml
@@ -176,7 +178,10 @@ PYROW
   grep -q '오늘' /tmp/closed.xml
   click_label '돌보러 가기'
   click_label '보관함으로'
-  click_label '실행 취소'
+  # UIAutomator waits for an idle window and can miss the six-second undo.
+  adb exec-out screencap -p > undo.png
+  adb shell input tap 874 1804
+  sleep 1
   dump_ui /tmp/restored.xml
   grep -q '돌보러 가기' /tmp/restored.xml
   click_label '빠른 기록'

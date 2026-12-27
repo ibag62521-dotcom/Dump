@@ -398,7 +398,10 @@ public class MainActivity extends Activity {
         e.setBackground(round(FIELD,16));e.setHint(hint);e.setText(initial);pad(e,14,13);e.setSelection(initial.length());return e;
     }
     void keyboard(EditText e){
-        e.requestFocus();e.postDelayed(()->{if(e.isAttachedToWindow())getSystemService(InputMethodManager.class).showSoftInput(e,InputMethodManager.SHOW_IMPLICIT);},170);
+        e.postDelayed(()->{
+            if(e.isAttachedToWindow()&&e.hasWindowFocus()&&e.requestFocus())
+                getSystemService(InputMethodManager.class).showSoftInput(e,InputMethodManager.SHOW_IMPLICIT);
+        },220);
     }
     void watch(EditText e,Runnable fn){
         e.addTextChangedListener(new TextWatcher(){
