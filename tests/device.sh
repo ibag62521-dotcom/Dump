@@ -136,5 +136,60 @@ PY
   adb exec-out screencap -p > result.png
   dump_ui /tmp/result.xml
   for label in '돌보러 가기' '돌아오기' '13:00' '17:00'; do grep -q "$label" /tmp/result.xml; done
+  adb shell settings put global animator_duration_scale 1
+  sleep 1
+  # Resolve the row first so UIAutomator waits do not affect the recording.
+  read -r x y < <(python3 - <<'PYROW'
+from xml.etree import ElementTree as ET
+import re
+node=ET.parse('/tmp/result.xml').find(".//node[@text='돌보러 가기']")
+a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
+print((a+c)//2,(b+d)//2)
+PYROW
+)
+  timeout 12 adb shell screenrecord --time-limit 5 --bit-rate 6000000 --size 720x1560 /sdcard/motion.mp4 >/tmp/video.log 2>&1 &
+  movie=$!
+  sleep 1
+  adb shell input tap "$x" "$y"
+  sleep 1.5
+  adb exec-out screencap -p > edit.png
+  adb shell input keyevent BACK
+  wait "$movie" && adb pull /sdcard/motion.mp4 motion.mp4 || cat /tmp/video.log
+  click_label '돌보러 가기'
+  dump_ui /tmp/open.xml
+  grep -q '기록 편집' /tmp/open.xml
+  read -r handle end < <(python3 - <<'PYROW'
+from xml.etree import ElementTree as ET
+import re
+node=ET.parse('/tmp/open.xml').find(".//node[@text='기록 편집']")
+a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
+print((b+d)//2-91,(b+d)//2+340)
+PYROW
+)
+  adb shell input swipe 540 "$handle" 540 "$((handle+110))" 420
+  sleep 1
+  dump_ui /tmp/pull.xml
+  grep -q '기록 편집' /tmp/pull.xml
+  adb shell input swipe 540 "$handle" 540 "$end" 380
+  sleep 1
+  dump_ui /tmp/closed.xml
+  grep -q '오늘' /tmp/closed.xml
+  click_label '돌보러 가기'
+  click_label '보관함으로'
+  click_label '실행 취소'
+  dump_ui /tmp/restored.xml
+  grep -q '돌보러 가기' /tmp/restored.xml
+  click_label '빠른 기록'
+  adb shell input text 4256
+  sleep 1
+  if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent BACK; sleep 1; fi
+  adb shell input keyevent BACK
+  sleep 1
+  adb shell am force-stop app.isol.dump
+  adb shell am start -W -n app.isol.dump/.MainActivity
+  sleep 2
+  dump_ui /tmp/draft.xml
+  grep -q '이어서 쓰기  ·  4256' /tmp/draft.xml
+  echo 'Smoke: edit, short pull, dismiss, archive undo and draft recovery passed'
 fi
 adb emu kill

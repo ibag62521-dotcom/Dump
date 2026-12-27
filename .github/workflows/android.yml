@@ -42,4 +42,6 @@ jobs:
         if: always()
         with:
           name: Smoke-screen
-          path: "*.png"
+          path: |
+            *.png
+            motion.mp4

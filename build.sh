@@ -8,8 +8,9 @@ if [[ ! -f "$api" || ! -x "$bt/d8" ]]; then
 fi
 rm -rf out
 mkdir -p out/{classes,dex,gen,test}
-javac -encoding UTF-8 -d out/test src/Parser.java tests/ParserTest.java
+javac -encoding UTF-8 -d out/test src/Parser.java tests/ParserTest.java src/Impact.java tests/ImpactTest.java
 java -ea -cp out/test app.isol.dump.ParserTest
+java -ea -cp out/test app.isol.dump.ImpactTest
 "$bt/aapt2" compile --dir res -o out/res.zip
 "$bt/aapt2" link -o out/base.apk -I "$api" --manifest AndroidManifest.xml --java out/gen out/res.zip
 javac -encoding UTF-8 --release 8 -classpath "$api" -d out/classes src/*.java out/gen/app/isol/dump/R.java
