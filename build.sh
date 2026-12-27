@@ -12,7 +12,7 @@ javac -encoding UTF-8 -d out/test src/Parser.java tests/ParserTest.java
 java -ea -cp out/test app.isol.dump.ParserTest
 "$bt/aapt2" compile --dir res -o out/res.zip
 "$bt/aapt2" link -o out/base.apk -I "$api" --manifest AndroidManifest.xml --java out/gen out/res.zip
-javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$api" -d out/classes src/*.java out/gen/app/isol/dump/R.java
+javac -encoding UTF-8 --release 8 -classpath "$api" -d out/classes src/*.java out/gen/app/isol/dump/R.java
 "$bt/d8" --min-api 26 --lib "$api" --output out/dex out/classes/app/isol/dump/*.class
 (cd out/dex && zip -q ../base.apk classes.dex)
 "$bt/zipalign" -p -f 4 out/base.apk out/Dump-unsigned.apk
