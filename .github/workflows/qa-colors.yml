@@ -1,0 +1,47 @@
+name: Color regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview/colors-150]
+    paths: ['src/**', 'res/**', 'tests/**', 'AndroidManifest.xml', 'build.sh', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and test
+        run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dump-unsigned
+          path: out/Dump-unsigned.apk
+          if-no-files-found: error
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dump-unsigned
+          path: out
+      - name: Start Android and test recording and updates
+        run: bash tests/device.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Smoke-screen
+          path: |
+            *.png
+            motion.mp4

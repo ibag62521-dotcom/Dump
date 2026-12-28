@@ -6,7 +6,7 @@ import android.graphics.Color;
 final class Palette {
     static final Palette[] ALL={
         new Palette("red","레드",0xffb51232,0xffff9694,0xffcc1535,0xff970922,0xffdc102c,0xffff624f),
-        new Palette("orange","오렌지",0xff9c4004,0xffffb37b,0xffb34804,0xff893306,0xffc65509,0xffffad49),
+        new Palette("orange","오렌지",0xff9c4004,0xffffb37b,0xffb34804,0xff893306,0xffbf5008,0xffffad49),
         new Palette("green","그린",0xff18643e,0xff84e1a7,0xff187546,0xff0b512f,0xff168451,0xff89cd7a),
         new Palette("teal","민트",0xff006761,0xff68dcd1,0xff00746e,0xff064d54,0xff00827b,0xff42d8ba),
         new Palette("blue","블루",0xff104ecd,0xff92caff,0xff154fe7,0xff092ba3,0xff104ce4,0xff4795ff),
@@ -18,6 +18,10 @@ final class Palette {
     final int light,dark,fill,deep,mid,bright;
     Palette(String id,String label,int ink,int glow,int solid,int start,int center,int end){
         key=id;name=label;light=ink;dark=glow;fill=solid;deep=start;mid=center;bright=end;
+    }
+    static Palette current(android.content.Context context){
+        // Same file as MainActivity.getPreferences(0), also available to the receiver.
+        return get(context.getSharedPreferences("MainActivity",0).getString("palette","red"));
     }
     static Palette get(String key){
         for(Palette p:ALL)if(p.key.equals(key))return p;

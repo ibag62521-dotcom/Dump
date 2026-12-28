@@ -114,4 +114,25 @@ dump_ui /tmp/new.xml
 grep -q '시간 추가' /tmp/new.xml
 ! grep -q '시간 선택' /tmp/new.xml || exit 1
 adb exec-out screencap -p > event.png
+adb shell input keyevent BACK
+sleep 1
+adb shell am force-stop app.isol.dump
+adb shell am start -W -n app.isol.dump/.MainActivity
+sleep 2
+click_label '커피'
+click_label '보관함으로'
+sleep 2
+click_label '보관함'
+sleep 4
+dump_ui /tmp/saved.xml
+grep -q '커피' /tmp/saved.xml
+! grep -q '보관됨' /tmp/saved.xml || exit 1
+adb exec-out screencap -p > saved.png
+click_description '검색'
+adb shell input text 4500
+sleep 1
+dump_ui /tmp/search.xml
+grep -q '보관됨' /tmp/search.xml
+adb exec-out screencap -p > search.png
+echo 'Archive status is only displayed in mixed search results'
 adb emu kill

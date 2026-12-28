@@ -30,7 +30,7 @@ final class GlassPrompt {
         heading.addView(badge,a.lp(a.dp(40),a.dp(40)));
         TextView caption=a.text(title,20,a.INK,true);a.pad(caption,10,2);
         heading.addView(caption,a.flex());
-        if(title.equals("미리 알림")||title.equals("다시 알림 간격"))heading.addView(a.icon("닫기",a.MUTED,21,dialog::dismiss),a.lp(a.dp(42),a.dp(44)));
+        if(symbol.equals("알림 설정"))heading.addView(a.icon("닫기",a.MUTED,21,dialog::dismiss),a.lp(a.dp(42),a.dp(44)));
         stack.addView(heading,a.lp(MATCH,WRAP));a.gap(stack,17);
     }
     void buttons(String label,Runnable accept){

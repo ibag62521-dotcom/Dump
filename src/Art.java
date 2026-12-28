@@ -100,10 +100,13 @@ final class Art {
         void previewMode(boolean dark){
             if(night==dark)return;
             night=dark;
-            if(getWidth()>0)onSizeChanged(getWidth(),getHeight(),0,0);
+            prepareGradients(getWidth(),getHeight());
             invalidate();
         }
         protected void onSizeChanged(int w,int h,int oldW,int oldH){
+            prepareGradients(w,h);
+        }
+        private void prepareGradients(int w,int h){
             if(w<1||h<1)return;
             float r=getResources().getDisplayMetrics().density*(miniature?16:26);
             clip.reset();clip.addRoundRect(0,0,w,h,r,r,Path.Direction.CW);

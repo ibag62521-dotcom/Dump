@@ -48,7 +48,7 @@ final class AlertSheet {
     void status(){
         boolean on=Alerts.allowed(a);
         allow.setVisibility(!on||global?View.VISIBLE:View.GONE);
-        allow.setText(on?"기기 알림 설정 열기":"알림 권한 허용하기");
+        allow.setText(on?"앱 알림 권한 관리":"알림 권한 허용하기");
         exact.setVisibility(Alerts.exact(a)?View.GONE:View.VISIBLE);
         exact.setText("정확한 시간에 울리도록 허용");
         if(!on)allow.setBackground(a.round(a.PALE,22));else allow.setBackground(null);
@@ -115,9 +115,9 @@ final class AlertSheet {
         choices(new String[]{"끔","켬"},r.enabled?1:0,n->r.enabled=n==1);
         if(r.enabled){
             a.gap(fields,10);
-            row("알림 시점",r.timing(),()->minutes(true));
+            row("알림 시점",r.leadLabel(),()->minutes(true));
             if(r.lead>0){
-                choices(new String[]{"미리만","정시에도"},r.atTime?1:0,n->r.atTime=n==1);
+                choices(new String[]{"미리만 알림","정시에도 알림"},r.atTime?1:0,n->r.atTime=n==1);
                 a.gap(fields,6);
             }
             row("다시 알림",r.snooze+"분 후",()->minutes(false));
@@ -127,11 +127,11 @@ final class AlertSheet {
             }
             label("표시 방식");
             choices(Reminder.modes,r.style,n->r.style=n);
-            String hint=r.style==0?"알림창에 소리와 진동 없이 표시해요.":r.style==1?"상단 배너 없이 알림창에 표시해요.":"화면 위에 배너를 요청해요. 기기 설정에 따라 달라져요.";
+            String hint=r.style==0?"소리와 진동 없이 알림창에만 표시해요.":r.style==1?"상단 배너 없이 알림창에 표시해요.":"상단 배너는 기기 설정에 따라 달라져요.";
             TextView info=a.text(hint,13,a.MUTED,false);a.pad(info,6,6);fields.addView(info,a.lp(MATCH,WRAP));
             if(r.style!=0){
-                label("소리");
-                choices(new String[]{"무음","켜기"},r.sound?1:0,n->r.sound=n==1);
+                a.gap(fields,8);
+                choices(new String[]{"무음","소리 켬"},r.sound?1:0,n->r.sound=n==1);
                 label("진동");
                 choices(new String[]{"없음","짧게","길게"},r.vibration,n->r.vibration=n);
             }

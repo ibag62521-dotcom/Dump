@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
     void palette(){
         theme=getPreferences(0).getInt("appearance",0);
         if(theme<0||theme>2)theme=0;
-        colors=Palette.get(getPreferences(0).getString("palette","red"));
+        colors=Palette.current(this);
         dark=night(theme);
         if(dark)setTheme(android.R.style.Theme_Material_NoActionBar);
         INK=colors.tint(dark?0xfffff8f7:0xff21191c);
@@ -442,7 +442,10 @@ public class MainActivity extends Activity {
             gap(info,5);
             TextView caption=text(focus.title,21,WHITE,true);
             caption.setMaxLines(2);caption.setEllipsize(TextUtils.TruncateAt.END);info.addView(caption,lp(MATCH,WRAP));
-        }else card.setContentDescription("일정 추가");
+        }else{
+            time.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            card.setContentDescription("일정 추가");
+        }
         info.setMinimumHeight(dp(142));card.addView(info,new FrameLayout.LayoutParams(MATCH,WRAP));
         card.setTag(focus==null?0L:focus.id);
         tap(card,()->{if(focus==null)edit(null,draft,EVENT);else edit(focus,"");});
@@ -457,7 +460,7 @@ public class MainActivity extends Activity {
             gap(feed,8);
             LinearLayout h=box(true);h.setPadding(dp(4),0,0,0);
             h.setTag("section:"+labels[k]);h.addView(text(labels[k],20,INK,true));
-            if(!group.isEmpty()&&(k==TASK||group.size()>1)){
+            if((k==TASK&&!group.isEmpty())||group.size()>1){
                 String sub=k==TASK?done+" / "+group.size():k==COST?"합계 "+won(sum):group.size()+"개";
                 TextView value=text(sub,15,k==COST?ACCENT:MUTED,true);pad(value,10,0);
                 value.setMaxLines(1);value.setEllipsize(TextUtils.TruncateAt.END);h.addView(value,flex());
