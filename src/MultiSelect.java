@@ -1,0 +1,176 @@
+package app.isol.dump;
+
+import android.app.Dialog;
+import android.graphics.drawable.*;
+import android.text.TextUtils;
+import android.view.*;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.*;
+import java.util.*;
+import static app.isol.dump.MainActivity.*;
+import app.isol.dump.Records.Item;
+
+/** Scoped to one rendered list, including the search results in their own sheet. */
+final class MultiSelect {
+    final MainActivity a;
+    final LinearLayout header;
+    final MotionSheet search;
+    final LinkedHashMap<Long,Cell> cells=new LinkedHashMap<>();
+    final Set<Long> checked=new LinkedHashSet<>();
+    LinearLayout toolbar;
+    TextView count,all;
+    Runnable releaseBack;
+    boolean committing;
+
+    MultiSelect(MainActivity a,LinearLayout header,MotionSheet search){
+        this.a=a;this.header=header;this.search=search;
+    }
+    boolean active(){return toolbar!=null;}
+    void reset(){exit();cells.clear();}
+    void bind(View row,FrameLayout icon,Item item,boolean hero,Runnable open){
+        Cell c=new Cell(row,icon,item,hero);
+        cells.put(item.id,c);
+        View.OnLongClickListener hold=v->{
+            if(!active())start();
+            toggle(c);return true;
+        };
+        row.setOnLongClickListener(hold);
+        if(icon.isClickable())icon.setOnLongClickListener(hold);
+        a.tap(row,()->{if(active())toggle(c);else open.run();});
+    }
+    final class Cell {
+        final View row;
+        final FrameLayout slot;
+        final Item item;
+        final boolean hero;
+        final Drawable iconBackground;
+        final CharSequence description;
+        final boolean clickable;
+        FrameLayout marker;
+        Cell(View row,FrameLayout slot,Item item,boolean hero){
+            this.row=row;this.slot=slot;this.item=item;this.hero=hero;
+            iconBackground=slot.getBackground();description=slot.getContentDescription();clickable=slot.isClickable();
+        }
+        void begin(){
+            slot.getChildAt(0).setVisibility(View.INVISIBLE);slot.setBackground(null);
+            slot.setContentDescription(null);slot.setClickable(false);slot.setLongClickable(false);
+            marker=new FrameLayout(a);
+            marker.addView(new Art.Symbol(a,"완료",hero?a.FILL:WHITE),new FrameLayout.LayoutParams(a.dp(18),a.dp(18),Gravity.CENTER));
+            int size=a.dp(hero?30:25);
+            slot.addView(marker,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
+            paint(false);
+        }
+        void paint(boolean animate){
+            boolean on=checked.contains(item.id);
+            int fg=hero?WHITE:a.ACCENT;
+            GradientDrawable circle=a.round(on?(hero?WHITE:a.FILL):(hero?0x44000000:0),20);
+            if(!on)circle.setStroke(a.dp(1.6f),fg);
+            marker.setBackground(circle);
+            marker.getChildAt(0).setVisibility(on?View.VISIBLE:View.INVISIBLE);
+            row.setSelected(on);
+            if(!hero){
+                row.setBackground(on?a.round(a.PALE,18):null);
+                row.setPadding(a.dp(1),row.getPaddingTop(),a.dp(1),row.getPaddingBottom());
+            }
+            if(animate&&android.animation.ValueAnimator.areAnimatorsEnabled()){
+                marker.animate().cancel();marker.setScaleX(.76f);marker.setScaleY(.76f);
+                marker.animate().scaleX(1).scaleY(1).setDuration(275).setInterpolator(spring).start();
+            }
+        }
+        void end(){
+            slot.removeView(marker);marker=null;
+            slot.getChildAt(0).setVisibility(View.VISIBLE);
+            slot.setBackground(iconBackground);slot.setContentDescription(description);
+            slot.setClickable(clickable);slot.setLongClickable(clickable);
+            row.setSelected(false);if(!hero)row.setBackground(null);
+        }
+    }
+    private void start(){
+        toolbar=a.box(true);toolbar.setBackground(a.lens(26,false));a.pad(toolbar,4,3);
+        View close=a.icon("닫기",a.MUTED,23,this::exit);close.setContentDescription("선택 취소");
+        toolbar.addView(close,a.lp(a.dp(44),a.dp(46)));
+        count=a.text("",17,a.INK,true);count.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        toolbar.addView(count,a.flex());
+        all=a.action("전체 선택",a.ACCENT,()->{
+            if(checked.size()==cells.size()){exit();return;}
+            checked.addAll(cells.keySet());
+            for(Cell c:cells.values())c.paint(false);
+            update();
+        });
+        a.pad(all,8,6);all.setTextSize(15);toolbar.addView(all);
+        View remove=a.icon("삭제",a.dark?0xffffa0aa:0xffba1535,22,this::confirm);
+        remove.setContentDescription("선택 삭제");toolbar.addView(remove,a.lp(a.dp(46),a.dp(46)));
+        if(search==null){
+            toolbar.setMinimumHeight(header.getHeight());
+            a.screen.addView(toolbar,0,a.lp(MATCH,WRAP));
+        }else{
+            a.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(header.getWindowToken(),0);
+            header.clearFocus();search.pin(toolbar);
+        }
+        header.setVisibility(View.GONE);
+        for(Cell c:cells.values())c.begin();
+        if(android.os.Build.VERSION.SDK_INT>=33)releaseBack=Back.register(a,search,this::exit);
+        a.enter(toolbar,5);
+    }
+    private static class Back {
+        static Runnable register(MainActivity a,Dialog dialog,Runnable exit){
+            android.window.OnBackInvokedDispatcher d=dialog==null?a.getOnBackInvokedDispatcher():dialog.getOnBackInvokedDispatcher();
+            android.window.OnBackInvokedCallback callback=exit::run;
+            d.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,callback);
+            return ()->d.unregisterOnBackInvokedCallback(callback);
+        }
+    }
+    void exit(){
+        if(!active())return;
+        if(releaseBack!=null){releaseBack.run();releaseBack=null;}
+        for(Cell c:cells.values())c.end();
+        checked.clear();
+        if(toolbar.getParent()!=null)((ViewGroup)toolbar.getParent()).removeView(toolbar);
+        toolbar=null;header.setVisibility(View.VISIBLE);
+    }
+    private void toggle(Cell c){
+        if(!checked.add(c.item.id))checked.remove(c.item.id);
+        if(checked.isEmpty()){exit();return;}
+        c.paint(true);update();
+    }
+    private void update(){
+        count.setText(checked.size()+"개 선택");
+        all.setText(checked.size()==cells.size()?"전체 해제":"전체 선택");
+    }
+    private void confirm(){
+        if(committing||checked.isEmpty())return;
+        List<Long> ids=new ArrayList<>(checked);
+        GlassPrompt p=new GlassPrompt(a,"삭제","기록 "+ids.size()+"개를 삭제할까요?",true);
+        LinearLayout summary=a.box(false);summary.setBackground(a.round(a.FIELD,18));a.pad(summary,14,10);
+        for(int n=0;n<Math.min(ids.size(),3);n++){
+            Item i=cells.get(ids.get(n)).item;
+            TextView label=a.text(i.displayTitle(),16,a.INK,true);label.setSingleLine();label.setEllipsize(TextUtils.TruncateAt.END);
+            summary.addView(label,a.lp(MATCH,WRAP));a.gap(summary,3);
+            summary.addView(a.text(i.subtitle()+(i.saved?"  ·  보관됨":""),13,a.MUTED,false),a.lp(MATCH,WRAP));
+            if(n+1<ids.size())a.gap(summary,10);
+        }
+        if(ids.size()>3)summary.addView(a.text("외 "+(ids.size()-3)+"개",14,a.MUTED,false));
+        p.stack.addView(summary,a.lp(MATCH,WRAP));
+        p.buttons("삭제",()->{
+            if(committing||!active()||!p.dialog.isShowing())return;
+            committing=true;
+            List<Item> removed;
+            try{removed=a.db.removeSelected(ids);}
+            catch(android.database.sqlite.SQLiteException ex){committing=false;a.toast("삭제하지 못했어요. 다시 시도해 주세요.");return;}
+            p.dialog.setOnDismissListener(ignored->{
+                if(a.isFinishing()||a.isDestroyed())return;
+                committing=false;exit();
+                Runnable refresh=()->{
+                    if(a.isFinishing()||a.isDestroyed())return;
+                    a.render(false);a.enter(a.body,7);
+                    if(!removed.isEmpty())a.offerUndo("기록 "+removed.size()+"개를 삭제했어요",-1L,()->a.db.restoreSelected(removed));
+                };
+                if(search!=null&&search.isShowing()){
+                    search.setOnDismissListener(d->refresh.run());search.dismiss();
+                }else refresh.run();
+            });
+            p.dialog.dismiss();
+        });
+        p.dialog.show();
+    }
+}

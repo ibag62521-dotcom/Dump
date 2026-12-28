@@ -81,6 +81,36 @@ final class Records extends SQLiteOpenHelper {
         for(Item item:items)Alerts.clear(context,item.id);
         Alerts.arm(this);
     }
+    // Read the latest reminder and snooze values inside the same transaction.
+    List<Item> removeSelected(Collection<Long> ids){
+        List<Item> removed=new ArrayList<>();
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try{
+            for(long id:ids){
+                Item item=find(id);
+                if(item!=null&&db.delete("notes","id=?",new String[]{Long.toString(id)})==1)
+                    removed.add(item);
+            }
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+        for(Item item:removed)if(item.type==Parser.EVENT||item.type==Parser.TASK)Alerts.clear(context,item.id);
+        Alerts.arm(this);
+        return removed;
+    }
+    void restoreSelected(List<Item> removed){
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try{
+            for(Item item:removed){
+                long fire=item.fire,later=item.later;
+                store(item);
+                item.fire=fire;item.later=later;times(item);
+            }
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+        Alerts.refresh(this,false);
+    }
     void remove(Item i){
         getWritableDatabase().delete("notes","id=?",new String[]{Long.toString(i.id)});
         Alerts.clear(context,i.id);Alerts.arm(this);
