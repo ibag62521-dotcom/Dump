@@ -56,6 +56,10 @@ final class RecordMotion {
         for(Map.Entry<Object,View> entry:before.entrySet()){
             if(entry.getValue().getLocalVisibleRect(new Rect()))positions.put(entry.getKey(),top(entry.getValue()));
         }
+        // The large home card and the compact rows below it have different
+        // heights. Animate the card in its own slot when the next event moves up.
+        View oldCard=a.homeFeed==null?null:a.homeFeed.getChildAt(0);
+        boolean removingCard=leaving&&oldCard!=null&&before.get(id)==oldCard;
         if(leaving)remove(a,before.get(id));
         a.render(false);
         int generation=a.renderGeneration;
@@ -64,14 +68,25 @@ final class RecordMotion {
                 a.body.getViewTreeObserver().removeOnPreDrawListener(this);
                 if(a.renderGeneration!=generation)return true;
                 Map<Object,View> after=new HashMap<>();collect(a.body,after);
+                View newCard=a.homeFeed==null?null:a.homeFeed.getChildAt(0);
                 for(Map.Entry<Object,View> entry:after.entrySet()){
                     View row=entry.getValue();
                     if(!row.getLocalVisibleRect(new Rect()))continue;
                     Integer prev=positions.get(entry.getKey());
-                    if(!leaving&&entry.getKey().equals(id)){
+                    boolean movedDown=oldCard!=null&&row!=newCard&&before.get(entry.getKey())==oldCard;
+                    if((row==newCard&&removingCard)||movedDown){
+                        // Leave time for the outgoing card to fade, or for the
+                        // list to make room for a restored compact row.
+                        row.setAlpha(0);row.setScaleX(.985f);row.setScaleY(.965f);
+                        row.animate().alpha(1).scaleX(1).scaleY(1).setStartDelay(removingCard?185:150)
+                            .setDuration(240).setInterpolator(MainActivity.ease)
+                            .withEndAction(()->row.animate().setStartDelay(0)).start();
+                    }else if(!leaving&&entry.getKey().equals(id)){
                         row.setAlpha(0);row.setTranslationX(a.dp(23));row.setScaleX(.86f);row.setScaleY(.65f);
                         row.animate().alpha(1).translationX(0).scaleX(1).scaleY(1).setDuration(470)
                             .setInterpolator(MainActivity.spring).start();
+                    }else if(row==newCard&&before.get(entry.getKey())!=oldCard){
+                        a.enter(row,4);
                     }else if(prev!=null){
                         float delta=prev-top(row);
                         if(Math.abs(delta)<1)continue;
