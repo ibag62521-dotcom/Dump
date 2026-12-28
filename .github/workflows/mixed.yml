@@ -1,0 +1,28 @@
+name: Mixed preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview/compound-151]
+    paths: ['src/**', 'res/**', 'tests/**', 'AndroidManifest.xml', 'build.sh', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and test
+        run: bash build.sh
+      - run: python3 -c "import PIL" || python3 -m pip install --user Pillow
+      - run: bash tests/mixed.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Mixed-preview
+          path: "*.png"

@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -euo pipefail
+sed -e '/^# Use the app/,$d' -e 's/오늘 커피 4500원짜리 먹었어/오늘 1만원짜리 커피사고 1시에 애니 볼거야/' tests/device.sh > /tmp/setup.sh
+source /tmp/setup.sh
+adb shell pm grant app.isol.dump android.permission.POST_NOTIFICATIONS
+if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent BACK; sleep 1; fi
+adb exec-out screencap -p > split.png
+click_label '기록 2개 확인'
+dump_ui /tmp/split.xml
+adb exec-out screencap -p > review.png
+for label in 커피 '애니 보기' '1시' '오전' '오후'; do grep -q "text=\"$label\"" /tmp/split.xml; done
+click_label '기록 2개 저장'
+dump_ui /tmp/stay.xml
+grep -q '기록 확인' /tmp/stay.xml
+click_label '오후'
+click_label '기록 2개 저장'
+sleep 2
+adb shell am force-stop app.isol.dump
+adb shell am start -W -n app.isol.dump/.MainActivity
+sleep 2
+dump_ui /tmp/both.xml
+adb exec-out screencap -p > both.png
+python3 - <<'PY'
+from xml.etree import ElementTree as ET
+texts=[n.get('text') for n in ET.parse('/tmp/both.xml').iter()]
+print(texts)
+assert all(texts.count(s)==1 for s in ('커피','10,000원','애니 보기','13:00'))
+PY
+echo 'Smoke: one expense, one timed event, no duplicates after restart'
+adb shell settings put global animator_duration_scale 1
+sleep 1
+click_label '애니 보기'
+sleep 2
+dump_ui /tmp/open.xml
+grep -q '기록 편집' /tmp/open.xml
+adb exec-out screencap -p > blur1.png
+sleep 2
+adb exec-out screencap -p > blur2.png
+click_label '알림'
+sleep 1
+adb shell input keyevent BACK
+sleep 2
+adb exec-out screencap -p > blur3.png
+adb shell input keyevent BACK
+sleep 2
+adb exec-out screencap -p > wave1.png
+sleep 2
+adb exec-out screencap -p > wave2.png
+python3 - <<'PY'
+from PIL import Image,ImageChops
+def changed(a,b):
+    def card(p):return Image.open(p+'.png').convert('RGB').crop((30,505,1050,938))
+    return ImageChops.difference(card(a),card(b)).getbbox()
+for name in ['blur2','blur3']:
+    print(name,changed('blur1',name))
+    assert not changed('blur1',name)
+assert changed('wave1','wave2')
+print('Smoke: background stable under editor and nested settings, waves resume on close')
+PY
+adb emu kill

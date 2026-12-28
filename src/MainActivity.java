@@ -122,8 +122,13 @@ public class MainActivity extends Activity {
         }
     }
     int sheets;
+    Waves homeWaves;
     void blur(boolean open){
+        boolean covered=sheets>0;
         sheets=Math.max(0,sheets+(open?1:-1));
+        // Avoid repeatedly invalidating a rectangular subregion of the blurred layer.
+        if(covered==(sheets>0))return;
+        if(homeWaves!=null)homeWaves.setCovered(sheets>0);
         if(android.os.Build.VERSION.SDK_INT>=31){
             root.setRenderEffect(sheets>0?RenderEffect.createBlurEffect(dp(9),dp(9),Shader.TileMode.CLAMP):null);
         }
@@ -324,7 +329,7 @@ public class MainActivity extends Activity {
     }
     void render(boolean animate){
         renderGeneration++;body.removeAllViews();gap(body,tab==0?10:16);
-        homeFeed=null;
+        homeFeed=null;homeWaves=null;
         if(tab==0)home();
         else if(tab==3){page(tabs[tab],"");calendar();}
         else{
@@ -430,7 +435,9 @@ public class MainActivity extends Activity {
             if(i.type==TASK&&i.done)done++;
         }
         Item focus=next!=null?next:events.isEmpty()?null:events.get(events.size()-1);
-        FrameLayout card=new FrameLayout(this);card.addView(new Waves(this,dark,colors,false),new FrameLayout.LayoutParams(MATCH,MATCH));
+        homeWaves=new Waves(this,dark,colors,false);
+        homeWaves.setCovered(sheets>0);
+        FrameLayout card=new FrameLayout(this);card.addView(homeWaves,new FrameLayout.LayoutParams(MATCH,MATCH));
         LinearLayout info=box(false);info.setGravity(Gravity.CENTER_VERTICAL);pad(info,21,14);
         if(focus!=null){
             String label=current&&next!=null?"다가오는 일정":focus.time.isEmpty()?"일정":homeDay.isBefore(today)||current?"지난 일정":"첫 일정";
@@ -697,7 +704,7 @@ public class MainActivity extends Activity {
                 row.saved=old!=null&&old.saved;row.rule=rule;
             }
             if(old!=null)rows[0].id=old.id;
-            db.savePair(rows[0],rows[1]);if(tab==3)selected=date;
+            db.saveAll(rows[0],rows[1]);if(tab==3)selected=date;
             if(old==null)finishDraft();d.dismiss();parent.dismiss();render(true);toast("일정 2개를 저장했어요.");afterSave(rows[0].fire>0?rows[0]:rows[1]);
         });
         confirm.setBackground(round(FILL,26));list.addView(confirm,lp(MATCH,dp(52)));
@@ -721,6 +728,8 @@ public class MainActivity extends Activity {
         selectedChip.setBackground(round(FILL,20));
         segments.addView(selectedChip,new FrameLayout.LayoutParams(1,MATCH));
         segments.addView(choice,new FrameLayout.LayoutParams(MATCH,WRAP));
+        LinearLayout batchPanel=box(false);
+        panel.addView(batchPanel,lp(MATCH,WRAP));
         panel.addView(segments,lp(MATCH,WRAP));gap(panel,9);
         panel.addView(when,lp(MATCH,WRAP));
         LinearLayout alarm=box(true);pad(alarm,13,4);
@@ -758,6 +767,28 @@ public class MainActivity extends Activity {
             boolean fixed=!fresh||preset>=0,manualDay=!fresh,manualTime=!fresh,manualCost=!fresh,writing;
             Parser parsed;
             Pair proposal;
+            List<Batch.Part> batch=Collections.emptyList();
+            boolean one,showBatch;
+            void reviewBatch(){
+                if(!batch.isEmpty())new BatchReview(MainActivity.this,dialog,batch,rule);
+            }
+            void suggestions(){
+                batchPanel.removeAllViews();
+                for(int n=0;n<Math.min(3,batch.size());n++){
+                    Batch.Part p=batch.get(n);
+                    LinearLayout line=box(true);pad(line,12,6);line.setMinimumHeight(dp(46));
+                    line.setBackground(round(FIELD,17));
+                    line.addView(text(labels[p.type],14,ACCENT,true));
+                    TextView name=text(p.title,16,INK,true);pad(name,12,1);name.setSingleLine(true);name.setEllipsize(TextUtils.TruncateAt.END);
+                    line.addView(name,flex());
+                    String value=p.type==COST?won(p.cost):p.displayTime();
+                    if(!p.date.equals(base))value=(p.date.getMonthValue()+"월 "+p.date.getDayOfMonth()+"일 "+value).trim();
+                    line.addView(text(value,14,MUTED,true));
+                    batchPanel.addView(line,lp(MATCH,WRAP));if(n<2&&n+1<batch.size())gap(batchPanel,6);
+                }
+                if(batch.size()>3)batchPanel.addView(text("외 "+(batch.size()-3)+"개",14,MUTED,false));
+                tap(batchPanel,this::reviewBatch);
+            }
             TextView[] chips=new TextView[4];
             int highlighted=-1;
             void move(boolean animate){
@@ -777,12 +808,26 @@ public class MainActivity extends Activity {
             }
             String title(){
                 String raw=input.getText().toString().trim();
-                if(!fresh||type!=parsed.type)return raw;
+                if(!fresh||type!=parsed.type||one&&type==NOTE)return raw;
                 return parsed.title;
             }
             void update(){
                 String typed=input.getText().toString();
-                parsed=new Parser(typed,tab==0&&Parser.DAY.matcher(typed).find()?today:base);
+                LocalDate anchor=(tab==0||tab==3)&&Parser.DAY.matcher(typed).find()?today:base;
+                parsed=new Parser(typed,anchor);
+                batch=fresh?Batch.parse(typed,anchor):Collections.emptyList();
+                showBatch=!batch.isEmpty()&&!one&&!fixed&&!manualTime&&!manualCost&&!manualDay;
+                batchPanel.setVisibility(showBatch?View.VISIBLE:View.GONE);
+                segments.setVisibility(showBatch?View.GONE:View.VISIBLE);
+                when.setVisibility(showBatch?View.GONE:View.VISIBLE);
+                if(showBatch){
+                    proposal=null;
+                    details.select(NOTE);preview.setVisibility(View.GONE);
+                    suggestions();split.setVisibility(View.VISIBLE);
+                    split.setText("하나의 메모로 기록");
+                    save.setText("기록 "+batch.size()+"개 확인");
+                    return;
+                }
                 if(!fixed)type=parsed.type;
                 if(!manualDay)date=parsed.date;
                 if(!manualTime)clock=parsed.time;
@@ -810,7 +855,12 @@ public class MainActivity extends Activity {
                 });
                 when.addView(day,flex());
                 proposal=type!=EVENT?null:parsed.pair!=null?parsed.pair:fresh?null:Parser.recover(clock,input.getText().toString().trim());
-                split.setVisibility(!fresh&&proposal!=null?View.VISIBLE:View.GONE);
+                if(!batch.isEmpty()){
+                    proposal=null;split.setText("기록 "+batch.size()+"개로 나누기");split.setVisibility(View.VISIBLE);
+                }else{
+                    split.setText("일정 2개로 나누기");
+                    split.setVisibility(!fresh&&proposal!=null?View.VISIBLE:View.GONE);
+                }
                 Reminder config=Alerts.rule(MainActivity.this,rule);
                 details.select(clock.isEmpty()&&proposal==null&&type!=COST?NOTE:type);
                 String status=config.summary();
@@ -834,6 +884,7 @@ public class MainActivity extends Activity {
                 else if(transformed)preview.setText("저장 제목  ·  "+result);
             }
             void save(){
+                if(showBatch){reviewBatch();return;}
                 if(fresh&&proposal!=null){review(proposal,null,date,dialog,rule);return;}
                 if(title().isEmpty()){input.setError("내용을 적어주세요.");return;}
                 long cost=type==COST?amount(price.getText().toString()):0;
@@ -856,7 +907,11 @@ public class MainActivity extends Activity {
             pad(chip,1,6);chip.setMinHeight(dp(40));ui.chips[k]=chip;choice.addView(chip,flex());
         }
         watch(input,ui::update);watch(price,()->{if(!ui.writing){ui.manualCost=true;ui.update();}});ui.update();
-        tap(split,()->{if(ui.proposal!=null)review(ui.proposal,old,ui.date,dialog,ui.rule);});
+        tap(split,()->{
+            if(ui.showBatch){ui.one=true;ui.fixed=true;ui.type=NOTE;ui.update();}
+            else if(!ui.batch.isEmpty())ui.reviewBatch();
+            else if(ui.proposal!=null)review(ui.proposal,old,ui.date,dialog,ui.rule);
+        });
         tap(save,ui::save);save.setBackground(round(FILL,25));gap(panel,6);panel.addView(save,lp(MATCH,dp(51)));
         if(!fresh){
             LinearLayout buttons=box(true);

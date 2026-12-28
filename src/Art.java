@@ -114,12 +114,19 @@ final class Art {
             for(int i=0;i<4;i++)
                 glass[i]=new LinearGradient(w*.35f,h,w,h*.3f,new int[]{0x22ffffff,colors.tint(0x94ffe4ce),colors.tint(0x22ffb593),colors.tint(0x9bffddd7),0x38ffffff},null,Shader.TileMode.CLAMP);
         }
+        private boolean covered;
+        void setCovered(boolean covered){
+            this.covered=covered;
+            if(loop==null)return;
+            if(covered)loop.pause();
+            else if(loop.isPaused())loop.resume();
+        }
         void motion(boolean on){
             if(loop!=null){loop.cancel();loop=null;}
             if(miniature||!on||!isAttachedToWindow()||!ValueAnimator.areAnimatorsEnabled())return;
             loop=ValueAnimator.ofFloat(0,(float)(Math.PI*2));loop.setDuration(11200);
             loop.setRepeatCount(ValueAnimator.INFINITE);loop.setInterpolator(new LinearInterpolator());
-            loop.addUpdateListener(a->{phase=(float)a.getAnimatedValue();invalidate();});loop.start();
+            loop.addUpdateListener(a->{phase=(float)a.getAnimatedValue();invalidate();});loop.start();if(covered)loop.pause();
         }
         public void onVisibilityAggregated(boolean visible){super.onVisibilityAggregated(visible);motion(visible);}
         protected void onDetachedFromWindow(){motion(false);super.onDetachedFromWindow();}
