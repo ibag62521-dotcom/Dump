@@ -699,7 +699,33 @@ public class MainActivity extends Activity {
         LinearLayout list=box(false),bar=box(true);
         bar.addView(text("일정 2개 확인",22,INK,true),flex());
         list.addView(bar,lp(MATCH,WRAP));
-        empty(list,date.format(dateFmt)+"  ·  "+(old==null?"저장 전 시간을 확인하세요.":"기존 기록을 두 일정으로 나눠요."));
+        LocalDate start=LocalDate.now();
+        boolean span=pair.until&&old==null&&date.isAfter(start);
+        int days=span?(int)(date.toEpochDay()-start.toEpochDay())+1:1;
+        int[] mode={span?(pair.daily?1:-1):0};
+        if(!span)empty(list,date.format(dateFmt)+"  ·  "+(old==null?"저장 전 시간을 확인하세요.":"기존 기록을 두 일정으로 나눠요."));
+        TextView confirm=action("일정 2개 저장",WHITE,()->{});
+        if(span){
+            String end=date.format(DateTimeFormatter.ofPattern("M월 d일",Locale.KOREAN));
+            TextView info=text("",14,MUTED,false);pad(info,5,9);list.addView(info,lp(MATCH,WRAP));
+            LinearLayout options=box(true);options.setBackground(round(FIELD,24));pad(options,3,3);list.addView(options,lp(MATCH,WRAP));
+            TextView[] buttons={action(end+"만",MUTED,()->{}),action("오늘부터 매일",MUTED,()->{})};
+            Runnable paint=()->{
+                for(int k=0;k<2;k++){
+                    boolean active=mode[0]==k;
+                    buttons[k].setSelected(active);buttons[k].setTextColor(active?WHITE:MUTED);
+                    buttons[k].setBackground(active?round(FILL,22):null);
+                }
+                info.setText(mode[0]==1?end+"까지 "+days+"일 동안 하루 두 번":mode[0]==0?end+" 하루만 두 번":end+"까지의 등록 기간을 선택하세요.");
+                confirm.setText(mode[0]<0?"기간 선택 후 저장":"일정 "+(mode[0]==1?2*days:2)+"개 저장");
+            };
+            for(int j=0;j<2;j++){
+                final int k=j;buttons[k].setTextSize(15);pad(buttons[k],3,5);
+                options.addView(buttons[k],new LinearLayout.LayoutParams(0,dp(44),1));
+                buttons[k].setOnClickListener(v->{mode[0]=k;paint.run();});
+            }
+            paint.run();gap(list,12);
+        }
         Dialog d=sheet(list);
         View previous=parent.getWindow().getDecorView();
         previous.setAlpha(0f);
@@ -749,18 +775,33 @@ public class MainActivity extends Activity {
             sync.run();card.addView(row,lp(MATCH,WRAP));list.addView(card,lp(MATCH,WRAP));gap(list,10);
         }
         if(!ready[0]||!ready[1])empty(list,"시간마다 오전 또는 오후를 골라주세요.");
-        TextView confirm=action("일정 2개 저장",WHITE,()->{
-            Item[] rows={new Item(),new Item()};
+        tap(confirm,()->{
+            if(mode[0]<0){toast("하루만 또는 오늘부터 매일을 선택해 주세요.");return;}
+            boolean multi=mode[0]==1;
+            if(multi&&days>366){toast("매일 등록은 한 번에 1년까지 가능해요.");return;}
+            Item[] rows=new Item[multi?2*days:2];
+            String alarms=rule;
+            if(pair.until){
+                // The dated copies already repeat. Never leave an unbounded alarm behind.
+                Reminder bounded=Alerts.rule(this,rule);bounded.repeat=0;alarms=bounded.encode();
+            }
             for(int i=0;i<2;i++){
                 if(!ready[i]){toast((i+1)+"번째 일정의 오전·오후를 선택해주세요.");return;}
-                Item row=rows[i];row.day=date;row.type=EVENT;row.time=times[i];
-                row.title=names[i].getText().toString().trim();
-                if(row.title.isEmpty()){names[i].setError("일정 이름을 입력하세요.");return;}
-                row.saved=old!=null&&old.saved;row.rule=rule;
+                String title=names[i].getText().toString().trim();
+                if(title.isEmpty()){names[i].setError("일정 이름을 입력하세요.");return;}
+                if(i==1&&times[0].equals(times[1])&&rows[0].title.equals(title)){
+                    toast("두 일정의 이름과 시간이 같아요. 시간을 확인하세요.");return;
+                }
+                for(int n=i;n<rows.length;n+=2){
+                    Item row=rows[n]=new Item();
+                    row.day=multi?start.plusDays(n/2):date;row.type=EVENT;row.time=times[i];
+                    row.title=title;row.saved=old!=null&&old.saved;row.rule=alarms;
+                }
             }
             if(old!=null)rows[0].id=old.id;
-            db.saveAll(rows[0],rows[1]);if(tab==3)selected=date;
-            if(old==null)finishDraft();d.dismiss();parent.dismiss();render(true);toast("일정 2개를 저장했어요.");afterSave(rows[0].fire>0?rows[0]:rows[1]);
+            db.saveAll(rows);if(tab==3)selected=date;
+            if(old==null)finishDraft();d.dismiss();parent.dismiss();render(true);toast("일정 "+rows.length+"개를 저장했어요.");
+            for(Item row:rows)if(row.fire>0){afterSave(row);break;}
         });
         confirm.setBackground(round(FILL,26));list.addView(confirm,lp(MATCH,dp(52)));
     }
@@ -922,7 +963,12 @@ public class MainActivity extends Activity {
                 String result=title();
                 boolean transformed=fresh&&!result.isEmpty()&&!result.equals(typed.trim());
                 preview.setVisibility(proposal!=null||transformed?View.VISIBLE:View.GONE);
-                if(proposal!=null)preview.setText(proposal.titles[0]+"  ·  "+proposal.titles[1]);
+                if(proposal!=null){
+                    String first=proposal.titles[0],second=proposal.titles[1];
+                    String times=proposal.display(0)+" · "+proposal.display(1);
+                    preview.setText(first.equals(second)?first+"  ·  "+times:proposal.display(0)+" "+first+"  ·  "+proposal.display(1)+" "+second);
+                    if(proposal.until)day.setText(date.format(dateFmt)+"까지");
+                }
                 else if(transformed)preview.setText("저장 제목  ·  "+result);
             }
             void save(){

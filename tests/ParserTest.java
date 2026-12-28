@@ -32,6 +32,20 @@ class ParserTest {
             assert pair.titles[0].equals("돌보러 가기")&&pair.titles[1].equals("돌아오기"):String.join("/",pair.titles);
             assert pair.ambiguous[0]&&pair.ambiguous[1];
         }
+        LocalDate first=LocalDate.of(2026,12,28);
+        for(String raw:new String[]{"12월 31일까지 강아지보러 가야해 1시랑 5시에","12월 31일 까지 강아지 보러 가야 해 한 시랑 다섯 시에","강아지보러 가야해 1시와 5시에 12월 31일까지","12월 31일까지 1시랑 5시에 강아지 보러 가야 해","12월 31일까지 강아지 1시랑 5시에 보러 가야해"}){
+            Parser x=new Parser(raw,first);
+            assert x.type==Parser.EVENT&&x.pair!=null&&x.pair.until&&x.date.equals(first.plusDays(3)):raw+" -> "+x.title;
+            assert x.pair.titles[0].equals("강아지 보러 가기")&&x.pair.titles[1].equals(x.pair.titles[0]):raw+" -> "+String.join("/",x.pair.titles);
+            assert x.pair.display(0).equals("1시")&&x.pair.display(1).equals("5시"):raw;
+            assert Batch.parse(raw,first).isEmpty():raw;
+        }
+        Parser.Pair mixed=parse("내일까지 매일 강아지보러 가야해 오전 1시랑 오후 5시에").pair;
+        assert mixed.daily&&mixed.times[0].equals("01:00")&&mixed.times[1].equals("17:00")&&!mixed.ambiguous[1];
+        assert parse("내일 약 먹기 1시 반이랑 5시 20분에").pair.times[0].equals("01:30");
+        assert parse("오늘 회의 1시부터 5시까지").pair==null;
+        assert parse("내일 5시까지 과제 제출해야 해").pair==null;
+        System.out.println("Trailing and leading clock list checks passed");
         Parser.Pair restored=Parser.recover("01:00","5시에 돌보러 가야하고 다시 와야해");
         assert restored!=null&&restored.titles[1].equals("돌아오기");
         assert parse("1시부터 5시까지 공부").pair==null;
