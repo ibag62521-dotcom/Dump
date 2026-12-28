@@ -15,11 +15,12 @@ curl --fail --location --retry 3 --silent --show-error \
   -o out/assets/PretendardVariable.ttf
 test "$(head -c 4 out/assets/PretendardVariable.ttf | od -An -tx1 | tr -d ' ')" = 00010000
 sha256sum out/assets/PretendardVariable.ttf
-javac -encoding UTF-8 -d out/test src/Parser.java src/Expense.java src/Batch.java tests/ParserTest.java tests/BatchTest.java src/Impact.java tests/ImpactTest.java src/Reminder.java tests/ReminderTest.java
+javac -encoding UTF-8 -d out/test src/Parser.java src/Expense.java src/Batch.java tests/ParserTest.java tests/BatchTest.java src/Impact.java tests/ImpactTest.java src/Reminder.java tests/ReminderTest.java src/SpendSummary.java tests/SpendSummaryTest.java
 java -ea -cp out/test app.isol.dump.ParserTest
 java -ea -cp out/test app.isol.dump.BatchTest
 java -ea -cp out/test app.isol.dump.ImpactTest
 java -ea -cp out/test app.isol.dump.ReminderTest
+java -ea -cp out/test app.isol.dump.SpendSummaryTest
 "$bt/aapt2" compile --dir res -o out/res.zip
 "$bt/aapt2" link -A out/assets -o out/base.apk -I "$api" --manifest AndroidManifest.xml --java out/gen out/res.zip
 javac -encoding UTF-8 --release 8 -classpath "$api" -d out/classes src/*.java out/gen/app/isol/dump/R.java

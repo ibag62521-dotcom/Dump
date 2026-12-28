@@ -1,3 +1,4 @@
+# Release dispatch: 1.7.3 (approved spending overview and batch overflow)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

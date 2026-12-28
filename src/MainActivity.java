@@ -517,10 +517,16 @@ public class MainActivity extends Activity {
                 TextView value=text(sub,15,k==COST?ACCENT:MUTED,true);pad(value,10,0);
                 value.setMaxLines(1);value.setEllipsize(TextUtils.TruncateAt.END);h.addView(value,flex());
             }else h.addView(new Space(this),flex());
-            h.addView(addRecord(k,false,!group.isEmpty()),lp(dp(48),dp(44)));
+            if(k==COST){
+                TextView overview=action("모아보기",ACCENT,()->new SpendSheet(this));
+                overview.setContentDescription("지출 모아보기");overview.setTextSize(14);pad(overview,6,4);
+                overview.setMinHeight(dp(44));h.addView(overview,lp(WRAP,dp(44)));
+            }
+            h.addView(addRecord(k,false,k==COST||!group.isEmpty()),lp(dp(48),dp(44)));
             feed.addView(h,lp(MATCH,WRAP));
             if(group.isEmpty()){
-                h.setContentDescription(labels[k]+" 추가");tap(h,()->edit(null,draft,k));gap(feed,6);line(feed);
+                if(k!=COST){h.setContentDescription(labels[k]+" 추가");tap(h,()->edit(null,draft,k));}
+                gap(feed,6);line(feed);
             }
             for(Item i:group)row(feed,i,false,null);
         }
@@ -882,7 +888,14 @@ public class MainActivity extends Activity {
                     line.addView(text(value,14,MUTED,true));
                     batchPanel.addView(line,lp(MATCH,WRAP));if(n<2&&n+1<batch.size())gap(batchPanel,6);
                 }
-                if(batch.size()>3)batchPanel.addView(text("외 "+(batch.size()-3)+"개",14,MUTED,false));
+                if(batch.size()>3){
+                    gap(batchPanel,8);
+                    TextView more=action("+ "+(batch.size()-3)+"개 더 보기  ›",ACCENT,this::reviewBatch);
+                    more.setTextSize(14);pad(more,16,3);more.setMinHeight(dp(40));
+                    more.setBackground(round(PALE,22));
+                    LinearLayout.LayoutParams position=lp(WRAP,dp(40));position.gravity=Gravity.CENTER_HORIZONTAL;
+                    batchPanel.addView(more,position);gap(batchPanel,6);
+                }
                 tap(batchPanel,this::reviewBatch);
             }
             TextView[] chips=new TextView[4];

@@ -122,6 +122,47 @@ grep -q 'text="강아지 보러 가기"' /tmp/task-title-saved.xml
 ! grep -q '나 강아지 보러가야해' /tmp/task-title-saved.xml
 adb exec-out screencap -p > task-title-saved.png
 echo 'Smoke: concise task title persisted'
+if [[ -n "${SIGNED_APK:-}" ]]; then
+  # The signed-upgrade fixture includes one expense. Check the real overview
+  # and its date filter before opening the four-record quick-entry preview.
+  click_label '모아보기'
+  dump_ui /tmp/spend-month.xml
+  grep -q '이번 달 지출 합계' /tmp/spend-month.xml
+  grep -q '지출 1건' /tmp/spend-month.xml
+  grep -q '4,500원' /tmp/spend-month.xml
+  adb exec-out screencap -p > spending-month.png
+  click_label '오늘'
+  dump_ui /tmp/spend-today.xml
+  grep -q '오늘 지출 합계' /tmp/spend-today.xml
+  grep -q '지출 1건' /tmp/spend-today.xml
+  click_label '전체'
+  dump_ui /tmp/spend-all.xml
+  grep -q '전체 지출 합계' /tmp/spend-all.xml
+  grep -q '4,500원' /tmp/spend-all.xml
+  adb shell input keyevent BACK
+  sleep 1
+  click_label '커피'
+  click_label '보관함으로'
+  sleep 2
+  click_label '모아보기'
+  dump_ui /tmp/spend-archived.xml
+  grep -q '지출 1건' /tmp/spend-archived.xml
+  grep -q '보관됨' /tmp/spend-archived.xml
+  grep -q '4,500원' /tmp/spend-archived.xml
+  adb shell input keyevent BACK
+  echo 'Smoke: spending periods and archived expense preserved in total'
+  adb shell am force-stop app.isol.dump
+  adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '커피 4500원, 빵 3000원, 택시비 1.2만원, 간식 2000원'"
+  sleep 3
+  dump_ui /tmp/more.xml
+  grep -q '+ 1개 더 보기' /tmp/more.xml
+  adb exec-out screencap -p > batch-more.png
+  click_label '+ 1개 더 보기  ›'
+  dump_ui /tmp/more-review.xml
+  grep -q '기록 확인' /tmp/more-review.xml
+  echo 'Smoke: overflow chip opens batch review'
+  adb shell am force-stop app.isol.dump
+fi
 adb shell cmd uimode night yes
 sleep 3
 adb shell am force-stop app.isol.dump
