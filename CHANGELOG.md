@@ -2,7 +2,7 @@
 
 [README로 돌아가기](README.md) · [공식 배포 내역](https://github.com/ibag62521-dotcom/Dump/releases)
 
-## 개발 중 / 1.7.4 소스
+## [1.7.4](https://github.com/ibag62521-dotcom/Dump/releases/tag/v1.7.4) · 2026-12-28
 
 - 알림 표시 방식에 전체 화면을 추가합니다. 필요한 특수 접근 권한을 직접 허용해야 하며 미허용 시 팝업으로 표시합니다.
 - 전체 화면 모드 전용 알림음(기기 알람음 선택), 잠금 화면 내용 보호, 다시 알림·확인/완료를 지원합니다.
