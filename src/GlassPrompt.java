@@ -24,7 +24,7 @@ final class GlassPrompt {
         dialog.setTitle(title);
         LinearLayout heading=a.box(true);
         FrameLayout badge=new FrameLayout(a);
-        int tint=danger?(a.dark?0xffff96a0:0xffc3233c):a.BLUE;
+        int tint=danger?(a.dark?0xffff96a0:0xffc3233c):a.ACCENT;
         badge.setBackground(a.round(danger?(a.dark?0x50ce4059:0x20ef405a):a.PALE,15));
         badge.addView(new Art.Symbol(a,symbol,tint),new FrameLayout.LayoutParams(a.dp(23),a.dp(23),Gravity.CENTER));
         heading.addView(badge,a.lp(a.dp(40),a.dp(40)));
@@ -94,7 +94,7 @@ final class GlassPrompt {
             });
             tile.setSelected(selected);tile.setTextSize(15);a.pad(tile,2,9);
             GradientDrawable bg=a.round(selected?a.FILL:a.FIELD,17);
-            bg.setStroke(Math.max(1,a.dp(.6f)),selected?0x76e0efff:a.LINE);
+            bg.setStroke(Math.max(1,a.dp(.6f)),selected?0x76ffe6e6:a.LINE);
             tile.setBackground(bg);
             line.addView(tile,a.flex());
             if(k%3==2&&k+1<options.length)a.gap(p.stack,8);
@@ -122,7 +122,7 @@ final class GlassPrompt {
         NumberPicker hours=p.wheel(0,23,current.getHour(),"시");
         NumberPicker minutes=p.wheel(0,59,current.getMinute(),"분");
         row.addView(hours,new LinearLayout.LayoutParams(0,a.dp(155),1));
-        row.addView(a.text(":",24,a.BLUE,true));
+        row.addView(a.text(":",24,a.ACCENT,true));
         row.addView(minutes,new LinearLayout.LayoutParams(0,a.dp(155),1));
         p.stack.addView(row,a.lp(MATCH,WRAP));
         p.buttons("적용",()->{
@@ -144,11 +144,11 @@ final class GlassPrompt {
         DayGrid grid=new DayGrid(a,initial,true,java.util.Collections.emptySet(),d->{
             chosen[0]=d;month.setText(d.getYear()+"년 "+d.getMonthValue()+"월");
         });
-        nav.addView(a.icon("이전",a.BLUE,20,()->grid.select(chosen[0].minusMonths(1))),a.lp(a.dp(43),a.dp(44)));
+        nav.addView(a.icon("이전",a.ACCENT,20,()->grid.select(chosen[0].minusMonths(1))),a.lp(a.dp(43),a.dp(44)));
         nav.addView(month,a.flex());
-        nav.addView(a.icon("다음",a.BLUE,20,()->grid.select(chosen[0].plusMonths(1))),a.lp(a.dp(43),a.dp(44)));
+        nav.addView(a.icon("다음",a.ACCENT,20,()->grid.select(chosen[0].plusMonths(1))),a.lp(a.dp(43),a.dp(44)));
         calendar.addView(nav,a.lp(MATCH,WRAP));calendar.addView(grid,a.lp(MATCH,WRAP));
-        p.stack.addView(a.action("오늘",a.BLUE,()->grid.select(LocalDate.now())),a.lp(MATCH,WRAP));
+        p.stack.addView(a.action("오늘",a.ACCENT,()->grid.select(LocalDate.now())),a.lp(MATCH,WRAP));
         p.buttons("적용",()->{p.dialog.dismiss();accept.accept(chosen[0]);});
         p.dialog.show();
     }
