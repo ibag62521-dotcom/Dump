@@ -109,9 +109,9 @@ public class Widgets extends AppWidgetProvider {
             Paint q=new Paint(3);
             int[] shades=wave?p.wave(night):night?new int[]{p.tint(0xf535272b),p.tint(0xf01e1a20)}:new int[]{0xfaffffff,p.tint(0xefffe8ea)};
             q.setShader(new LinearGradient(0,0,w,h,shades,null,Shader.TileMode.CLAMP));
-            float radius=Math.min(Math.min(w,h)*.46f,24);
-            Path edge=new Path();edge.addRoundRect(new RectF(.5f,.5f,w-.5f,h-.5f),radius,radius,Path.Direction.CW);
-            g.drawPath(edge,q);g.clipPath(edge);q.setShader(null);
+            // Keep the bitmap full bleed. The host cuts the actual measured widget
+            // once, so fitXY never stretches the corners or intersects a second mask.
+            g.drawPaint(q);q.setShader(null);
             if(wave&&w>80){
                 for(int j=0;j<4;j++){
                     float y=h*(.23f+j*.11f);
@@ -122,7 +122,6 @@ public class Widgets extends AppWidgetProvider {
                     q.setStyle(Paint.Style.STROKE);q.setStrokeWidth(.65f);q.setColor(0x96ffffff);g.drawPath(path,q);
                 }
             }
-            q.setStyle(Paint.Style.STROKE);q.setStrokeWidth(1);q.setColor(night?0x40ffffff:0xafffffff);g.drawPath(edge,q);
             return bm;
         }
         void entry(Item i,boolean task){
@@ -144,7 +143,7 @@ public class Widgets extends AppWidgetProvider {
             r.removeAllViews(lines);
             int inset=dp(w<190?12:17);
             r.setViewPadding(stack,inset,0,dp(w<190?7:12),0);
-            r.setOnClickPendingIntent(widget_root,intent(new String[]{"quick","quick","event","home","home","month","month"}[k],0));
+            r.setOnClickPendingIntent(android.R.id.background,intent(new String[]{"quick","quick","event","home","home","month","month"}[k],0));
             String today=date.toString();
             if(k==0){
                 r.setViewVisibility(stack,View.GONE);symbol(quick_add,"추가","빠른 기록","quick",Color.WHITE);
@@ -155,7 +154,7 @@ public class Widgets extends AppWidgetProvider {
                 if(events.isEmpty()){title("일정 추가",15,Color.WHITE);return;}
                 Item i=events.get(0);String when=i.day.equals(date)?"":i.day.equals(date.plusDays(1))?"내일 ":i.day.getMonthValue()+"/"+i.day.getDayOfMonth()+" ";
                 title(when+(i.time.isEmpty()?"종일":i.time),when.isEmpty()?20:15,Color.WHITE);sub(i.title,13,Color.WHITE);
-                r.setOnClickPendingIntent(widget_root,intent("edit",i.id));
+                r.setOnClickPendingIntent(android.R.id.background,intent("edit",i.id));
             }else if(k==4){
                 List<Item> all=db.read("saved=0 AND type=3 AND day=?","id DESC",today);long total=0;
                 for(Item i:all)total+=i.cost;

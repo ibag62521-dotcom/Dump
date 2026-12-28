@@ -1,5 +1,8 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    android:id="@android:id/background"
+    android:background="@drawable/dump_widget_mask"
+    android:clipToOutline="@bool/dump_widget_clip_locally"
+    android:outlineProvider="background" android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/backdrop" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
     <LinearLayout android:id="@+id/stack" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="vertical">
         <LinearLayout android:id="@+id/heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">

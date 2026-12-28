@@ -1,0 +1,5 @@
+<resources>
+    <!-- The home screen owns the final shape. Use its system radius for in-app previews. -->
+    <dimen name="dump_widget_radius">@android:dimen/system_app_widget_background_radius</dimen>
+    <bool name="dump_widget_clip_locally">false</bool>
+</resources>

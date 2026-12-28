@@ -1,0 +1,4 @@
+<resources>
+    <dimen name="dump_widget_radius">24dp</dimen>
+    <bool name="dump_widget_clip_locally">true</bool>
+</resources>

@@ -28,6 +28,8 @@ final class WidgetShelf {
         FrameLayout frame=new FrameLayout(a);
         if(k==0)w=h;
         View v=new Widgets.Tile(a,a.db,k,w,h).r.apply(a,frame);
+        // The gallery has no launcher to provide a shape.
+        v.setClipToOutline(true);
         v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         frame.addView(v,new FrameLayout.LayoutParams(MATCH,MATCH));
         View touch=new View(a);
