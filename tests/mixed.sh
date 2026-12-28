@@ -45,7 +45,19 @@ POINT
 adb shell settings put global animator_duration_scale 1
 adb shell am force-stop app.isol.dump
 adb shell am start -W -n app.isol.dump/.MainActivity
-sleep 2
+# A cold start can still display the splash screen after am start -W.
+# Wait for the default red home card before measuring its motion.
+for attempt in {1..20}; do
+  sleep 1
+  adb exec-out screencap -p > pre1.png
+  if python3 - <<'CHECK'
+from PIL import Image
+r,g,b=Image.open('pre1.png').convert('RGB').getpixel((300,595))
+raise SystemExit(0 if r>g+55 and r>b+55 else 1)
+CHECK
+  then break; fi
+done
+sleep 1
 adb exec-out screencap -p > pre1.png
 sleep 2
 adb exec-out screencap -p > pre2.png
