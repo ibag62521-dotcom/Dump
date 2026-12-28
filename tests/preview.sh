@@ -1,9 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Reuse the standard emulator initialization, app signing and UI helpers.
-sed '/^click_label .저장./,$d' tests/device.sh > /tmp/launch.sh
+sed '/^# Use the app/,$d' tests/device.sh > /tmp/launch.sh
 source /tmp/launch.sh
-click_label '저장'
+save_entry(){
+  for try in 1 2 3; do
+    dump_ui /tmp/pending.xml
+    if grep -q 'text="저장"' /tmp/pending.xml; then
+      click_label '저장'
+      return
+    fi
+    adb shell am force-stop app.isol.dump
+    adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '$1'"
+    sleep 2
+  done
+  return 1
+}
+save_entry '오늘 커피 4500원짜리 먹었어'
 sleep 1
 adb exec-out screencap -p > coffee.png
 adb shell pm grant app.isol.dump android.permission.POST_NOTIFICATIONS
@@ -11,8 +24,7 @@ for entry in '일정: 오후 3시 팀 프로젝트 회의' '할 일: 영어 단�
   adb shell am force-stop app.isol.dump
   adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '$entry'"
   sleep 2
-  if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent BACK; sleep 1; fi
-  click_label '저장'
+  save_entry "$entry" 
 done
 sleep 2
 adb exec-out screencap -p > light.png
@@ -57,10 +69,6 @@ grep -q '팀 프로젝트 회의' /tmp/today.xml
 click_description '일정 추가'
 dump_ui /tmp/new.xml
 grep -q '시간 추가' /tmp/new.xml
-adb shell input keyevent BACK
-sleep 1
-if adb shell dumpsys window | grep 'mCurrentFocus' | grep -q '기록'; then adb shell input keyevent BACK; fi
-sleep 1
 adb shell am force-stop app.isol.dump
 adb shell am start -W -n app.isol.dump/.MainActivity
 sleep 2

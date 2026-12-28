@@ -356,6 +356,7 @@ public class MainActivity extends Activity {
     }
     LocalDate homeDay=LocalDate.now();
     TextView pageName,pageDetail;
+    LinearLayout homeFeed;
     void page(String title,String detail){
         pageName.setText(title);pageDetail.setText(detail);
         pageDetail.setVisibility(detail.isEmpty()?View.GONE:View.VISIBLE);
@@ -375,7 +376,7 @@ public class MainActivity extends Activity {
                 lens.animate().translationX(0).setDuration(315).setInterpolator(ease).start();
             }
         });
-        View content=body.getChildAt(body.getChildCount()-1);
+        View content=homeFeed;
         content.setTranslationX(dp(day.isAfter(previous)?9:-9));content.setAlpha(.55f);
         content.animate().translationX(0).alpha(1).setDuration(210).setInterpolator(ease).start();
     }
@@ -397,9 +398,9 @@ public class MainActivity extends Activity {
             }
             LinearLayout cell=box(false);cell.setGravity(Gravity.CENTER);
             int accent=day.equals(today)?BLUE:INK;
-            cell.addView(text("월화수목금토일".substring(k,k+1),13,active?0xe6ffffff:MUTED,false));
+            cell.addView(text("월화수목금토일".substring(k,k+1),13,active?0xe6ffffff:MUTED,false),lp(WRAP,WRAP));
             gap(cell,3);
-            cell.addView(text(String.valueOf(day.getDayOfMonth()),18,active?WHITE:accent,true));
+            cell.addView(text(String.valueOf(day.getDayOfMonth()),18,active?WHITE:accent,true),lp(WRAP,WRAP));
             gap(cell,4);
             View dot=new View(this);
             if(dates.contains(day))dot.setBackground(round(active?WHITE:BLUE,4));
@@ -427,10 +428,11 @@ public class MainActivity extends Activity {
     }
     void home(){
         boolean current=homeDay.equals(today);
-        String name=current?"오늘":homeDay.equals(today.plusDays(1))?"내일":homeDay.equals(today.minusDays(1))?"어제":homeDay.getMonthValue()+"월 "+homeDay.getDayOfMonth()+"일";
-        page(name,name.endsWith("일")&&!name.equals("내일")?homeDay.format(DateTimeFormatter.ofPattern("EEEE",Locale.KOREAN)):homeDay.format(dateFmt));
+        boolean tomorrow=homeDay.equals(today.plusDays(1)),yesterday=homeDay.equals(today.minusDays(1));
+        String name=current?"오늘":tomorrow?"내일":yesterday?"어제":homeDay.getMonthValue()+"월 "+homeDay.getDayOfMonth()+"일";
+        page(name,current||tomorrow||yesterday?homeDay.format(dateFmt):homeDay.format(DateTimeFormatter.ofPattern("EEEE",Locale.KOREAN)));
         week();
-        LinearLayout feed=box(false);body.addView(feed,lp(MATCH,WRAP));
+        LinearLayout feed=homeFeed=box(false);body.addView(feed,lp(MATCH,WRAP));
         List<Item> items=onDay(homeDay);
         List<Item> events=new ArrayList<>();long sum=0;int done=0;
         String now=LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT));
@@ -469,8 +471,8 @@ public class MainActivity extends Activity {
             gap(feed,14);
             LinearLayout h=box(true);h.setPadding(dp(4),0,0,0);
             h.setTag("section:"+labels[k]);h.addView(text(labels[k],20,INK,true));
-            if(!group.isEmpty()){
-                String sub=k==TASK?done+" / "+group.size():k==COST?won(sum):group.size()+"개";
+            if(!group.isEmpty()&&(k!=COST||group.size()>1)){
+                String sub=k==TASK?done+" / "+group.size():k==COST?"합계 "+won(sum):group.size()+"개";
                 TextView value=text(sub,15,k==COST?BLUE:MUTED,true);pad(value,10,0);
                 value.setMaxLines(1);value.setEllipsize(TextUtils.TruncateAt.END);h.addView(value,flex());
             }else h.addView(new Space(this),flex());
@@ -516,8 +518,8 @@ public class MainActivity extends Activity {
     void calendar(){
         LinearLayout bar=box(true),agenda=box(false);
         bar.addView(text(selected.getYear()+"년 "+selected.getMonthValue()+"월",24,INK,true),flex());
-        LocalDate first=selected.withDayOfMonth(1);Set<LocalDate> days=new HashSet<>();
-        for(Item i:db.read("saved=0 AND day>=? AND day<?","day",first.toString(),first.plusMonths(1).toString()))days.add(i.day);
+        LocalDate first=selected.withDayOfMonth(1);
+        Set<LocalDate> days=db.recordedDays(first,first.plusMonths(1));
         DayGrid grid=new DayGrid(this,selected,false,days,day->{
             selected=day;showAgenda(agenda,true);
         });
