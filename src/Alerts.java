@@ -3,7 +3,6 @@ package app.isol.dump;
 import android.app.*;
 import android.content.*;
 import android.database.Cursor;
-import android.graphics.Color;
 import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
@@ -98,7 +97,7 @@ public final class Alerts extends BroadcastReceiver {
         Intent open=new Intent(c,MainActivity.class).setAction(OPEN).setData(Uri.parse("dump://record/"+i.id))
             .putExtra("note",i.id).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         Notification.Builder b=new Notification.Builder(c,channel(c,r)).setSmallIcon(R.drawable.bell)
-            .setColor(Color.rgb(46,110,242)).setContentTitle(i.title).setContentText(detail)
+            .setColor(Palette.current(c).fill).setContentTitle(i.title).setContentText(detail)
             .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).setShowWhen(true)
             .setVisibility(r.hidden?Notification.VISIBILITY_SECRET:Notification.VISIBILITY_PUBLIC)
             .setContentIntent(PendingIntent.getActivity(c,0,open,FLAGS));

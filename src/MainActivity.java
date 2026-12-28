@@ -82,8 +82,8 @@ public class MainActivity extends Activity {
     TextView action(String label,int color,Runnable run){
         TextView t=text(label,16,color,true);t.setGravity(Gravity.CENTER);pad(t,10,11);t.setMinHeight(dp(48));tap(t,run);return t;
     }
-    int INK=0xff21191c,MUTED=0xff695c60,ACCENT=RED,PALE=0x99ffcbd0,LINE=0x267a414b;
-    int FILL=0xffcc1535,FIELD=0xbfffffff;
+    int INK,MUTED,ACCENT,PALE,LINE,FILL,FIELD;
+    Palette colors;
     boolean dark;
     int theme;
     boolean night(int mode){
@@ -91,53 +91,34 @@ public class MainActivity extends Activity {
     }
     void palette(){
         theme=getPreferences(0).getInt("appearance",0);
+        if(theme<0||theme>2)theme=0;
+        colors=Palette.current(this);
         dark=night(theme);
-        if(dark){
-            setTheme(android.R.style.Theme_Material_NoActionBar);
-            INK=0xfffff8f7;MUTED=0xffd7c4c6;ACCENT=CORAL;PALE=0x52d54551;
-            FILL=0xffca1e38;FIELD=0x75594349;LINE=0x38ffd8da;
-        }else PALE=0xb3ffd9dc;
+        if(dark)setTheme(android.R.style.Theme_Material_NoActionBar);
+        INK=colors.tint(dark?0xfffff8f7:0xff21191c);
+        MUTED=colors.tint(dark?0xffd7c4c6:0xff695c60);
+        LINE=colors.tint(dark?0x38ffd8da:0x267a414b);
+        FIELD=colors.tint(dark?0x75594349:0xbfffffff);
+        ACCENT=colors.accent(dark);FILL=colors.solid(dark);
+        PALE=colors==Palette.ALL[0]?(dark?0x52d54551:0xb3ffd9dc):
+            Palette.alpha(dark?colors.mid:colors.bright,dark?78:44);
     }
     public void onConfigurationChanged(android.content.res.Configuration c){
         super.onConfigurationChanged(c);
         if(theme==0&&dark!=night(0))recreate();
     }
-    void appearance(){
-        LinearLayout l=box(false);
-        LinearLayout top=box(true);top.addView(text("화면 모드",22,INK,true),flex());
-        l.addView(top,lp(MATCH,WRAP));gap(l,10);
-        Dialog d=sheet(l);
-        top.addView(icon("닫기",MUTED,23,d::dismiss),lp(dp(44),dp(44)));
-        String[] options={"기기 설정 따르기","라이트 모드","다크 모드"};
-        for(int i=0;i<options.length;i++){
-            int k=i;
-            LinearLayout row=box(true);pad(row,16,13);
-            row.addView(text(options[i],17,theme==i?ACCENT:INK,theme==i),flex());
-            if(i==theme){
-                row.setBackground(round(PALE,19));
-                row.addView(new Symbol(this,"완료",ACCENT),lp(dp(23),dp(23)));
-            }
-            tap(row,()->{
-                if(k==theme){d.dismiss();return;}
-                getPreferences(0).edit().putInt("appearance",k).apply();
-                d.setOnDismissListener(ignored->{if(!isFinishing()&&!isDestroyed())recreate();});
-                d.dismiss();
-            });
-            l.addView(row,lp(MATCH,dp(54)));gap(l,4);
-        }
-    }
     GradientDrawable lens(int r,boolean panel){
-        int[] shades=dark?(panel?new int[]{0xe237282e,0xce1c1519,0xea322128}:new int[]{0x9f57464b,0x6528181d,0x984a3439})
-            :(panel?new int[]{0xedffffff,0xd4fff1f1,0xeaffffff}:new int[]{0xdaffffff,0x65ffffff,0xb3fffafa});
+        int[] shades=dark?(panel?new int[]{colors.tint(0xe237282e),colors.tint(0xce1c1519),colors.tint(0xea322128)}:new int[]{colors.tint(0x9f57464b),colors.tint(0x6528181d),colors.tint(0x984a3439)})
+            :(panel?new int[]{0xedffffff,colors.tint(0xd4fff1f1),0xeaffffff}:new int[]{0xdaffffff,0x65ffffff,colors.tint(0xb3fffafa)});
         GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,shades);
-        g.setCornerRadius(dp(r));g.setStroke(Math.max(1,dp(.8f)),dark?0x57ffe1df:0xeaffffff);
+        g.setCornerRadius(dp(r));g.setStroke(Math.max(1,dp(.8f)),dark?colors.tint(0x57ffe1df):0xeaffffff);
         return g;
     }
     void glass(View v,int r){
         v.setBackground(lens(r,false));v.setElevation(dp(5));
         if(android.os.Build.VERSION.SDK_INT>=28){
-            v.setOutlineAmbientShadowColor(dark?0xff120307:0xffb5727d);
-            v.setOutlineSpotShadowColor(dark?0xff0c0204:0xffd68c93);
+            v.setOutlineAmbientShadowColor(dark?colors.tint(0xff120307):colors.tint(0xffb5727d));
+            v.setOutlineSpotShadowColor(dark?colors.tint(0xff0c0204):colors.tint(0xffd68c93));
         }
     }
     int sheets;
@@ -169,7 +150,7 @@ public class MainActivity extends Activity {
         win.setStatusBarColor(Color.TRANSPARENT);win.setNavigationBarColor(Color.TRANSPARENT);
         win.getDecorView().setSystemUiVisibility((dark?0:0x2010)|0x400|0x100|0x200);
         root=new FrameLayout(this);
-        root.setBackground(new Atmosphere(dark));
+        root.setBackground(new Atmosphere(dark,colors));
         setContentView(root);
         root.setOnApplyWindowInsetsListener((v,i)->{
             v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());return i;
@@ -187,7 +168,7 @@ public class MainActivity extends Activity {
         header.addView(titles,flex());
         LinearLayout tools=box(true);tools.setBackground(lens(25,false));pad(tools,3,0);
         tools.addView(icon("알림 설정",INK,22,this::defaults),lp(dp(46),dp(48)));
-        tools.addView(icon("화면 모드",INK,22,this::appearance),lp(dp(46),dp(48)));
+        tools.addView(icon("화면 설정",ACCENT,23,()->new Appearance(this)),lp(dp(46),dp(48)));
         tools.addView(icon("검색",INK,23,this::search),lp(dp(46),dp(48)));
         header.addView(tools,lp(WRAP,WRAP));
         screen.addView(header,lp(MATCH,WRAP));
@@ -205,7 +186,7 @@ public class MainActivity extends Activity {
         tap(quick,()->edit(null,draft));screen.addView(quick,lp(MATCH,WRAP));gap(screen,12);
         nav=new FrameLayout(this);glass(nav,33);pad(nav,5,5);screen.addView(nav,lp(MATCH,dp(67)));
         nav.addOnLayoutChangeListener((v,l,t,r,b,a,c,d,e)->{if(r-l!=d-a)moveTab(false);});
-        indicator=new View(this);GradientDrawable pill=round(PALE,30);pill.setStroke(dp(1),dark?0x72ff9898:0xcaffffff);indicator.setBackground(pill);nav.addView(indicator,new FrameLayout.LayoutParams(1,MATCH));
+        indicator=new View(this);GradientDrawable pill=round(PALE,30);pill.setStroke(dp(1),dark?colors.tint(0x72ff9898):0xcaffffff);indicator.setBackground(pill);nav.addView(indicator,new FrameLayout.LayoutParams(1,MATCH));
         drawTabs();render(false);
         if(state==null&&Alerts.OPEN.equals(getIntent().getAction()))openReminder(getIntent());
         else if(state==null&&Intent.ACTION_SEND.equals(getIntent().getAction())){
@@ -416,17 +397,17 @@ public class MainActivity extends Activity {
         body.addView(strip,lp(MATCH,WRAP));gap(body,12);
     }
     List<Item> onDay(LocalDate day){return db.read("saved=0 AND day=?","time ASC,id DESC",day.toString());}
-    View addRecord(int type,boolean onCard){
+    View addRecord(int type,boolean onCard,boolean independent){
         FrameLayout button=new FrameLayout(this);
-        button.setContentDescription(labels[type]+" 추가");
+        if(independent)button.setContentDescription(labels[type]+" 추가");
         FrameLayout circle=new FrameLayout(this);
-        GradientDrawable bg=round(onCard?0x552e0207:PALE,24);
+        GradientDrawable bg=round(onCard?colors.tint(0x552e0207):PALE,24);
         if(onCard)bg.setStroke(Math.max(1,dp(.7f)),0x80ffffff);
         circle.setBackground(bg);
         circle.addView(new Symbol(this,"추가",onCard?WHITE:ACCENT),new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
         int size=dp(onCard?36:29);
         button.addView(circle,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
-        tap(button,()->edit(null,draft,type));
+        if(independent)tap(button,()->edit(null,draft,type));
         return button;
     }
     void home(){
@@ -449,23 +430,28 @@ public class MainActivity extends Activity {
             if(i.type==TASK&&i.done)done++;
         }
         Item focus=next!=null?next:events.isEmpty()?null:events.get(events.size()-1);
-        FrameLayout card=new FrameLayout(this);card.addView(new Waves(this,dark),new FrameLayout.LayoutParams(MATCH,MATCH));
+        FrameLayout card=new FrameLayout(this);card.addView(new Waves(this,dark,colors,false),new FrameLayout.LayoutParams(MATCH,MATCH));
         LinearLayout info=box(false);info.setGravity(Gravity.CENTER_VERTICAL);pad(info,21,14);
         if(focus!=null){
-            String label=current&&next!=null?"다가오는 일정":name+" 일정";
+            String label=current&&next!=null?"다가오는 일정":focus.time.isEmpty()?"일정":homeDay.isBefore(today)||current?"지난 일정":"첫 일정";
             info.addView(text(label,14,0xeaffffff,true));gap(info,3);
         }
-        TextView time=text(focus==null?name+" 일정":focus.time.isEmpty()?"하루 종일":focus.time,focus==null||focus.time.isEmpty()?27:40,WHITE,true);
+        TextView time=text(focus==null?"일정 추가":focus.time.isEmpty()?"하루 종일":focus.time,focus==null||focus.time.isEmpty()?27:40,WHITE,true);
         time.setPadding(0,0,dp(42),0);info.addView(time,lp(MATCH,WRAP));
-        gap(info,5);
-        TextView caption=text(focus==null?"새 일정 추가":focus.title,focus==null?17:21,WHITE,true);
-        caption.setMaxLines(2);caption.setEllipsize(TextUtils.TruncateAt.END);info.addView(caption,lp(MATCH,WRAP));
+        if(focus!=null){
+            gap(info,5);
+            TextView caption=text(focus.title,21,WHITE,true);
+            caption.setMaxLines(2);caption.setEllipsize(TextUtils.TruncateAt.END);info.addView(caption,lp(MATCH,WRAP));
+        }else{
+            time.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            card.setContentDescription("일정 추가");
+        }
         info.setMinimumHeight(dp(142));card.addView(info,new FrameLayout.LayoutParams(MATCH,WRAP));
         card.setTag(focus==null?0L:focus.id);
         tap(card,()->{if(focus==null)edit(null,draft,EVENT);else edit(focus,"");});
         FrameLayout.LayoutParams plus=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.END|Gravity.TOP);
         plus.setMargins(0,dp(10),dp(10),0);
-        card.addView(addRecord(EVENT,true),plus);
+        card.addView(addRecord(EVENT,true,focus!=null),plus);
         feed.addView(card,lp(MATCH,WRAP));
         for(Item e:events)if(e!=focus)row(feed,e,false,null);
         for(int k:new int[]{TASK,COST,NOTE}){
@@ -474,15 +460,15 @@ public class MainActivity extends Activity {
             gap(feed,8);
             LinearLayout h=box(true);h.setPadding(dp(4),0,0,0);
             h.setTag("section:"+labels[k]);h.addView(text(labels[k],20,INK,true));
-            if(!group.isEmpty()&&(k!=COST||group.size()>1)){
+            if((k==TASK&&!group.isEmpty())||group.size()>1){
                 String sub=k==TASK?done+" / "+group.size():k==COST?"합계 "+won(sum):group.size()+"개";
                 TextView value=text(sub,15,k==COST?ACCENT:MUTED,true);pad(value,10,0);
                 value.setMaxLines(1);value.setEllipsize(TextUtils.TruncateAt.END);h.addView(value,flex());
             }else h.addView(new Space(this),flex());
-            h.addView(addRecord(k,false),lp(dp(48),dp(44)));
+            h.addView(addRecord(k,false,!group.isEmpty()),lp(dp(48),dp(44)));
             feed.addView(h,lp(MATCH,WRAP));
             if(group.isEmpty()){
-                tap(h,()->edit(null,draft,k));gap(feed,6);line(feed);
+                h.setContentDescription(labels[k]+" 추가");tap(h,()->edit(null,draft,k));gap(feed,6);line(feed);
             }
             for(Item i:group)row(feed,i,false,null);
         }
@@ -512,7 +498,7 @@ public class MainActivity extends Activity {
         }
         LinearLayout center=box(false);pad(center,9,3);TextView title=text(i.displayTitle(),17,i.done?MUTED:INK,true);
         title.setMaxLines(3);title.setEllipsize(TextUtils.TruncateAt.END);if(i.done)title.setPaintFlags(title.getPaintFlags()|Paint.STRIKE_THRU_TEXT_FLAG);
-        center.addView(title,lp(MATCH,WRAP));if(detail){gap(center,4);center.addView(text(i.subtitle()+(i.saved?"  ·  보관됨":""),13,MUTED,false),lp(MATCH,WRAP));}
+        center.addView(title,lp(MATCH,WRAP));if(detail){gap(center,4);center.addView(text(i.subtitle()+(i.saved&&dialog!=null?"  ·  보관됨":""),13,MUTED,false),lp(MATCH,WRAP));}
         l.addView(center,flex());
         if(!detail){TextView value=text(i.type==COST?won(i.cost):i.time,16,ACCENT,true);value.setMaxWidth(dp(160));l.addView(value);}
         l.setTag(i.id);
@@ -543,7 +529,7 @@ public class MainActivity extends Activity {
         TextView heading=text(selected.format(dateFmt),21,INK,true);pad(heading,4,2);
         agenda.addView(heading,lp(MATCH,WRAP));gap(agenda,4);
         List<Item> items=onDay(selected);
-        if(items.isEmpty())empty(agenda,"이 날짜에 기록을 추가해보세요.");
+        if(items.isEmpty())empty(agenda,"기록이 없어요.");
         for(Item i:items)row(agenda,i,false,null);
         if(animate&&android.animation.ValueAnimator.areAnimatorsEnabled())enter(agenda,5);
     }
@@ -564,12 +550,12 @@ public class MainActivity extends Activity {
     void offerUndo(String message,long id,Runnable restore){
         if(undoBar!=null)root.removeView(undoBar);
         LinearLayout bar=box(true);undoBar=bar;
-        bar.setBackground(round(dark?0xffffe6e8:0xff2d191f,23));bar.setElevation(dp(12));
+        bar.setBackground(round(dark?colors.tint(0xffffe6e8):colors.tint(0xff2d191f),23));bar.setElevation(dp(12));
         bar.setPadding(dp(16),dp(2),dp(6),dp(2));
-        TextView note=text(message,15,dark?0xff2d191f:WHITE,true);
+        TextView note=text(message,15,dark?colors.tint(0xff2d191f):WHITE,true);
         note.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         bar.addView(note,flex());
-        bar.addView(action("실행 취소",dark?0xffa01030:0xffffa8aa,()->{
+        bar.addView(action("실행 취소",colors.accent(!dark),()->{
             if(undoBar!=bar)return;
             undoBar=null;restore.run();
             bar.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -628,7 +614,7 @@ public class MainActivity extends Activity {
         Dialog d=sheet(l);bar.addView(action("닫기",ACCENT,d::dismiss));
         Runnable find=()->{
             String term=q.getText().toString().trim().toLowerCase(Locale.ROOT);results.removeAllViews();
-            if(term.isEmpty()){empty(results,"보관함까지 제목, 날짜, 금액으로 검색해요.");return;}
+            if(term.isEmpty()){empty(results,"제목, 날짜, 금액으로 보관함까지 검색해요.");return;}
             for(Item i:db.read(null,"id DESC")){
                 String data=(i.title+" "+i.subtitle()+" "+i.day+" "+(i.cost>0?i.cost:"")).toLowerCase(Locale.ROOT);
                 if(data.contains(term))row(results,i,true,d);
@@ -723,13 +709,13 @@ public class MainActivity extends Activity {
         Item item=fresh?new Item():old;
         LinearLayout panel=box(false),top=box(true),choice=box(true),when=box(true);
         top.addView(text(fresh?"빠른 기록":"기록 편집",23,INK,true),flex());panel.addView(top,lp(MATCH,WRAP));gap(panel,12);
-        String hint=preset==TASK?"할 일 입력":preset==COST?"사용처 또는 품목":preset==NOTE?"메모 입력":preset==EVENT?"일정 이름과 시간":"내일 오후 3시 팀플 회의";
+        String hint="내일 오후 3시 팀플 회의";
         EditText input=field(hint,fresh?start:item.title);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setMinLines(2);input.setMaxLines(6);input.setGravity(Gravity.TOP);input.setSelection(input.length());
         panel.addView(input,lp(MATCH,WRAP));gap(panel,12);
         FrameLayout segments=new FrameLayout(this);
-        segments.setBackground(round(dark?0x7718090f:0x80f1d5d9,23));
+        segments.setBackground(round(dark?colors.tint(0x7718090f):colors.tint(0x80f1d5d9),23));
         pad(segments,3,3);
         View selectedChip=new View(this);
         selectedChip.setBackground(round(FILL,20));
@@ -743,11 +729,11 @@ public class MainActivity extends Activity {
         TextView alarmSummary=text("",14,ACCENT,true);alarmSummary.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);pad(alarmSummary,4,6);
         alarm.addView(alarmSummary,flex());
         alarm.addView(new Symbol(this,"다음",MUTED),lp(dp(16),dp(16)));alarm.setMinimumHeight(dp(48));
-        EditText price=field("금액 (원)",item.cost==0?"":""+item.cost);price.setInputType(InputType.TYPE_CLASS_NUMBER);
+        EditText price=field("금액",item.cost==0?"":""+item.cost);price.setInputType(InputType.TYPE_CLASS_NUMBER);
         EditorDetails details=new EditorDetails(this,alarm,price,input);
         panel.addView(details,lp(MATCH,WRAP));gap(panel,9);
         TextView preview=text("",14,MUTED,false);pad(preview,3,6);preview.setMaxLines(3);preview.setEllipsize(TextUtils.TruncateAt.END);
-        panel.addView(preview,lp(MATCH,WRAP));gap(panel,8);
+        panel.addView(preview,lp(MATCH,WRAP));
         Dialog dialog=sheet(panel);
         if(fresh)activeInput=input;
         dialog.setOnDismissListener(d->{
@@ -766,13 +752,7 @@ public class MainActivity extends Activity {
             LocalDate date=fresh?base:item.day;
             String clock=item.time,rule=item.rule;
             void settings(){
-                if(clock.isEmpty()&&proposal==null){
-                    LocalTime t=LocalTime.now().plusHours(1);
-                    GlassPrompt.time(MainActivity.this,t,value->{
-                        clock=value.toString();manualTime=true;update();settings();
-                    });
-                    return;
-                }
+                if(clock.isEmpty()&&proposal==null)return;
                 alertSheet=new AlertSheet(MainActivity.this,dialog,rule,value->{rule=value;update();});
             }
             boolean fixed=!fresh||preset>=0,manualDay=!fresh,manualTime=!fresh,manualCost=!fresh,writing;
@@ -823,7 +803,7 @@ public class MainActivity extends Activity {
                     }
                 }
                 if(highlighted!=type)move(true);
-                details.select(type);
+                if(input.length()==0)input.setHint(!fixed?hint:type==COST?"사용처 또는 품목":type==TASK?"할 일 입력":type==EVENT?"일정 이름과 시간":"메모 입력");
                 when.removeAllViews();
                 TextView day=action(date.getYear()==today.getYear()?date.format(dateFmt):date.toString(),ACCENT,()->{
                     GlassPrompt.date(MainActivity.this,date,value->{date=value;manualDay=true;update();});
@@ -832,7 +812,8 @@ public class MainActivity extends Activity {
                 proposal=type!=EVENT?null:parsed.pair!=null?parsed.pair:fresh?null:Parser.recover(clock,input.getText().toString().trim());
                 split.setVisibility(!fresh&&proposal!=null?View.VISIBLE:View.GONE);
                 Reminder config=Alerts.rule(MainActivity.this,rule);
-                String status=clock.isEmpty()&&proposal==null?"시간 선택":config.summary();
+                details.select(clock.isEmpty()&&proposal==null&&type!=COST?NOTE:type);
+                String status=config.summary();
                 if(config.enabled&&(!clock.isEmpty()||proposal!=null)&&!Alerts.allowed(MainActivity.this))status="권한 필요 · "+status;
                 alarmSummary.setText(status);
                 if(proposal==null&&(type==EVENT||type==TASK)){
@@ -840,25 +821,17 @@ public class MainActivity extends Activity {
                         LocalTime time=clock.isEmpty()?LocalTime.now():LocalTime.parse(clock);
                         GlassPrompt.time(MainActivity.this,time,value->{clock=value.toString();manualTime=true;update();});
                     }));
-                    if(!clock.isEmpty())when.addView(icon("닫기",MUTED,18,()->{clock="";manualTime=true;update();}),lp(dp(40),dp(44)));
+                    if(!clock.isEmpty()){
+                        View clear=icon("닫기",MUTED,18,()->{clock="";manualTime=true;update();});
+                        clear.setContentDescription("시간 삭제");when.addView(clear,lp(dp(44),dp(44)));
+                    }
                 }
                 save.setText(fresh&&proposal!=null?"일정 2개 확인":!fresh&&proposal!=null?"하나로 저장":"저장");
-                if(proposal!=null){
-                    preview.setText(proposal.titles[0]+"  ·  "+proposal.titles[1]);
-                    return;
-                }
-                String summary=labels[type]+"  ·  "+title();
-                if(fresh&&type==COST){
-                    long value=amount(price.getText().toString());
-                    if(value>0)summary+="  ·  "+won(value);
-                }
-                if(!fresh){
-                    String relative=date.equals(today)?"오늘":date.equals(today.plusDays(1))?"내일":date.toString().replace('-','.');
-                    summary=labels[type]+"  ·  "+relative;
-                    if(type==EVENT||type==TASK)summary+="  ·  "+(clock.isEmpty()?"시간 미지정":clock);
-                    if(type==COST)summary+="  ·  "+won(amount(price.getText().toString()));
-                }
-                preview.setText(title().isEmpty()?"날짜와 금액을 적으면 자동으로 분류해요.":summary);
+                String result=title();
+                boolean transformed=fresh&&!result.isEmpty()&&!result.equals(typed.trim());
+                preview.setVisibility(proposal!=null||transformed?View.VISIBLE:View.GONE);
+                if(proposal!=null)preview.setText(proposal.titles[0]+"  ·  "+proposal.titles[1]);
+                else if(transformed)preview.setText("저장 제목  ·  "+result);
             }
             void save(){
                 if(fresh&&proposal!=null){review(proposal,null,date,dialog,rule);return;}

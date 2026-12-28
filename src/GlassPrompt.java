@@ -30,7 +30,7 @@ final class GlassPrompt {
         heading.addView(badge,a.lp(a.dp(40),a.dp(40)));
         TextView caption=a.text(title,20,a.INK,true);a.pad(caption,10,2);
         heading.addView(caption,a.flex());
-        if(!danger)heading.addView(a.icon("닫기",a.MUTED,21,dialog::dismiss),a.lp(a.dp(42),a.dp(44)));
+        if(symbol.equals("알림 설정"))heading.addView(a.icon("닫기",a.MUTED,21,dialog::dismiss),a.lp(a.dp(42),a.dp(44)));
         stack.addView(heading,a.lp(MATCH,WRAP));a.gap(stack,17);
     }
     void buttons(String label,Runnable accept){
@@ -94,7 +94,7 @@ final class GlassPrompt {
             });
             tile.setSelected(selected);tile.setTextSize(15);a.pad(tile,2,9);
             GradientDrawable bg=a.round(selected?a.FILL:a.FIELD,17);
-            bg.setStroke(Math.max(1,a.dp(.6f)),selected?0x76ffe6e6:a.LINE);
+            bg.setStroke(Math.max(1,a.dp(.6f)),selected?a.colors.tint(0x76ffe6e6):a.LINE);
             tile.setBackground(bg);
             line.addView(tile,a.flex());
             if(k%3==2&&k+1<options.length)a.gap(p.stack,8);

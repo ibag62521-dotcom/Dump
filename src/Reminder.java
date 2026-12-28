@@ -19,10 +19,12 @@ final class Reminder {
     String encode(){
         return (enabled?1:0)+","+lead+","+(atTime?1:0)+","+repeat+","+style+","+(sound?1:0)+","+vibration+","+snooze+","+(hidden?1:0);
     }
-    String timing(){
+    String leadLabel(){
         if(lead==0)return "정시";
-        String before=lead%1440==0?lead/1440+"일 전":lead%60==0?lead/60+"시간 전":lead+"분 전";
-        return before+(atTime?" + 정시":"");
+        return lead%1440==0?lead/1440+"일 전":lead%60==0?lead/60+"시간 전":lead+"분 전";
+    }
+    String timing(){
+        return leadLabel()+(lead>0&&atTime?" + 정시":"");
     }
     String summary(){
         if(!enabled)return "끔";

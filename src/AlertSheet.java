@@ -48,7 +48,7 @@ final class AlertSheet {
     void status(){
         boolean on=Alerts.allowed(a);
         allow.setVisibility(!on||global?View.VISIBLE:View.GONE);
-        allow.setText(on?"기기 알림 설정 열기":"알림 권한 허용하기");
+        allow.setText(on?"앱 알림 권한 관리":"알림 권한 허용하기");
         exact.setVisibility(Alerts.exact(a)?View.GONE:View.VISIBLE);
         exact.setText("정확한 시간에 울리도록 허용");
         if(!on)allow.setBackground(a.round(a.PALE,22));else allow.setBackground(null);
@@ -68,7 +68,7 @@ final class AlertSheet {
     void choices(String[] labels,int selected,IntConsumer fn){
         LinearLayout line=a.box(true);
         FrameLayout base=new FrameLayout(a);
-        base.setBackground(a.round(a.dark?0x8c1f1015:0x94faddde,23));
+        base.setBackground(a.round(a.dark?a.colors.tint(0x8c1f1015):a.colors.tint(0x94faddde),23));
         a.pad(base,3,3);
         View pill=new View(a);pill.setBackground(a.round(a.FILL,21));
         base.addView(pill,new FrameLayout.LayoutParams(1,MATCH));
@@ -112,25 +112,25 @@ final class AlertSheet {
     void draw(){
         fields.removeAllViews();
         a.gap(fields,8);
-        choices(new String[]{"알림 끔","알림 켬"},r.enabled?1:0,n->r.enabled=n==1);
+        choices(new String[]{"끔","켬"},r.enabled?1:0,n->r.enabled=n==1);
         if(r.enabled){
             a.gap(fields,10);
-            row("알림 시점",r.timing(),()->minutes(true));
+            row("알림 시점",r.leadLabel(),()->minutes(true));
             if(r.lead>0){
-                choices(new String[]{"미리만","정시에도"},r.atTime?1:0,n->r.atTime=n==1);
+                choices(new String[]{"미리만 알림","정시에도 알림"},r.atTime?1:0,n->r.atTime=n==1);
                 a.gap(fields,6);
             }
             row("다시 알림",r.snooze+"분 후",()->minutes(false));
             if(!global){
-                label("알림 반복");
+                label("반복");
                 choices(Reminder.repeats,r.repeat,n->r.repeat=n);
             }
             label("표시 방식");
             choices(Reminder.modes,r.style,n->r.style=n);
-            String hint=r.style==0?"알림창에 소리와 진동 없이 표시해요.":r.style==1?"상단 배너 없이 알림창에 표시해요.":"화면 위에 배너를 요청해요. 기기 설정에 따라 달라져요.";
+            String hint=r.style==0?"소리와 진동 없이 알림창에만 표시해요.":r.style==1?"상단 배너 없이 알림창에 표시해요.":"상단 배너는 기기 설정에 따라 달라져요.";
             TextView info=a.text(hint,13,a.MUTED,false);a.pad(info,6,6);fields.addView(info,a.lp(MATCH,WRAP));
             if(r.style!=0){
-                label("알림 소리");
+                a.gap(fields,8);
                 choices(new String[]{"무음","소리 켬"},r.sound?1:0,n->r.sound=n==1);
                 label("진동");
                 choices(new String[]{"없음","짧게","길게"},r.vibration,n->r.vibration=n);
@@ -138,7 +138,7 @@ final class AlertSheet {
             label("잠금 화면");
             choices(new String[]{"숨기기","내용 표시"},r.hidden?0:1,n->r.hidden=n==0);
             a.gap(fields,9);
-            row("기기별 소리와 배너","상세 설정",()->launch(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            row("소리와 배너","기기 설정",()->launch(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE,a.getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,Alerts.channel(a,r))));
             TextView sample=a.action("테스트 알림 보내기",a.ACCENT,()->{
                 if(!Alerts.allowed(a)){permission();return;}
@@ -152,7 +152,7 @@ final class AlertSheet {
             a.pad(tip,5,9);fields.addView(tip,a.lp(MATCH,WRAP));
         }else fields.addView(a.action("기본 설정 따르기",a.ACCENT,()->{save.accept("");dialog.dismiss();}),a.lp(MATCH,WRAP));
         a.gap(fields,6);
-        TextView done=a.action(global?"기본 설정 저장":"적용",WHITE,()->{
+        TextView done=a.action(global?"저장":"적용",WHITE,()->{
             save.accept(r.encode());dialog.dismiss();
         });
         done.setBackground(a.round(a.FILL,26));fields.addView(done,a.lp(MATCH,a.dp(52)));
