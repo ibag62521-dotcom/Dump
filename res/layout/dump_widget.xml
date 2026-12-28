@@ -1,0 +1,15 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/backdrop" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+    <LinearLayout android:id="@+id/stack" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="vertical">
+        <LinearLayout android:id="@+id/heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:id="@+id/left" android:layout_width="38dp" android:layout_height="36dp" android:padding="7dp" android:visibility="gone"/>
+            <TextView android:id="@+id/label" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:ellipsize="end" android:singleLine="true" android:textStyle="bold" android:includeFontPadding="false"/>
+            <ImageView android:id="@+id/right" android:layout_width="40dp" android:layout_height="36dp" android:padding="7dp" android:visibility="gone"/>
+        </LinearLayout>
+        <TextView android:id="@+id/detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:ellipsize="end" android:singleLine="true" android:visibility="gone" android:includeFontPadding="false"/>
+        <LinearLayout android:id="@+id/lines" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <ImageView android:id="@+id/grid" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitCenter" android:visibility="gone"/>
+    </LinearLayout>
+    <ImageView android:id="@+id/quick_add" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerInside" android:visibility="gone"/>
+</FrameLayout>

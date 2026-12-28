@@ -200,7 +200,8 @@ public class MainActivity extends Activity {
         nav.addOnLayoutChangeListener((v,l,t,r,b,a,c,d,e)->{if(r-l!=d-a)moveTab(false);});
         indicator=new View(this);GradientDrawable pill=round(PALE,30);pill.setStroke(dp(1),dark?colors.tint(0x72ff9898):0xcaffffff);indicator.setBackground(pill);nav.addView(indicator,new FrameLayout.LayoutParams(1,MATCH));
         drawTabs();render(false);
-        if(state==null&&Alerts.OPEN.equals(getIntent().getAction()))openReminder(getIntent());
+        if(state==null&&Widgets.OPEN.equals(getIntent().getAction()))Widgets.open(this,getIntent());
+        else if(state==null&&Alerts.OPEN.equals(getIntent().getAction()))openReminder(getIntent());
         else if(state==null&&Intent.ACTION_SEND.equals(getIntent().getAction())){
             String shared=getIntent().getStringExtra(Intent.EXTRA_TEXT);
             if(shared!=null)root.post(()->edit(null,appendDraft(shared)));
@@ -292,6 +293,10 @@ public class MainActivity extends Activity {
     }
     public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
+        if(code==170){
+            if(CalendarLink.allowed(this))new CalendarSettings(this);
+            else toast("연동하려면 앱 설정에서 캘린더 권한을 허용해 주세요.");
+        }
         if(code==42){
             Alerts.refresh(db,false);
             if(alertSheet!=null)alertSheet.status();
@@ -311,15 +316,29 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
         if(Alerts.OPEN.equals(intent.getAction()))openReminder(intent);
+        else if(Widgets.OPEN.equals(intent.getAction()))Widgets.open(this,intent);
+    }
+    final BroadcastReceiver syncReceiver=new BroadcastReceiver(){
+        public void onReceive(Context c,Intent i){
+            if(dialogs.isEmpty()&&!selection.active())render(false);
+        }
+    };
+    protected void onStart(){
+        super.onStart();
+        IntentFilter f=new IntentFilter(CalendarLink.DONE);
+        if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(syncReceiver,f,Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(syncReceiver,f);
     }
     protected void onResume(){
         super.onResume();
+        CalendarLink.watch(this);CalendarLink.changed(this);Widgets.refresh(this);
         Alerts.refresh(db,false);
         if(alertSheet!=null)alertSheet.status();
         if(!today.equals(LocalDate.now()))homeDay=today=LocalDate.now();
         if(dialogs.isEmpty()&&!selection.active())render(false);
     }
     protected void onStop(){
+        unregisterReceiver(syncReceiver);
         if(activeInput!=null)remember(activeInput.getText().toString());
         super.onStop();
     }
@@ -557,6 +576,11 @@ public class MainActivity extends Activity {
         body.addView(bar,lp(MATCH,WRAP));gap(body,12);
         body.addView(grid,lp(MATCH,WRAP));gap(body,20);
         body.addView(agenda,lp(MATCH,WRAP));showAgenda(agenda,false);
+        gap(body,14);
+        LinearLayout links=box(true);links.setBackground(lens(24,false));
+        links.addView(action("캘린더 연동",ACCENT,()->new CalendarSettings(this)),flex());
+        links.addView(action("홈 화면 위젯",ACCENT,()->new WidgetShelf(this)),flex());
+        body.addView(links,lp(MATCH,WRAP));
     }
     void showAgenda(LinearLayout agenda,boolean animate){
         selection.reset();agenda.removeAllViews();
@@ -883,7 +907,7 @@ public class MainActivity extends Activity {
                 details.select(clock.isEmpty()&&proposal==null&&type!=COST?NOTE:type);
                 String status=config.summary();
                 if(config.enabled&&(!clock.isEmpty()||proposal!=null)&&!Alerts.allowed(MainActivity.this))status="권한 필요 · "+status;
-                alarmSummary.setText(status);
+                alarmSummary.setText(CalendarLink.externalAlarm(MainActivity.this,item.id)?"캘린더에서 알림":status);
                 if(proposal==null&&(type==EVENT||type==TASK)){
                     when.addView(action(clock.isEmpty()?"시간 추가":clock,ACCENT,()->{
                         LocalTime time=clock.isEmpty()?LocalTime.now():LocalTime.parse(clock);

@@ -20,7 +20,7 @@ public final class Alerts extends BroadcastReceiver {
         return new Reminder(raw.isEmpty()?prefs(c).getString("defaults",""):raw);
     }
     static long next(Context c,Item item,long now){
-        return item.timed()?rule(c,item.rule).next(item.day,item.time,now,ZoneId.systemDefault()):0;
+        return item.timed()&&!CalendarLink.externalAlarm(c,item.id)?rule(c,item.rule).next(item.day,item.time,now,ZoneId.systemDefault()):0;
     }
     static boolean allowed(Context c){return c.getSystemService(NotificationManager.class).areNotificationsEnabled();}
     static boolean exact(Context c){
@@ -73,7 +73,7 @@ public final class Alerts extends BroadcastReceiver {
             boolean ringing=i.fire>0&&i.fire<=now;
             boolean recent=(ringing&&now-i.fire<=3600000)||(snoozed&&now-i.later<=3600000);
             Reminder r=rule(c,i.rule);
-            if(i.timed()&&r.enabled&&recent&&allowed(c))show(c,i,r,snoozed);
+            if(i.timed()&&r.enabled&&recent&&allowed(c)&&!CalendarLink.externalAlarm(c,i.id))show(c,i,r,snoozed);
             if(snoozed||!r.enabled||!i.timed())i.later=0;
             if(ringing||rebuild||i.fire<0)i.fire=next(c,i,now);
             db.times(i);
@@ -123,7 +123,10 @@ public final class Alerts extends BroadcastReceiver {
                     db.times(i);arm(db);
                 }else if(i.type==Parser.TASK&&r.repeat==0){i.done=true;db.write(i);}
                 else{i.later=0;db.times(i);arm(db);}
-            }else refresh(db,Intent.ACTION_TIMEZONE_CHANGED.equals(a)||Intent.ACTION_TIME_CHANGED.equals(a)||Intent.ACTION_BOOT_COMPLETED.equals(a));
+            }else {
+                refresh(db,Intent.ACTION_TIMEZONE_CHANGED.equals(a)||Intent.ACTION_TIME_CHANGED.equals(a)||Intent.ACTION_BOOT_COMPLETED.equals(a));
+                if(!FIRE.equals(a)){CalendarLink.watch(c);CalendarLink.changed(c);Widgets.refresh(c);}
+            }
         }
     }
 }
