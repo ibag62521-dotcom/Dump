@@ -25,6 +25,12 @@ final class Parser {
     static final class Pair {
         final String[] titles=new String[2], times=new String[2];
         final boolean[] ambiguous=new boolean[2];
+        boolean until,daily;
+        String display(int n){
+            if(!ambiguous[n])return times[n];
+            LocalTime t=LocalTime.parse(times[n]);
+            return t.getHour()+"시"+(t.getMinute()==0?"":" "+t.getMinute()+"분");
+        }
         Pair(MatchResult first,MatchResult second,String a,String b){
             titles[0]=a;titles[1]=b;
             for(int i=0;i<2;i++){
@@ -53,6 +59,9 @@ final class Parser {
         String t=clean(s);
         if(t.matches("(?:다시\\s*)?(?:돌아|다시\\s*)?(?:와|오)(?:야.*|기|면.*|자|고|는.*|$)"))return "돌아오기";
         if(t.matches("돌아가(?:야.*|기|자|고|는.*|$)"))return "돌아가기";
+        t=t.replaceFirst("(?<=[가-힣])(돌보러|(?<!돌)보러|만나러|데리러|찾으러|먹으러)(?=\\s*가)"," $1")
+           .replaceFirst("(보러|나러|리러|으러)\\s*가(?=야|기|고)","$1 가")
+           .replaceFirst("해야\\s*(?:해|돼|함|한다|해요|돼요)[.!~]*$","하기");
         return t.replaceFirst("가야(?:\\s*하.*|\\s*해.*|\\s*되.*|\\s*돼.*|$)","가기")
                 .replaceFirst("가고$","가기").replaceFirst("하고$","").trim();
     }
@@ -67,7 +76,13 @@ final class Parser {
         String mid=clean(s.substring(a.end(),b.start()));
         String tail=clean(s.substring(b.end()));
         if(mid.matches(".*(?:부터|~|–|—|-)$")||tail.startsWith("까지"))return null;
-        if(mid.matches("(?:와|과|랑|하고|그리고|및|에|,|·|/)?")){
+        if(mid.matches("(?:와|과|이?랑|하고|그리고|및|에|,|·|/)?")){
+            // The action can precede the entire list of times, or straddle it.
+            if(!before.isEmpty()&&!tail.matches(".*(?:가야\\s*(?:하고|되고)|가고|그리고|후에|한 뒤).*")){
+                String shared=activity((before+" "+tail).trim());
+                if(!shared.isEmpty()&&!JOURNAL.matcher(shared).find()&&Expense.find(shared,false)==null)
+                    return new Pair(a,b,shared,shared);
+            }
             String[] parts=tail.split("(?:가야\\s*(?:하고|되고)|가고|(?:하고|그리고|,|후에|한 뒤)\\s*)",2);
             Matcher joint=Pattern.compile("가야\\s*(?:하고|되고)|가고|하고|그리고|,|후에|한 뒤").matcher(tail);
             if(parts.length==2&&joint.find()){
@@ -148,15 +163,21 @@ final class Parser {
         }
         if(forced<0&&(INFO.matcher(s).find()||s.endsWith("?")||s.endsWith("？"))){note(original,base);return;}
         Matcher d=DAY.matcher(s);
-        boolean dated=false;
+        boolean dated=false,until=false;
         if(d.find()){
             try{
-                date=resolveDay(d,base);dated=true;s=without(s,d);
+                date=resolveDay(d,base);dated=true;
+                String rest=s.substring(d.end());
+                until=rest.matches("^\\s*까지.*");
+                if(until)s=Expense.tidy(s.substring(0,d.start())+" "+rest.replaceFirst("^\\s*까지(?:는)?\\s*",""));
+                else s=without(s,d);
             }catch(DateTimeException invalid){/* Keep an invalid date in the title. */}
         }
         s=spoken(s);
         if(forced<0||forced==EVENT){
-            pair=pairOf(s);
+            boolean daily=until&&s.matches(".*(?:매일|날마다).*");
+            pair=pairOf(daily?s.replaceFirst("매일|날마다","").trim():s);
+            if(pair!=null){pair.until=until;pair.daily=daily;}
             if(pair!=null){type=EVENT;title=pair.titles[0];time=pair.times[0];return;}
         }
         Matcher clock=CLOCK.matcher(s);

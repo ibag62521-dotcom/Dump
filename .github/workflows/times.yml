@@ -1,0 +1,29 @@
+name: Time list
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview/time-list-170]
+    paths: ['src/**', 'res/**', 'tests/**', 'AndroidManifest.xml', 'build.sh', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and test
+        run: bash build.sh
+      - run: bash tests/times.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Time-preview
+          path: |
+            *.png
+            *.mp4
