@@ -3,6 +3,7 @@ package app.isol.dump;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.text.*;
+import android.text.InputFilter;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
 import android.widget.*;
@@ -18,10 +19,17 @@ final class GlassPrompt {
     final LinearLayout stack;
     final boolean danger;
     GlassPrompt(MainActivity host,String symbol,String title,boolean destructive){
+        this(host,symbol,title,destructive,false);
+    }
+    GlassPrompt(MainActivity host,String symbol,String title,boolean destructive,boolean wheelSheet){
         a=host;danger=destructive;
         stack=a.box(false);
-        dialog=new MotionSheet(a,stack,true);
+        dialog=new MotionSheet(a,stack,!wheelSheet);
         dialog.setTitle(title);
+        if(wheelSheet){
+            TextView caption=a.text(title,22,a.INK,true);caption.setGravity(Gravity.CENTER);
+            stack.addView(caption,a.lp(MATCH,a.dp(44)));a.gap(stack,14);return;
+        }
         LinearLayout heading=a.box(true);
         FrameLayout badge=new FrameLayout(a);
         int tint=danger?(a.dark?0xffff96a0:0xffc3233c):a.ACCENT;
@@ -55,82 +63,104 @@ final class GlassPrompt {
         p.buttons("삭제",()->{p.dialog.dismiss();confirm.run();});
         p.dialog.show();
     }
+    // All time and interval choices use the same optical-centred bottom sheet.
+    void wheelRow(WheelPicker... columns){
+        LinearLayout base=a.box(false);
+        base.setBackground(a.round(a.dark?a.colors.tint(0xa823171c):a.colors.tint(0x72f3dbdf),24));
+        a.pad(base,10,12);
+        LinearLayout labels=a.box(true);
+        for(WheelPicker wheel:columns){
+            TextView t=a.text(wheel.label,14,a.MUTED,true);t.setGravity(Gravity.CENTER);
+            labels.addView(t,new LinearLayout.LayoutParams(0,a.dp(39),1));
+        }
+        base.addView(labels,a.lp(MATCH,WRAP));
+        FrameLayout track=new FrameLayout(a);
+        View band=new View(a);band.setBackground(a.round(a.PALE,13));
+        track.addView(band,new FrameLayout.LayoutParams(MATCH,a.dp(48),Gravity.CENTER));
+        LinearLayout row=a.box(true);
+        for(WheelPicker wheel:columns)row.addView(wheel,new LinearLayout.LayoutParams(0,MATCH,1));
+        track.addView(row,new FrameLayout.LayoutParams(MATCH,MATCH));
+        base.addView(track,a.lp(MATCH,a.dp(207)));
+        a.gap(base,9);stack.addView(base,a.lp(MATCH,WRAP));
+    }
+    EditText direct(String initial,boolean clock){
+        a.gap(stack,17);
+        LinearLayout row=a.box(true);row.setBackground(a.round(a.FIELD,17));a.pad(row,13,4);
+        TextView title=a.text("직접 입력",16,a.INK,true);row.addView(title,a.flex());
+        LinearLayout value=a.box(false);value.setGravity(Gravity.RIGHT);
+        EditText edit=a.field(clock?"HH:mm":"분",initial);
+        edit.setBackground(null);edit.setTextSize(20);edit.setTextColor(a.ACCENT);
+        edit.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.BOLD));
+        edit.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);edit.setSingleLine(true);a.pad(edit,2,5);
+        edit.setInputType(clock?(InputType.TYPE_CLASS_DATETIME|InputType.TYPE_DATETIME_VARIATION_TIME):InputType.TYPE_CLASS_NUMBER);
+        edit.setFilters(new InputFilter[]{new InputFilter.LengthFilter(clock?5:4)});
+        edit.setImeOptions(EditorInfo.IME_ACTION_DONE);edit.setSelectAllOnFocus(true);
+        edit.setContentDescription(clock?"시간 직접 입력":"분 직접 입력");
+        value.addView(edit,a.lp(a.dp(90),a.dp(36)));
+        View underline=new View(a);underline.setBackgroundColor(a.LINE);value.addView(underline,a.lp(MATCH,a.dp(1)));
+        row.addView(value,a.lp(WRAP,WRAP));
+        if(!clock){TextView suffix=a.text("분",15,a.ACCENT,true);a.pad(suffix,3,0);row.addView(suffix);}
+        TextView pencil=a.text("✎",20,a.MUTED,true);pencil.setGravity(Gravity.CENTER);
+        a.tap(pencil,()->a.keyboard(edit));row.addView(pencil,a.lp(a.dp(30),a.dp(44)));
+        a.tap(title,()->a.keyboard(edit));stack.addView(row,a.lp(MATCH,WRAP));
+        return edit;
+    }
+    void update(EditText edit,String value,boolean[] syncing){
+        syncing[0]=true;edit.setError(null);
+        if(!value.contentEquals(edit.getText())){edit.setText(value);edit.setSelection(value.length());}
+        syncing[0]=false;
+    }
     static void minutes(MainActivity a,boolean lead,int current,IntConsumer accept){
-        GlassPrompt p=new GlassPrompt(a,"알림 설정",lead?"미리 알림":"다시 알림 간격",false);
-        int[] options=lead?new int[]{0,5,10,15,30,60,120,1440,-1}:new int[]{5,10,15,30,60,-1};
-        boolean preset=false;
-        for(int n:options)if(n==current)preset=true;
-        LinearLayout input=a.box(true);
-        EditText minutes=a.field("1~1440분",preset?"":String.valueOf(current));
-        minutes.setInputType(InputType.TYPE_CLASS_NUMBER);
-        minutes.setSingleLine();minutes.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        minutes.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
-        minutes.setContentDescription(lead?"몇 분 전":"몇 분 후");
+        GlassPrompt p=new GlassPrompt(a,"알림 설정",lead?"미리 알림":"다시 알림 간격",false,true);
+        int initial=Math.max(lead?0:1,Math.min(1440,current));
+        WheelPicker hrs=new WheelPicker(a,"시간",0,24,initial/60,false,false,n->Integer.toString(n));
+        WheelPicker mins=new WheelPicker(a,"분",0,59,initial%60,true,false,n->String.format(Locale.ROOT,"%02d",n));
+        p.wheelRow(hrs,mins);
+        EditText edit=p.direct(Integer.toString(initial),false);
+        boolean[] syncing={false};
+        Runnable fromWheels=()->{
+            int n=WheelValues.duration(hrs.value,mins.value,lead);
+            if(n/60!=hrs.value)hrs.setValue(n/60);
+            if(n%60!=mins.value)mins.setValue(n%60);
+            p.update(edit,Integer.toString(n),syncing);
+        };
+        hrs.changed=fromWheels;mins.changed=fromWheels;
+        a.watch(edit,()->{
+            if(syncing[0])return;
+            Integer n=WheelValues.parseMinutes(edit.getText().toString(),lead);
+            if(n!=null){hrs.setValue(n/60);mins.setValue(n%60);}
+        });
         Runnable submit=()->{
-            String raw=minutes.getText().toString();
-            int n=raw.isEmpty()?0:Integer.parseInt(raw);
-            if(n<1||n>1440){minutes.setError("1~1440분 사이로 입력해 주세요.");return;}
+            Integer n=WheelValues.parseMinutes(edit.getText().toString(),lead);
+            if(n==null){edit.setError((lead?"0":"1")+"~1440분 사이로 입력해 주세요.");return;}
             p.dialog.dismiss();accept.accept(n);
         };
-        minutes.setOnEditorActionListener((v,id,e)->{if(id!=EditorInfo.IME_ACTION_DONE)return false;submit.run();return true;});
-        input.addView(minutes,a.flex());
-        TextView suffix=a.text(lead?"분 전":"분 후",15,a.MUTED,true);a.pad(suffix,9,0);input.addView(suffix);
-        TextView done=a.action("적용",WHITE,submit);done.setBackground(a.round(a.FILL,22));
-        input.addView(done,a.lp(a.dp(72),WRAP));
-        LinearLayout line=null;
-        for(int k=0;k<options.length;k++){
-            int n=options[k];
-            if(k%3==0){
-                line=a.box(true);
-                p.stack.addView(line,a.lp(MATCH,WRAP));
-            }else line.addView(new Space(a),a.lp(a.dp(8),1));
-            boolean selected=n==current||n<0&&!preset;
-            String value=n<0?"직접 입력":n==0?"정시만":n==1440?"하루 전":
-                (n%60==0?n/60+"시간":n+"분")+(lead?" 전":" 후");
-            TextView tile=a.action(value,selected?WHITE:a.INK,()->{
-                if(n<0){
-                    input.setVisibility(View.VISIBLE);a.enter(input,7);minutes.selectAll();a.keyboard(minutes);
-                }else{p.dialog.dismiss();accept.accept(n);}
-            });
-            tile.setSelected(selected);tile.setTextSize(15);a.pad(tile,2,9);
-            GradientDrawable bg=a.round(selected?a.FILL:a.FIELD,17);
-            bg.setStroke(Math.max(1,a.dp(.6f)),selected?a.colors.tint(0x76ffe6e6):a.LINE);
-            tile.setBackground(bg);
-            line.addView(tile,a.flex());
-            if(k%3==2&&k+1<options.length)a.gap(p.stack,8);
-        }
-        input.setPadding(0,a.dp(12),0,0);
-        input.setVisibility(preset?View.GONE:View.VISIBLE);
-        p.stack.addView(input,a.lp(MATCH,WRAP));
-        p.dialog.show();
-    }
-    NumberPicker wheel(int min,int max,int value,String label){
-        NumberPicker picker=new NumberPicker(a);
-        picker.setMinValue(min);picker.setMaxValue(max);
-        picker.setFormatter(n->String.format(Locale.ROOT,"%02d",n));
-        picker.setValue(value);picker.setContentDescription(label);
-        if(Build.VERSION.SDK_INT>=29){
-            picker.setTextColor(a.INK);
-            picker.setTextSize(a.dp(22));
-        }
-        return picker;
+        edit.setOnEditorActionListener((v,id,e)->{if(id!=EditorInfo.IME_ACTION_DONE)return false;submit.run();return true;});
+        p.buttons("적용",submit);p.dialog.show();
     }
     static void time(MainActivity a,LocalTime current,Consumer<LocalTime> accept){
-        GlassPrompt p=new GlassPrompt(a,"시간","시간 선택",false);
-        LinearLayout row=a.box(true);
-        row.setBackground(a.round(a.FIELD,22));a.pad(row,12,4);
-        NumberPicker hours=p.wheel(0,23,current.getHour(),"시");
-        NumberPicker minutes=p.wheel(0,59,current.getMinute(),"분");
-        row.addView(hours,new LinearLayout.LayoutParams(0,a.dp(155),1));
-        row.addView(a.text(":",24,a.ACCENT,true));
-        row.addView(minutes,new LinearLayout.LayoutParams(0,a.dp(155),1));
-        p.stack.addView(row,a.lp(MATCH,WRAP));
-        p.buttons("적용",()->{
-            hours.clearFocus();minutes.clearFocus();
-            LocalTime chosen=LocalTime.of(hours.getValue(),minutes.getValue());
-            p.dialog.dismiss();accept.accept(chosen);
+        GlassPrompt p=new GlassPrompt(a,"시간","시간 선택",false,true);
+        WheelPicker ampm=new WheelPicker(a,"오전/오후",0,1,current.getHour()/12,false,true,n->n==0?"오전":"오후");
+        int h=current.getHour()%12;
+        WheelPicker hrs=new WheelPicker(a,"시",1,12,h==0?12:h,true,false,n->String.format(Locale.ROOT,"%02d",n));
+        WheelPicker mins=new WheelPicker(a,"분",0,59,current.getMinute(),true,false,n->String.format(Locale.ROOT,"%02d",n));
+        p.wheelRow(ampm,hrs,mins);
+        EditText edit=p.direct(WheelValues.clockText(current),true);
+        boolean[] syncing={false};
+        Runnable fromWheels=()->p.update(edit,WheelValues.clockText(WheelValues.clock(ampm.value,hrs.value,mins.value)),syncing);
+        ampm.changed=fromWheels;hrs.changed=fromWheels;mins.changed=fromWheels;
+        a.watch(edit,()->{
+            if(syncing[0])return;
+            LocalTime t=WheelValues.parseClock(edit.getText().toString());
+            if(t!=null){ampm.setValue(t.getHour()/12);hrs.setValue(t.getHour()%12==0?12:t.getHour()%12);mins.setValue(t.getMinute());}
         });
-        p.dialog.show();
+        Runnable submit=()->{
+            LocalTime chosen=WheelValues.parseClock(edit.getText().toString());
+            if(chosen==null){edit.setError("00:00~23:59 사이로 입력해 주세요.");return;}
+            p.dialog.dismiss();accept.accept(chosen);
+        };
+        edit.setOnEditorActionListener((v,id,e)->{if(id!=EditorInfo.IME_ACTION_DONE)return false;submit.run();return true;});
+        p.buttons("적용",submit);p.dialog.show();
     }
     static void date(MainActivity a,LocalDate initial,Consumer<LocalDate> accept){
         GlassPrompt p=new GlassPrompt(a,"캘린더","날짜 선택",false);

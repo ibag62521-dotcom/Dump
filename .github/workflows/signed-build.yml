@@ -1,4 +1,4 @@
-# Release dispatch: 1.7.5 (approved calendar spacing and standalone alarm volume)
+# Release dispatch: 1.7.6 (approved wheel design and real scheduled notification verification)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:
@@ -76,7 +76,7 @@ jobs:
   verify:
     needs: sign
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 16
     outputs:
       version: ${{ steps.check.outputs.version }}
       previous: ${{ steps.check.outputs.previous }}
@@ -123,7 +123,7 @@ jobs:
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
           echo "digest=$(sha256sum signed/Dump.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Test real signed update and saved record retention
-        run: SIGNED_APK=signed/Dump.apk timeout 300 bash tests/device.sh test
+        run: SIGNED_APK=signed/Dump.apk timeout 540 bash tests/device.sh test
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

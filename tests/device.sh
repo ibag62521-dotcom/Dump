@@ -74,6 +74,15 @@ subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
 PY
     sleep 1
   }
+  enter_minutes() {
+    click_label 'android.widget.EditText'
+    adb shell input keyevent KEYCODE_MOVE_END
+    for i in 1 2 3 4; do adb shell input keyevent KEYCODE_DEL; done
+    adb shell input text "$1"
+    sleep 1
+    if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent BACK; sleep 1; fi
+    click_label '적용'
+  }
 # Use the app's share entry point for exact Korean input, independent of the device keyboard.
 # A stale keyboard state can make BACK dismiss the composer itself.
 # The sheet resizes to keep Save accessible while the keyboard is open.
@@ -277,6 +286,100 @@ PYNOTIFY
   grep -q '월간 달력 위젯 추가' /tmp/month-widget-gallery.xml
   adb exec-out screencap -p > month-widget-gallery.png
   echo 'Smoke: calendar widget gallery displays resized layout'
+  # Test fresh popup deliveries without changing Android cooldown or DND policy.
+  adb shell am force-stop app.isol.dump
+  adb shell am start -W -n app.isol.dump/.MainActivity
+  sleep 2
+  adb shell appops set app.isol.dump SCHEDULE_EXACT_ALARM allow
+  dump_ui /tmp/popup-entry.xml
+  python3 - <<'PYPOP'
+from xml.etree import ElementTree as ET
+import re,subprocess
+n=ET.parse('/tmp/popup-entry.xml').find(".//node[@content-desc='알림 설정']")
+assert n is not None
+a,b,c,d=map(int,re.findall('[0-9]+',n.get('bounds')))
+subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
+PYPOP
+  sleep 1
+  click_label '팝업'
+  click_label '알림 시점'
+  dump_ui /tmp/popup-wheel.xml
+  grep -q '미리 알림' /tmp/popup-wheel.xml
+  grep -q '분 직접 입력' /tmp/popup-wheel.xml
+  adb exec-out screencap -p > reminder-wheel.png
+  enter_minutes 0
+  scroll_to_label '테스트 알림 보내기'
+  click_label '테스트 알림 보내기'
+  sleep 2
+  adb shell dumpsys notification --noredact | grep -E 'NotificationRecord.*pkg=app.isol.dump.*tag=dump.test.' > /tmp/popup-first.txt
+  cat /tmp/popup-first.txt
+  adb exec-out screencap -p > popup-first.png
+  click_label '테스트 알림 보내기'
+  sleep 2
+  adb shell dumpsys notification --noredact | grep -E 'NotificationRecord.*pkg=app.isol.dump.*tag=dump.test.' > /tmp/popup-second.txt
+  cat /tmp/popup-second.txt
+  python3 - <<'PYTAGS'
+import re
+def tags(path):return set(re.findall(r'tag=(dump\.test\.[^ ]+)',open(path).read()))
+a,b=tags('/tmp/popup-first.txt'),tags('/tmp/popup-second.txt')
+assert len(a)==len(b)==1 and a!=b,(a,b)
+print('Smoke: two active test notifications with distinct tags')
+PYTAGS
+  adb exec-out screencap -p > popup-second.png
+  scroll_to_label '기기 알림 설정'
+  click_label '기기 알림 설정'
+  dump_ui /tmp/device-permissions.xml
+  grep -q '앱 알림 권한 관리' /tmp/device-permissions.xml
+  adb exec-out screencap -p > device-alert-permissions.png
+  adb shell input keyevent BACK
+  sleep 1
+  scroll_to_label '저장'
+  click_label '저장'
+  # Let test notifications expire while the real schedule is entered.
+  # Choose the next minute at least 120 seconds away, including midnight rollover.
+  read -r scheduled_day scheduled_time due < <(python3 - <<'PYDUE'
+from datetime import datetime,timezone,timedelta
+import subprocess
+now=int(subprocess.check_output(['adb','shell','date','+%s']).decode().strip())
+z=subprocess.check_output(['adb','shell','date','+%z']).decode().strip()
+offset=(1 if z[0]=='+' else -1)*(int(z[1:3])*60+int(z[3:5]))
+due=((now+179)//60)*60
+t=datetime.fromtimestamp(due,timezone(timedelta(minutes=offset)))
+print(t.strftime('%Y-%m-%d %H:%M'),due)
+PYDUE
+)
+  adb logcat -c
+  adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '일정: $scheduled_day $scheduled_time 예약 알림 검증'"
+  sleep 3
+  dump_ui /tmp/actual-alarm-entry.xml
+  grep -q "$scheduled_time" /tmp/actual-alarm-entry.xml
+  click_label "$scheduled_time"
+  dump_ui /tmp/clock-wheel.xml
+  grep -q '시간 선택' /tmp/clock-wheel.xml
+  grep -q '오전/오후' /tmp/clock-wheel.xml
+  grep -q '시간 직접 입력' /tmp/clock-wheel.xml
+  adb exec-out screencap -p > clock-wheel.png
+  click_label '적용'
+  click_label '저장'
+  sleep 2
+  adb shell input keyevent HOME
+  adb shell dumpsys alarm | grep -F 'app.isol.dump.FIRE' | head -10 || true
+  # The real AlarmManager receiver must post the real record, not a demo.
+  while [[ "$(adb shell date +%s | tr -d '\r')" -le "$((due+30))" ]]; do
+    if adb logcat -d -s DumpAlerts:I | grep -q 'Scheduled notification posted id=[1-9][0-9]* channel=reminder.2.'; then break; fi
+    sleep 1
+  done
+  adb logcat -d -s DumpAlerts:I | grep 'Scheduled notification posted id=[1-9][0-9]* channel=reminder.2.'
+  adb exec-out screencap -p > scheduled-popup.png
+  adb shell dumpsys notification --noredact | grep -E 'NotificationRecord.*pkg=app.isol.dump.*tag=dump.[1-9][0-9]*' > /tmp/scheduled-notification.txt
+  cat /tmp/scheduled-notification.txt
+  adb shell cmd statusbar expand-notifications
+  sleep 1
+  timeout 15 adb shell uiautomator dump /sdcard/scheduled.xml >/dev/null
+  adb exec-out cat /sdcard/scheduled.xml > /tmp/scheduled.xml
+  grep -q '예약 알림 검증' /tmp/scheduled.xml
+  adb exec-out screencap -p > scheduled-notification-shade.png
+  echo 'Smoke: real scheduled popup-channel notification reached the Android notification shade'
 fi
 if [[ -z "${SIGNED_APK:-}" ]]; then
   adb shell pm grant app.isol.dump android.permission.POST_NOTIFICATIONS
@@ -373,15 +476,11 @@ PYROW
   dump_ui /tmp/minutes.xml
   grep -q '미리 알림' /tmp/minutes.xml
   adb exec-out screencap -p > minutes.png
-  click_label '15분 전'
+  enter_minutes 15
   dump_ui /tmp/lead.xml
   grep -q '15분 전' /tmp/lead.xml
   click_label '다시 알림'
-  click_label '직접 입력'
-  adb shell input text 25
-  sleep 1
-  if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent BACK; sleep 1; fi
-  click_label '적용'
+  enter_minutes 25
   dump_ui /tmp/later.xml
   grep -q '25분 후' /tmp/later.xml
   adb shell input keyevent BACK

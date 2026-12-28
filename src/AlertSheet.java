@@ -12,7 +12,6 @@ import android.view.*;
 import android.widget.*;
 import java.util.function.*;
 import static app.isol.dump.MainActivity.*;
-import app.isol.dump.Records.Item;
 
 final class AlertSheet {
     final MainActivity a;
@@ -20,7 +19,8 @@ final class AlertSheet {
     final LinearLayout list,fields;
     final Dialog dialog;
     final Consumer<String> save;
-    final TextView allow,exact;
+    TextView allow,exact,deviceStatus,testResult;
+    String testMessage="";
     Reminder r;
     TextView fullAccess,fullHint;
     final FullSoundPlayer soundPreview=new FullSoundPlayer();
@@ -42,30 +42,45 @@ final class AlertSheet {
             if(a.alertSheet==this)a.alertSheet=null;
             if(parent!=null&&parent.isShowing())a.returnToSheet(parent.getWindow().getDecorView());
         });
+        fields=a.box(false);list.addView(fields,a.lp(MATCH,WRAP));
+        draw();
+    }
+    boolean needsPermission(){
+        return !Alerts.allowed(a)||!Alerts.exact(a)||(r.fullScreen()&&!Alerts.fullScreenAllowed(a))||
+            (r.enabled&&(!Alerts.channelEnabled(a,r)||(r.style>=2&&!Alerts.popupEnabled(a,r))));
+    }
+    void status(){
+        boolean on=Alerts.allowed(a);
+        if(deviceStatus!=null)deviceStatus.setText(needsPermission()?"설정 필요":"허용됨");
+        if(allow!=null)allow.setText(on?"앱 알림 권한 관리 · 허용됨":"알림 권한 허용하기");
+        if(exact!=null)exact.setText(Alerts.exact(a)?"정확한 알림 · 허용됨":"정확한 알림 권한 허용");
+        if(fullAccess!=null)fullAccess.setText(Alerts.fullScreenAllowed(a)?"전체 화면 알림 · 허용됨":"전체 화면 알림 권한 허용");
+        fullStatus();
+    }
+    void fullStatus(){
+        if(fullHint==null)return;
+        boolean granted=Alerts.fullScreenAllowed(a);
+        fullHint.setText(granted?"잠금 화면에서 전체 화면 알림을 사용해요. 사용 중에는 팝업으로 표시될 수 있어요."
+            :"전체 화면 권한이 없으면 팝업으로 표시돼요. 기기 알림 설정에서 허용할 수 있어요.");
+    }
+    void deviceSettings(){
+        GlassPrompt p=new GlassPrompt(a,"알림 설정","기기 알림 설정",false);
         allow=a.action("",a.ACCENT,this::permission);
         exact=a.action("",a.ACCENT,()->{
             if(Build.VERSION.SDK_INT>=31)launch(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+a.getPackageName())));
         });
-        list.addView(allow,a.lp(MATCH,WRAP));list.addView(exact,a.lp(MATCH,WRAP));
-        status();
-        fields=a.box(false);list.addView(fields,a.lp(MATCH,WRAP));
-        draw();
-    }
-    void status(){
-        boolean on=Alerts.allowed(a);
-        allow.setVisibility(!on||global?View.VISIBLE:View.GONE);
-        allow.setText(on?"앱 알림 권한 관리":"알림 권한 허용하기");
-        exact.setVisibility(Alerts.exact(a)?View.GONE:View.VISIBLE);
-        exact.setText("정확한 시간에 울리도록 허용");
-        if(!on)allow.setBackground(a.round(a.PALE,22));else allow.setBackground(null);
-        fullStatus();
-    }
-    void fullStatus(){
-        if(fullAccess==null||fullHint==null)return;
-        boolean granted=Alerts.fullScreenAllowed(a);
-        fullAccess.setVisibility(granted?View.GONE:View.VISIBLE);
-        fullHint.setText(granted?"잠금 화면에서 전체 화면 알림을 사용해요. 사용 중에는 팝업으로 표시될 수 있어요."
-            :"전체 화면 권한을 허용해 주세요. 허용하지 않으면 팝업으로 표시돼요.");
+        allow.setBackground(a.round(a.FIELD,17));exact.setBackground(a.round(a.FIELD,17));
+        p.stack.addView(allow,a.lp(MATCH,WRAP));a.gap(p.stack,7);
+        p.stack.addView(exact,a.lp(MATCH,WRAP));a.gap(p.stack,7);
+        if(r.fullScreen()){
+            fullAccess=a.action("",a.ACCENT,this::fullPermission);fullAccess.setBackground(a.round(a.FIELD,17));
+            p.stack.addView(fullAccess,a.lp(MATCH,WRAP));a.gap(p.stack,7);
+        }
+        TextView channel=a.action("소리와 배너",a.ACCENT,()->launch(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE,a.getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,Alerts.channel(a,r))));
+        channel.setBackground(a.round(a.FIELD,17));p.stack.addView(channel,a.lp(MATCH,WRAP));
+        p.dialog.setOnDismissListener(d->{allow=null;exact=null;fullAccess=null;status();});
+        status();p.dialog.show();
     }
     void fullPermission(){
         if(Build.VERSION.SDK_INT>=34)launch(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,Uri.parse("package:"+a.getPackageName())));
@@ -146,13 +161,13 @@ final class AlertSheet {
         if(lead){r.lead=m;if(m==0)r.atTime=true;}else r.snooze=m;
         draw();
     }
-    void row(String title,String value,Runnable click){
+    TextView row(String title,String value,Runnable click){
         LinearLayout l=a.box(true);a.pad(l,13,2);l.setBackground(a.round(a.FIELD,18));
         l.addView(a.text(title,15,a.INK,true),a.flex());
         TextView t=a.text(value,15,a.ACCENT,true);a.pad(t,5,10);
         t.setSingleLine(true);t.setMaxWidth(a.dp(142));t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         l.addView(t);l.addView(new Art.Symbol(a,"다음",a.MUTED),a.lp(a.dp(16),a.dp(16)));
-        a.tap(l,click);l.setMinimumHeight(a.dp(48));fields.addView(l,a.lp(MATCH,WRAP));a.gap(fields,5);
+        a.tap(l,click);l.setMinimumHeight(a.dp(48));fields.addView(l,a.lp(MATCH,WRAP));a.gap(fields,5);return t;
     }
     void volumeControl(){
         LinearLayout card=a.box(false);card.setBackground(a.round(a.FIELD,18));a.pad(card,13,7);
@@ -180,7 +195,7 @@ final class AlertSheet {
     }
     void draw(){
         soundPreview.stop();fields.removeAllViews();
-        fullAccess=null;fullHint=null;
+        fullHint=null;deviceStatus=null;testResult=null;testMessage="";
         a.gap(fields,8);
         choices(new String[]{"끔","켬"},r.enabled?1:0,n->r.enabled=n==1);
         if(r.enabled){
@@ -201,8 +216,6 @@ final class AlertSheet {
             TextView info=a.text(hint,13,a.MUTED,false);a.pad(info,6,6);fields.addView(info,a.lp(MATCH,WRAP));
             if(r.fullScreen()){
                 fullHint=info;
-                fullAccess=a.action("전체 화면 알림 권한 허용",a.ACCENT,this::fullPermission);
-                fullAccess.setBackground(a.round(a.PALE,22));fields.addView(fullAccess,a.lp(MATCH,WRAP));
                 fullStatus();
             }
             if(r.style!=0){
@@ -215,15 +228,21 @@ final class AlertSheet {
             label("잠금 화면");
             choices(new String[]{"숨기기","내용 표시"},r.hidden?0:1,n->r.hidden=n==0);
             a.gap(fields,9);
-            row("소리와 배너","기기 설정",()->launch(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE,a.getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,Alerts.channel(a,r))));
             TextView sample=a.action("테스트 알림 보내기",a.ACCENT,()->{
                 if(!Alerts.allowed(a)){permission();return;}
-                Item demo=new Item();demo.title="Dump  ·  "+Reminder.modes[r.style];
-                soundPreview.stop();Alerts.clear(a,0);Alerts.show(a,demo,r,false);
+                soundPreview.stop();
+                final TextView result=testResult;
+                Alerts.test(a,new Reminder(r.encode()),message->{
+                    if(testResult!=result||!dialog.isShowing())return;
+                    testMessage=message;result.setText(message);result.setVisibility(View.VISIBLE);
+                });
             });
             fields.addView(sample,a.lp(MATCH,WRAP));
+            testResult=a.text(testMessage,12,a.MUTED,false);a.pad(testResult,7,5);
+            testResult.setVisibility(View.GONE);fields.addView(testResult,a.lp(MATCH,WRAP));
         }
+        a.gap(fields,8);
+        deviceStatus=row("기기 알림 설정",needsPermission()?"설정 필요":"허용됨",this::deviceSettings);
         if(global){
             TextView tip=a.text("시간이 있는 일정과 할 일에 적용해요. 개별 설정은 유지됩니다.",13,a.MUTED,false);
             a.pad(tip,5,9);fields.addView(tip,a.lp(MATCH,WRAP));

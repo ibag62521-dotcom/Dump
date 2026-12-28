@@ -21,6 +21,7 @@ import app.isol.dump.Records.Item;
  * It never dismisses or bypasses the lock screen. */
 public final class FullScreenAlert extends Activity {
     long id,soundToken;
+    String testTag;
     final FullSoundPlayer controlledPlayer=new FullSoundPlayer();
     boolean triedSound;
     boolean demo,early,snoozed,dark,started;
@@ -51,7 +52,7 @@ public final class FullScreenAlert extends Activity {
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)updatePrivacy();}
     private void load(){
         Intent intent=getIntent();id=intent.getLongExtra("note",-1);soundToken=intent.getLongExtra("soundToken",0);triedSound=false;
-        demo=intent.getBooleanExtra("demo",false)&&id==0;
+        demo=intent.getBooleanExtra("demo",false)&&id==0;testTag=intent.getStringExtra("testTag");
         early=intent.getBooleanExtra("early",false);snoozed=intent.getBooleanExtra("snoozed",false);
         if(demo){
             item=new Item();item.title="테스트 알림";item.type=Parser.EVENT;
@@ -133,7 +134,7 @@ public final class FullScreenAlert extends Activity {
             ()->Alerts.soundOpened(record,token),()->Alerts.soundFailed(record,token));
     }
     private void respond(String action){
-        controlledPlayer.stop();Alerts.clear(this,id);
+        controlledPlayer.stop();if(demo&&testTag!=null)Alerts.clearTest(this,testTag);else Alerts.clear(this,id);
         if(!demo)sendBroadcast(new Intent(this,Alerts.class).setAction(action).setData(Uri.parse("dump://record/"+id)).putExtra("note",id));
         finish();
     }

@@ -17,6 +17,8 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import android.util.Log;
 import app.isol.dump.Records.Item;
 
 public final class Alerts extends BroadcastReceiver {
@@ -44,11 +46,50 @@ public final class Alerts extends BroadcastReceiver {
         return Settings.System.DEFAULT_ALARM_ALERT_URI;
     }
     static final FullSoundGate fullSoundGate=new FullSoundGate();
+    static final NotificationTestGate tests=new NotificationTestGate();
     static final Handler main=new Handler(Looper.getMainLooper());
     static final Map<Long,Runnable> soundFallbacks=new ConcurrentHashMap<>();
     static void clear(Context c,long id){
         fullSoundGate.cancel(id);soundFallbacks.remove(id);
+        if(id==0)clearTest(c,tests.current());
         c.getSystemService(NotificationManager.class).cancel("dump."+id,1);
+    }
+    static void clearTest(Context c,String tag){
+        if(tag==null)return;
+        tests.clear(tag);c.getSystemService(NotificationManager.class).cancel(tag,1);
+    }
+    static boolean channelEnabled(Context c,Reminder r){
+        NotificationChannel ch=c.getSystemService(NotificationManager.class).getNotificationChannel(channel(c,r));
+        return ch!=null&&ch.getImportance()!=NotificationManager.IMPORTANCE_NONE;
+    }
+    static boolean popupEnabled(Context c,Reminder r){
+        NotificationChannel ch=c.getSystemService(NotificationManager.class).getNotificationChannel(channel(c,r));
+        return ch!=null&&ch.getImportance()>=NotificationManager.IMPORTANCE_HIGH;
+    }
+    static boolean active(NotificationManager nm,String tag){
+        for(StatusBarNotification n:nm.getActiveNotifications())if(tag.equals(n.getTag())&&n.getId()==1)return true;
+        return false;
+    }
+    static void test(Context context,Reminder r,Consumer<String> status){
+        Context c=context.getApplicationContext();
+        if(!allowed(c)){status.accept("앱 알림 권한을 먼저 허용해 주세요.");return;}
+        if(!channelEnabled(c,r)){status.accept("선택한 알림 카테고리가 꺼져 있어요. 기기 알림 설정에서 허용해 주세요.");return;}
+        String previous=tests.current(),tag=tests.begin(SystemClock.elapsedRealtime());
+        if(tag==null){status.accept("연속 알림이 제한될 수 있어요. 잠시 후 다시 테스트해 주세요.");return;}
+        boolean popupAllowed=r.style<2||popupEnabled(c,r);
+        Item demo=new Item();demo.title="Dump  ·  "+Reminder.modes[r.style];
+        boolean posted=show(c,demo,r,false,false,tag);
+        if(!posted){tests.clear(tag);status.accept("알림을 보내지 못했어요. 기기 알림 설정을 확인해 주세요.");return;}
+        if(previous!=null)c.getSystemService(NotificationManager.class).cancel(previous,1);
+        status.accept("테스트 알림 전송 요청 완료");
+        main.postDelayed(()->{
+            if(!tag.equals(tests.current()))return;
+            NotificationManager nm=c.getSystemService(NotificationManager.class);
+            if(!active(nm,tag)){status.accept("알림창에서 표시 여부를 확인해 주세요.");return;}
+            if(!popupAllowed)status.accept("알림창에 전송됨 · 팝업 카테고리 설정을 확인해 주세요.");
+            else if(r.style>=2)status.accept("알림창에 전송됨 · 팝업 표시는 기기 설정과 연속 알림 제한을 따라요.");
+            else status.accept("알림창에 전송됨");
+        },650);
     }
     static void soundFailed(long id,long token){
         if(fullSoundGate.take(id,token)){Runnable backup=soundFallbacks.remove(id);if(backup!=null)backup.run();}
@@ -82,7 +123,7 @@ public final class Alerts extends BroadcastReceiver {
         return id;
     }
     // Two device alarms cover the entire queue. The inexact one survives exact access revocation.
-    static void arm(Records db){
+    static synchronized void arm(Records db){
         Context c=db.context;
         AlarmManager am=c.getSystemService(AlarmManager.class);
         Intent intent=new Intent(c,Alerts.class).setAction(FIRE);
@@ -101,7 +142,7 @@ public final class Alerts extends BroadcastReceiver {
         }
     }
     static void refresh(Records db,boolean rebuild){refresh(db,rebuild,false);}
-    static boolean refresh(Records db,boolean rebuild,boolean receiver){
+    static synchronized boolean refresh(Records db,boolean rebuild,boolean receiver){
         boolean deferred=false;
         Context c=db.context;
         long now=System.currentTimeMillis();
@@ -125,7 +166,12 @@ public final class Alerts extends BroadcastReceiver {
     }
     static void show(Context c,Item i,Reminder r,boolean snoozed){show(c,i,r,snoozed,false);}
     static boolean show(Context c,Item i,Reminder r,boolean snoozed,boolean receiver){
-        if(!allowed(c))return false;
+        return show(c,i,r,snoozed,receiver,null);
+    }
+    // With a distinct test tag, return whether posting succeeded. For scheduled
+    // records, keep the original return meaning: a deferred sound fallback.
+    private static boolean show(Context c,Item i,Reminder r,boolean snoozed,boolean receiver,String testTag){
+        if(!allowed(c)||!channelEnabled(c,r))return false;
         boolean demo=i.id==0;
         String detail=demo?"알림이 이렇게 표시돼요":Parser.labels[i.type]+"  ·  "+i.time+(snoozed?"  ·  다시 알림":"");
         boolean early=false;
@@ -155,10 +201,10 @@ public final class Alerts extends BroadcastReceiver {
         PendingIntent openAlert=null;
         if(full){
             Intent alarm=new Intent(c,FullScreenAlert.class).setAction("app.isol.dump.FULL_SCREEN")
-                .setData(Uri.parse("dump://alert/"+i.id)).putExtra("note",i.id)
+                .setData(Uri.parse("dump://alert/"+i.id+(testTag==null?"":"/"+testTag))).putExtra("note",i.id)
                 .putExtra("demo",demo).putExtra("snoozed",snoozed).putExtra("early",early).putExtra("soundToken",token)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            if(demo)alarm.putExtra("rule",r.encode());
+            if(demo)alarm.putExtra("rule",r.encode()).putExtra("testTag",testTag);
             openAlert=PendingIntent.getActivity(c,3,alarm,FLAGS);
         }
         Notification.Builder b=new Notification.Builder(c,selectedChannel).setSmallIcon(R.drawable.bell)
@@ -176,7 +222,7 @@ public final class Alerts extends BroadcastReceiver {
             b.addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,
                 i.type==Parser.TASK&&r.repeat==0?"완료":"확인",action(c,DONE,i.id)).build());
         }else b.setTimeoutAfter(full?45000:15000);
-        final String tag="dump."+i.id;
+        final String tag=testTag==null?"dump."+i.id:testTag;
         if(usePlayer){
             fullSoundGate.register(i.id,token);
             soundFallbacks.put(i.id,()->{
@@ -195,6 +241,8 @@ public final class Alerts extends BroadcastReceiver {
         }
         try{
             nm.notify(tag,1,b.build());
+            if(testTag!=null)return true;
+            Log.i("DumpAlerts","Scheduled notification posted id="+i.id+" channel="+selectedChannel);
             if(usePlayer){
                 // If Android declines to show the activity or the player can't
                 // start, the same alert receives its ordinary channel sound.
@@ -204,7 +252,7 @@ public final class Alerts extends BroadcastReceiver {
         }catch(SecurityException denied){
             if(usePlayer){fullSoundGate.cancel(i.id);soundFallbacks.remove(i.id);}
             if(full&&allowed(c))try{
-                b.setChannelId(normalChannel).setFullScreenIntent(null,false);nm.notify(tag,1,b.build());
+                b.setChannelId(normalChannel).setFullScreenIntent(null,false);nm.notify(tag,1,b.build());if(testTag!=null)return true;
             }catch(SecurityException ignored){}
         }
         return false;
