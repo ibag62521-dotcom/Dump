@@ -28,7 +28,7 @@ final class Art {
         paths.put("다음","M9 5 L16 12 L9 19");
         paths.put("이전","M15 5 L8 12 L15 19");
         paths.put("닫기","M6 6 L18 18 M18 6 L6 18");
-        paths.put("별","M12 0 Q13 11 24 12 Q13 13 12 24 Q11 13 0 12 Q11 11 12 0");
+        paths.put("추가","M5 12 H19 M12 5 V19");
     }
     static final HashMap<String,Path> icons=new HashMap<>();
     static Path parse(String data){
@@ -57,7 +57,7 @@ final class Art {
             super(c);
             path=parse(paths.get(name));
             p.setColor(color);p.setStrokeWidth(1.85f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
-            p.setStyle(name.equals("별")||name.equals("홈")&&(color==BLUE||color==0xff92caff||color==0xff104ecd)?Paint.Style.FILL_AND_STROKE:Paint.Style.STROKE);
+            p.setStyle(name.equals("홈")&&(color==BLUE||color==0xff92caff||color==0xff104ecd)?Paint.Style.FILL_AND_STROKE:Paint.Style.STROKE);
         }
         protected void onDraw(Canvas c){
             float size=Math.min(getWidth(),getHeight())*.92f;

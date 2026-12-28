@@ -48,6 +48,13 @@ final class Records extends SQLiteOpenHelper {
         }
         return result;
     }
+    Set<LocalDate> recordedDays(LocalDate from,LocalDate until){
+        Set<LocalDate> days=new HashSet<>();
+        try(Cursor c=getReadableDatabase().rawQuery("SELECT DISTINCT day FROM notes WHERE saved=0 AND day>=? AND day<?",new String[]{from.toString(),until.toString()})){
+            while(c.moveToNext())days.add(LocalDate.parse(c.getString(0)));
+        }
+        return days;
+    }
     Item find(long id){
         List<Item> rows=read("id=?","id",Long.toString(id));
         return rows.isEmpty()?null:rows.get(0);
