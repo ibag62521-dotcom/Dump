@@ -41,7 +41,7 @@ final class WidgetShelf {
         });
         frame.addView(touch,new FrameLayout.LayoutParams(MATCH,MATCH));
         group.addView(frame,a.lp(k==0?a.dp(w):MATCH,a.dp(h)));
-        a.gap(group,5);TextView label=a.text(Widgets.names[k]+"  ·  "+Widgets.cols[k]+"×"+Widgets.rows[k],13,a.MUTED,true);
+        a.gap(group,5);TextView label=a.text(Widgets.names[k]+"  ·  "+Widgets.cols[k]+"×"+Widgets.rows[k]+(k==6?" · 크기 조절":""),13,a.MUTED,true);
         label.setGravity(Gravity.CENTER);group.addView(label,a.lp(MATCH,WRAP));
         return group;
     }

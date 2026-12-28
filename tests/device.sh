@@ -207,6 +207,30 @@ PYLEG
   grep -q '전체 화면 전용 알림음' /tmp/ringtone.xml
   adb shell input keyevent BACK
   sleep 1
+  scroll_to_label '미리 듣기'
+  dump_ui /tmp/volume-control.xml
+  python3 - <<'PYGAIN'
+from xml.etree import ElementTree as ET
+import re,subprocess
+node=ET.parse('/tmp/volume-control.xml').find(".//node[@class='android.widget.SeekBar']")
+assert node is not None
+a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
+subprocess.check_call(['adb','shell','input','tap',str(a+(c-a)*2//5),str((b+d)//2)])
+PYGAIN
+  sleep 1
+  dump_ui /tmp/volume-adjusted.xml
+  python3 - <<'PYVOL'
+from xml.etree import ElementTree as ET
+import re
+texts=[n.get('text') or '' for n in ET.parse('/tmp/volume-adjusted.xml').iter()]
+assert any(re.fullmatch(r'[1-9][0-9]?%',t) for t in texts),texts
+PYVOL
+  adb logcat -c
+  click_label '미리 듣기'
+  sleep 2
+  adb logcat -d -s DumpFullSound:I | grep -E 'Playback started at [1-9][0-9]? percent'
+  adb exec-out screencap -p > full-alert-volume.png
+  echo 'Smoke: adjusted Dump-only volume and preview playback'
   scroll_to_label '테스트 알림 보내기'
   click_label '테스트 알림 보내기'
   sleep 1
@@ -233,6 +257,26 @@ PYNOTIFY
   adb exec-out screencap -p > full-alert-dark.png
   click_label '확인'
   echo 'Smoke: fullscreen mode, dedicated sound picker and notification alert screen'
+  adb shell am force-stop app.isol.dump
+  adb shell am start -W -n app.isol.dump/.MainActivity
+  sleep 2
+  click_label '캘린더'
+  for tries in 1 2 3; do
+    dump_ui /tmp/calendar-widget-entry.xml
+    if grep -q '홈 화면 위젯' /tmp/calendar-widget-entry.xml; then break; fi
+    adb shell input swipe 500 1800 500 700 450
+    sleep 1
+  done
+  click_label '홈 화면 위젯'
+  for tries in 1 2 3 4 5; do
+    dump_ui /tmp/month-widget-gallery.xml
+    if grep -q '월간 달력 위젯 추가' /tmp/month-widget-gallery.xml; then break; fi
+    adb shell input swipe 500 1800 500 700 450
+    sleep 1
+  done
+  grep -q '월간 달력 위젯 추가' /tmp/month-widget-gallery.xml
+  adb exec-out screencap -p > month-widget-gallery.png
+  echo 'Smoke: calendar widget gallery displays resized layout'
 fi
 if [[ -z "${SIGNED_APK:-}" ]]; then
   adb shell pm grant app.isol.dump android.permission.POST_NOTIFICATIONS

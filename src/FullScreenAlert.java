@@ -20,7 +20,9 @@ import app.isol.dump.Records.Item;
 /** Dedicated, non-exported activity launched through the user's notification.
  * It never dismisses or bypasses the lock screen. */
 public final class FullScreenAlert extends Activity {
-    long id;
+    long id,soundToken;
+    final FullSoundPlayer controlledPlayer=new FullSoundPlayer();
+    boolean triedSound;
     boolean demo,early,snoozed,dark,started;
     Item item;
     Reminder rule;
@@ -37,17 +39,18 @@ public final class FullScreenAlert extends Activity {
         else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED|WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
         load();
     }
-    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);setIntent(intent);load();}
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);controlledPlayer.stop();setIntent(intent);load();startControlledSound();}
     @Override protected void onStart(){
         super.onStart();started=true;
         if(Build.VERSION.SDK_INT>=33)registerReceiver(unlocked,new IntentFilter(Intent.ACTION_USER_PRESENT),Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(unlocked,new IntentFilter(Intent.ACTION_USER_PRESENT));
     }
+    @Override protected void onPause(){controlledPlayer.stop();super.onPause();}
     @Override protected void onStop(){if(started){unregisterReceiver(unlocked);started=false;}super.onStop();}
-    @Override protected void onResume(){super.onResume();updatePrivacy();}
+    @Override protected void onResume(){super.onResume();updatePrivacy();startControlledSound();}
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)updatePrivacy();}
     private void load(){
-        Intent intent=getIntent();id=intent.getLongExtra("note",-1);
+        Intent intent=getIntent();id=intent.getLongExtra("note",-1);soundToken=intent.getLongExtra("soundToken",0);triedSound=false;
         demo=intent.getBooleanExtra("demo",false)&&id==0;
         early=intent.getBooleanExtra("early",false);snoozed=intent.getBooleanExtra("snoozed",false);
         if(demo){
@@ -123,9 +126,15 @@ public final class FullScreenAlert extends Activity {
         title.setText(hidden?"예약한 알림이 있어요":item.displayTitle());
         detail.setText(hidden?"잠금을 해제하면 내용을 확인할 수 있어요":demo?"전체 화면 알림 테스트":snoozed?"다시 알림 시간이에요":early?"미리 알림 시간이에요":"예약한 알림 시간이에요");
     }
+    private void startControlledSound(){
+        if(triedSound||rule==null||isFinishing()||!Alerts.soundPending(id,soundToken))return;
+        triedSound=true;final long record=id,token=soundToken;
+        controlledPlayer.play(this,rule,30000,()->Alerts.soundPending(record,token),
+            ()->Alerts.soundOpened(record,token),()->Alerts.soundFailed(record,token));
+    }
     private void respond(String action){
-        if(demo)Alerts.clear(this,0);
-        else sendBroadcast(new Intent(this,Alerts.class).setAction(action).setData(Uri.parse("dump://record/"+id)).putExtra("note",id));
+        controlledPlayer.stop();Alerts.clear(this,id);
+        if(!demo)sendBroadcast(new Intent(this,Alerts.class).setAction(action).setData(Uri.parse("dump://record/"+id)).putExtra("note",id));
         finish();
     }
     /** Peripheral, low-opacity ambient colors: no new drawing while hidden. */

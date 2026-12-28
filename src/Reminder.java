@@ -9,6 +9,7 @@ final class Reminder {
     boolean enabled=true,atTime=true,sound=true,hidden=true;
     int lead=0,repeat=0,style=2,vibration=1,snooze=10;
     String fullSound="";
+    int fullVolume=100;
     Reminder(){}
     Reminder(String raw){
         if(raw==null||raw.isEmpty())return;
@@ -16,12 +17,21 @@ final class Reminder {
         enabled=v[0].equals("1");lead=Integer.parseInt(v[1]);atTime=v[2].equals("1");
         repeat=Integer.parseInt(v[3]);style=Integer.parseInt(v[4]);sound=v[5].equals("1");
         vibration=Integer.parseInt(v[6]);snooze=Integer.parseInt(v[7]);hidden=v[8].equals("1");
-        if(v.length>9)fullSound=v[9];
+        if(v.length>9){
+            String extra=v[9];
+            if(extra.startsWith("volume=")&&extra.contains(";")){
+                int end=extra.indexOf(';');
+                try{fullVolume=Math.max(0,Math.min(100,Integer.parseInt(extra.substring(7,end))));}
+                catch(NumberFormatException ignored){}
+                fullSound=extra.substring(end+1);
+            }else fullSound=extra;
+        }
     }
     String encode(){
-        return (enabled?1:0)+","+lead+","+(atTime?1:0)+","+repeat+","+style+","+(sound?1:0)+","+vibration+","+snooze+","+(hidden?1:0)+(fullSound.isEmpty()?"":","+fullSound);
+        return (enabled?1:0)+","+lead+","+(atTime?1:0)+","+repeat+","+style+","+(sound?1:0)+","+vibration+","+snooze+","+(hidden?1:0)+(fullVolume!=100?",volume="+fullVolume+";"+fullSound:fullSound.isEmpty()?"":","+fullSound);
     }
     boolean fullScreen(){return style==3;}
+    boolean fullSoundEnabled(){return enabled&&fullScreen()&&sound&&fullVolume>0;}
     boolean useFullScreen(boolean permission){return enabled&&fullScreen()&&permission;}
     boolean hideContent(boolean locked){return hidden&&locked;}
     String leadLabel(){

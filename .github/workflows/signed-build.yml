@@ -1,4 +1,4 @@
-# Release dispatch: 1.7.4 (approved fullscreen reminders and dedicated sound)
+# Release dispatch: 1.7.5 (approved calendar spacing and standalone alarm volume)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

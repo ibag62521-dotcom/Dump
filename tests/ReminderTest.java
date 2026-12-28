@@ -35,6 +35,21 @@ final class ReminderTest {
         alert.hidden=false;assert !alert.hideContent(true);
         alert.style=2;assert !alert.useFullScreen(true);
         assert new Reminder(alert.encode()).fullSound.equals(old.fullSound);
-        System.out.println("Reminder checks passed, including fullscreen policy and legacy settings");
+        assert old.fullVolume==100;
+        alert.fullSound="content://media/internal/audio/media/7,8";
+        alert.fullVolume=42;alert.style=3;
+        Reminder changed=new Reminder(alert.encode());
+        assert changed.fullVolume==42&&changed.fullSound.equals(alert.fullSound);
+        assert changed.fullSoundEnabled();
+        changed.fullVolume=0;assert !changed.fullSoundEnabled();
+        changed.style=2;assert !changed.fullSoundEnabled();
+        assert new Reminder("1,0,1,0,3,1,1,10,1,content://media/internal/audio/media/7,8").fullVolume==100;
+        assert new Reminder("1,0,1,0,3,1,1,10,1,content://media/internal/audio/media/7,8").fullSound.endsWith("7,8");
+        FullSoundGate gate=new FullSoundGate();
+        gate.register(9,1);assert gate.contains(9,1);
+        gate.register(9,2);assert !gate.take(9,1)&&gate.contains(9,2);
+        assert gate.take(9,2)&&!gate.take(9,2);
+        gate.register(9,3);gate.cancel(9);assert !gate.take(9,3);
+        System.out.println("Reminder checks passed, including fullscreen volume, legacy settings and fallback gate");
     }
 }

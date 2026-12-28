@@ -23,6 +23,7 @@ final class AlertSheet {
     final TextView allow,exact;
     Reminder r;
     TextView fullAccess,fullHint;
+    final FullSoundPlayer soundPreview=new FullSoundPlayer();
     static final int PICK_FULL_SOUND=31;
     String moving;
     int previous;
@@ -37,6 +38,7 @@ final class AlertSheet {
         top.addView(a.icon("닫기",a.MUTED,22,dialog::dismiss),a.lp(a.dp(44),a.dp(44)));
         if(parent!=null)parent.getWindow().getDecorView().setAlpha(0);
         dialog.setOnDismissListener(d->{
+            soundPreview.stop();
             if(a.alertSheet==this)a.alertSheet=null;
             if(parent!=null&&parent.isShowing())a.returnToSheet(parent.getWindow().getDecorView());
         });
@@ -77,6 +79,7 @@ final class AlertSheet {
         return "선택한 알림음";
     }
     void pickFullSound(){
+        soundPreview.stop();
         Intent pick=new Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
             .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE,RingtoneManager.TYPE_ALARM)
             .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT,true)
@@ -151,8 +154,32 @@ final class AlertSheet {
         l.addView(t);l.addView(new Art.Symbol(a,"다음",a.MUTED),a.lp(a.dp(16),a.dp(16)));
         a.tap(l,click);l.setMinimumHeight(a.dp(48));fields.addView(l,a.lp(MATCH,WRAP));a.gap(fields,5);
     }
+    void volumeControl(){
+        LinearLayout card=a.box(false);card.setBackground(a.round(a.FIELD,18));a.pad(card,13,7);
+        LinearLayout header=a.box(true);header.addView(a.text("전체 화면 음량",15,a.INK,true),a.flex());
+        TextView percentage=a.text(r.fullVolume+"%",15,a.ACCENT,true);header.addView(percentage);
+        card.addView(header,a.lp(MATCH,WRAP));
+        SeekBar gain=new SeekBar(a);gain.setMax(100);gain.setProgress(r.fullVolume);
+        gain.setContentDescription("전체 화면 음량");
+        gain.setProgressTintList(android.content.res.ColorStateList.valueOf(a.ACCENT));
+        gain.setThumbTintList(android.content.res.ColorStateList.valueOf(a.FILL));
+        gain.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(a.PALE));
+        card.addView(gain,a.lp(MATCH,a.dp(44)));
+        gain.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar bar,int value,boolean fromUser){r.fullVolume=value;percentage.setText(value+"%");soundPreview.stop();}
+            public void onStartTrackingTouch(SeekBar bar){soundPreview.stop();}
+            public void onStopTrackingTouch(SeekBar bar){}
+        });
+        TextView sample=a.action("미리 듣기",a.ACCENT,()->{
+            if(r.fullVolume==0){a.toast("음량이 0%예요.");return;}
+            soundPreview.play(a,r,3500,()->a.toast("알림음을 재생할 수 없어요."));
+        });
+        sample.setTextSize(14);card.addView(sample,a.lp(MATCH,WRAP));
+        TextView hint=a.text("Dump 전체 화면에만 적용돼요. 팝업은 기기 알림 음량을 따라요.",12,a.MUTED,false);
+        card.addView(hint,a.lp(MATCH,WRAP));fields.addView(card,a.lp(MATCH,WRAP));a.gap(fields,5);
+    }
     void draw(){
-        fields.removeAllViews();
+        soundPreview.stop();fields.removeAllViews();
         fullAccess=null;fullHint=null;
         a.gap(fields,8);
         choices(new String[]{"끔","켬"},r.enabled?1:0,n->r.enabled=n==1);
@@ -181,7 +208,7 @@ final class AlertSheet {
             if(r.style!=0){
                 a.gap(fields,8);
                 choices(new String[]{"무음","소리 켬"},r.sound?1:0,n->r.sound=n==1);
-                if(r.fullScreen()&&r.sound){a.gap(fields,6);row("전체 화면 전용 알림음",fullSoundName(),this::pickFullSound);}
+                if(r.fullScreen()&&r.sound){a.gap(fields,6);row("전체 화면 전용 알림음",fullSoundName(),this::pickFullSound);volumeControl();}
                 label("진동");
                 choices(new String[]{"없음","짧게","길게"},r.vibration,n->r.vibration=n);
             }
@@ -193,7 +220,7 @@ final class AlertSheet {
             TextView sample=a.action("테스트 알림 보내기",a.ACCENT,()->{
                 if(!Alerts.allowed(a)){permission();return;}
                 Item demo=new Item();demo.title="Dump  ·  "+Reminder.modes[r.style];
-                Alerts.clear(a,0);Alerts.show(a,demo,r,false);
+                soundPreview.stop();Alerts.clear(a,0);Alerts.show(a,demo,r,false);
             });
             fields.addView(sample,a.lp(MATCH,WRAP));
         }

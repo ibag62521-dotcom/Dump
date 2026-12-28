@@ -7,10 +7,16 @@ import android.media.AudioAttributes;
 import java.nio.charset.StandardCharsets;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.service.notification.StatusBarNotification;
 import android.provider.Settings;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import app.isol.dump.Records.Item;
 
 public final class Alerts extends BroadcastReceiver {
@@ -37,18 +43,34 @@ public final class Alerts extends BroadcastReceiver {
         }
         return Settings.System.DEFAULT_ALARM_ALERT_URI;
     }
-    static void clear(Context c,long id){c.getSystemService(NotificationManager.class).cancel("dump."+id,1);}
-    static String channel(Context c,Reminder r){
-        boolean sound=r.style!=0&&r.sound;
+    static final FullSoundGate fullSoundGate=new FullSoundGate();
+    static final Handler main=new Handler(Looper.getMainLooper());
+    static final Map<Long,Runnable> soundFallbacks=new ConcurrentHashMap<>();
+    static void clear(Context c,long id){
+        fullSoundGate.cancel(id);soundFallbacks.remove(id);
+        c.getSystemService(NotificationManager.class).cancel("dump."+id,1);
+    }
+    static void soundFailed(long id,long token){
+        if(fullSoundGate.take(id,token)){Runnable backup=soundFallbacks.remove(id);if(backup!=null)backup.run();}
+    }
+    static void soundOpened(long id,long token){
+        if(fullSoundGate.take(id,token))soundFallbacks.remove(id);
+    }
+    static boolean soundPending(long id,long token){return token!=0&&fullSoundGate.contains(id,token)&&soundFallbacks.containsKey(id);}
+
+    static String channel(Context c,Reminder r){return channel(c,r,false);}
+    static String channel(Context c,Reminder r,boolean screenPlayer){
+        boolean sound=r.style!=0&&r.sound&&(!r.fullScreen()||r.fullVolume>0)&&!screenPlayer;
         int vibrate=r.style==0?0:r.vibration;
         Uri tone=r.fullScreen()?fullSound(r):Settings.System.DEFAULT_NOTIFICATION_URI;
         // NotificationChannel sound is immutable; separate the fullscreen channel
         // by selected URI so changing this sound never changes ordinary alerts.
         String id="reminder."+r.style+"."+(sound?1:0)+"."+vibrate;
         if(r.fullScreen()&&sound)id+="."+UUID.nameUUIDFromBytes(tone.toString().getBytes(StandardCharsets.UTF_8));
+        if(screenPlayer)id+=".app-volume";
         NotificationManager nm=c.getSystemService(NotificationManager.class);
         if(nm.getNotificationChannel(id)!=null)return id;
-        String name=Reminder.modes[r.style]+(sound?" · 소리":" · 무음")+(vibrate==0?"":vibrate==1?" · 짧은 진동":" · 긴 진동");
+        String name=Reminder.modes[r.style]+(screenPlayer?" · 앱 음량":sound?" · 소리":" · 무음")+(vibrate==0?"":vibrate==1?" · 짧은 진동":" · 긴 진동");
         int importance=r.style==0?NotificationManager.IMPORTANCE_LOW:r.style==1?NotificationManager.IMPORTANCE_DEFAULT:NotificationManager.IMPORTANCE_HIGH;
         NotificationChannel ch=new NotificationChannel(id,name,importance);
         ch.setDescription("Dump 일정과 할 일 알림");
@@ -78,7 +100,9 @@ public final class Alerts extends BroadcastReceiver {
             catch(SecurityException denied){am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,first,backup);}
         }
     }
-    static void refresh(Records db,boolean rebuild){
+    static void refresh(Records db,boolean rebuild){refresh(db,rebuild,false);}
+    static boolean refresh(Records db,boolean rebuild,boolean receiver){
+        boolean deferred=false;
         Context c=db.context;
         long now=System.currentTimeMillis();
         String t=Long.toString(now);
@@ -88,19 +112,20 @@ public final class Alerts extends BroadcastReceiver {
             boolean ringing=i.fire>0&&i.fire<=now;
             boolean recent=(ringing&&now-i.fire<=3600000)||(snoozed&&now-i.later<=3600000);
             Reminder r=rule(c,i.rule);
-            if(i.timed()&&r.enabled&&recent&&allowed(c)&&!CalendarLink.externalAlarm(c,i.id))show(c,i,r,snoozed);
+            if(i.timed()&&r.enabled&&recent&&allowed(c)&&!CalendarLink.externalAlarm(c,i.id))deferred|=show(c,i,r,snoozed,receiver);
             if(snoozed||!r.enabled||!i.timed())i.later=0;
             if(ringing||rebuild||i.fire<0)i.fire=next(c,i,now);
             db.times(i);
         }
-        arm(db);
+        arm(db);return deferred;
     }
     static PendingIntent action(Context c,String name,long id){
         Intent in=new Intent(c,Alerts.class).setAction(name).setData(Uri.parse("dump://record/"+id)).putExtra("note",id);
         return PendingIntent.getBroadcast(c,2,in,FLAGS);
     }
-    static void show(Context c,Item i,Reminder r,boolean snoozed){
-        if(!allowed(c))return;
+    static void show(Context c,Item i,Reminder r,boolean snoozed){show(c,i,r,snoozed,false);}
+    static boolean show(Context c,Item i,Reminder r,boolean snoozed,boolean receiver){
+        if(!allowed(c))return false;
         boolean demo=i.id==0;
         String detail=demo?"알림이 이렇게 표시돼요":Parser.labels[i.type]+"  ·  "+i.time+(snoozed?"  ·  다시 알림":"");
         boolean early=false;
@@ -114,22 +139,35 @@ public final class Alerts extends BroadcastReceiver {
         Intent open=new Intent(c,MainActivity.class).setAction(OPEN).setData(Uri.parse("dump://record/"+i.id))
             .putExtra("note",i.id).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         boolean full=r.fullScreen();
+        NotificationManager nm=c.getSystemService(NotificationManager.class);
+        String normalChannel=channel(c,r);
+        NotificationChannel normal=nm.getNotificationChannel(normalChannel);
+        boolean locked=c.getSystemService(KeyguardManager.class).isKeyguardLocked()
+            ||!c.getSystemService(PowerManager.class).isInteractive();
+        boolean usePlayer=receiver&&locked&&r.fullSoundEnabled()&&fullScreenAllowed(c)
+            &&normal!=null&&normal.getImportance()>=NotificationManager.IMPORTANCE_HIGH&&normal.getSound()!=null;
+        String selectedChannel=usePlayer?channel(c,r,true):normalChannel;
+        if(usePlayer&&(nm.getNotificationChannel(selectedChannel).getSound()!=null||nm.getNotificationChannel(selectedChannel).getImportance()<NotificationManager.IMPORTANCE_HIGH)){
+            // A user may override a channel in Android settings; don't play twice.
+            usePlayer=false;selectedChannel=normalChannel;
+        }
+        final long token=usePlayer?SystemClock.elapsedRealtimeNanos():0;
         PendingIntent openAlert=null;
         if(full){
             Intent alarm=new Intent(c,FullScreenAlert.class).setAction("app.isol.dump.FULL_SCREEN")
                 .setData(Uri.parse("dump://alert/"+i.id)).putExtra("note",i.id)
-                .putExtra("demo",demo).putExtra("snoozed",snoozed).putExtra("early",early)
+                .putExtra("demo",demo).putExtra("snoozed",snoozed).putExtra("early",early).putExtra("soundToken",token)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
             if(demo)alarm.putExtra("rule",r.encode());
             openAlert=PendingIntent.getActivity(c,3,alarm,FLAGS);
         }
-        Notification.Builder b=new Notification.Builder(c,channel(c,r)).setSmallIcon(R.drawable.bell)
+        Notification.Builder b=new Notification.Builder(c,selectedChannel).setSmallIcon(R.drawable.bell)
             .setColor(Palette.current(c).fill).setContentTitle(i.title).setContentText(detail)
             .setCategory(full?Notification.CATEGORY_ALARM:Notification.CATEGORY_REMINDER).setAutoCancel(true).setShowWhen(true)
             .setVisibility(r.hidden?(full?Notification.VISIBILITY_PRIVATE:Notification.VISIBILITY_SECRET):Notification.VISIBILITY_PUBLIC)
             .setContentIntent(full?openAlert:PendingIntent.getActivity(c,0,open,FLAGS));
         if(full&&r.hidden){
-            b.setPublicVersion(new Notification.Builder(c,channel(c,r)).setSmallIcon(R.drawable.bell)
+            b.setPublicVersion(new Notification.Builder(c,selectedChannel).setSmallIcon(R.drawable.bell)
                 .setContentTitle("Dump 알림").setContentText("예약한 알림 시간이에요").setVisibility(Notification.VISIBILITY_PUBLIC).build());
         }
         if(r.useFullScreen(fullScreenAllowed(c)))b.setFullScreenIntent(openAlert,true);
@@ -138,18 +176,41 @@ public final class Alerts extends BroadcastReceiver {
             b.addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,
                 i.type==Parser.TASK&&r.repeat==0?"완료":"확인",action(c,DONE,i.id)).build());
         }else b.setTimeoutAfter(full?45000:15000);
-        try{c.getSystemService(NotificationManager.class).notify("dump."+i.id,1,b.build());}
-        catch(SecurityException denied){
-            // If special access disappeared between the check and notify, keep
-            // a normal notification rather than silently losing the reminder.
+        final String tag="dump."+i.id;
+        if(usePlayer){
+            fullSoundGate.register(i.id,token);
+            soundFallbacks.put(i.id,()->{
+                boolean active=false;
+                for(StatusBarNotification event:nm.getActiveNotifications())
+                    if(tag.equals(event.getTag())&&event.getId()==1){active=true;break;}
+                if(!active||!allowed(c))return;
+                try{
+                    nm.cancel(tag,1);
+                    b.setChannelId(normalChannel).setFullScreenIntent(null,false);
+                    if(r.hidden)b.setPublicVersion(new Notification.Builder(c,normalChannel).setSmallIcon(R.drawable.bell)
+                        .setContentTitle("Dump 알림").setContentText("예약한 알림 시간이에요").setVisibility(Notification.VISIBILITY_PUBLIC).build());
+                    nm.notify(tag,1,b.build());
+                }catch(SecurityException ignored){}
+            });
+        }
+        try{
+            nm.notify(tag,1,b.build());
+            if(usePlayer){
+                // If Android declines to show the activity or the player can't
+                // start, the same alert receives its ordinary channel sound.
+                main.postDelayed(()->soundFailed(i.id,token),4000);
+                return true;
+            }
+        }catch(SecurityException denied){
+            if(usePlayer){fullSoundGate.cancel(i.id);soundFallbacks.remove(i.id);}
             if(full&&allowed(c))try{
-                b.setFullScreenIntent(null,false);
-                c.getSystemService(NotificationManager.class).notify("dump."+i.id,1,b.build());
+                b.setChannelId(normalChannel).setFullScreenIntent(null,false);nm.notify(tag,1,b.build());
             }catch(SecurityException ignored){}
         }
+        return false;
     }
     public void onReceive(Context c,Intent in){
-        String a=in.getAction();
+        String a=in.getAction();boolean deferred=false;
         try(Records db=new Records(c)){
             if(DELAY.equals(a)||DONE.equals(a)){
                 Item i=db.find(in.getLongExtra("note",0));
@@ -163,9 +224,10 @@ public final class Alerts extends BroadcastReceiver {
                 }else if(i.type==Parser.TASK&&r.repeat==0){i.done=true;db.write(i);}
                 else{i.later=0;db.times(i);arm(db);}
             }else {
-                refresh(db,Intent.ACTION_TIMEZONE_CHANGED.equals(a)||Intent.ACTION_TIME_CHANGED.equals(a)||Intent.ACTION_BOOT_COMPLETED.equals(a));
+                deferred=refresh(db,Intent.ACTION_TIMEZONE_CHANGED.equals(a)||Intent.ACTION_TIME_CHANGED.equals(a)||Intent.ACTION_BOOT_COMPLETED.equals(a),true);
                 if(!FIRE.equals(a)){CalendarLink.watch(c);CalendarLink.changed(c);Widgets.refresh(c);}
             }
         }
+        if(deferred){PendingResult pending=goAsync();main.postDelayed(pending::finish,5300);}
     }
 }

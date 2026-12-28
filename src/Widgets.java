@@ -7,6 +7,8 @@ import android.graphics.*;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.TypedValue;
+import android.util.SizeF;
+import android.os.Build;
 import android.view.*;
 import android.widget.*;
 import java.time.*;
@@ -52,6 +54,15 @@ public class Widgets extends AppWidgetProvider {
                 boolean landscape=c.getResources().getConfiguration().orientation==2;
                 int w=b.getInt(landscape?AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH:AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
                 int h=b.getInt(landscape?AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT:AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+                if(k==6&&Build.VERSION.SDK_INT>=31){
+                    ArrayList<SizeF> sizes=b.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
+                    if(sizes!=null&&!sizes.isEmpty()&&sizes.size()<=2){
+                        Map<SizeF,RemoteViews> views=new LinkedHashMap<>();
+                        for(SizeF size:sizes)if(size.getWidth()>0&&size.getHeight()>0)
+                            views.put(size,new Tile(c,db,k,Math.round(size.getWidth()),Math.round(size.getHeight())).r);
+                        if(!views.isEmpty()){m.updateAppWidget(id,new RemoteViews(views));continue;}
+                    }
+                }
                 m.updateAppWidget(id,new Tile(c,db,k,w>0?w:cols[k]*72,h>0?h:rows[k]*68).r);
             }
         }
@@ -164,7 +175,7 @@ public class Widgets extends AppWidgetProvider {
                     Item i=all.get(0);i.title=i.displayTitle();i.time="최근";entry(i,false);
                 }
             }else if(k==6){
-                title(date.getMonthValue()+"월",21,ink);symbol(right,"추가","일정 추가","event",tint);calendar();
+                title(date.getMonthValue()+"월",w<220?17:21,ink);symbol(right,"추가","일정 추가","event",tint);calendar();
             }else{
                 boolean task=k==3;
                 List<Item> list=db.read("saved=0 AND type="+(task?TASK:EVENT)+" AND day=?","done,time,id",today);
@@ -179,16 +190,38 @@ public class Widgets extends AppWidgetProvider {
             LocalDate start=date.withDayOfMonth(1);
             Set<LocalDate> marked=db.recordedDays(start,start.plusMonths(1));
             int offset=start.getDayOfWeek().getValue()%7,nRows=(offset+start.lengthOfMonth()+6)/7;
-            Bitmap bm=Bitmap.createBitmap(700,80*(nRows+1)+24,Bitmap.Config.ARGB_8888);
-            Canvas g=new Canvas(bm);Paint q=new Paint(3);q.setTextAlign(Paint.Align.CENTER);q.setTextSize(29);
-            for(int d=0;d<7;d++){q.setColor(d==0?tint:muted);g.drawText("일월화수목금토".substring(d,d+1),d*100+50,51,q);}
-            q.setTextSize(34);q.setTypeface(Typeface.DEFAULT_BOLD);
+            MonthLayout layout=new MonthLayout(w,h,nRows);
+            // Align header and grid symmetrically; fill the measured available area
+            // instead of stretching a fixed-aspect 700px illustration.
+            r.setViewPadding(stack,dp(layout.inset),dp(layout.vertical),dp(layout.inset),dp(layout.vertical));
+            r.setViewPadding(heading,dp(9),0,0,0);
+            float scale=Math.min(3f,720f/Math.max(layout.gridW,layout.gridH));
+            Bitmap bm=Bitmap.createBitmap(Math.max(1,Math.round(layout.gridW*scale)),
+                Math.max(1,Math.round(layout.gridH*scale)),Bitmap.Config.ARGB_8888);
+            Canvas g=new Canvas(bm);g.scale(scale,scale);
+            Paint q=new Paint(Paint.ANTI_ALIAS_FLAG);q.setTextAlign(Paint.Align.CENTER);q.setTextSize(layout.weekFont);
+            Paint.FontMetrics fm=q.getFontMetrics();float weekBase=layout.y0+layout.weekH*.5f-(fm.ascent+fm.descent)*.5f;
+            for(int d=0;d<7;d++){
+                q.setColor(d==0?tint:muted);g.drawText("일월화수목금토".substring(d,d+1),layout.x(d),weekBase,q);
+            }
+            q.setTextSize(layout.dayFont);q.setTypeface(Typeface.DEFAULT_BOLD);
+            fm=q.getFontMetrics();float baseOffset=-(fm.ascent+fm.descent)*.5f;
             for(int i=0;i<start.lengthOfMonth();i++){
-                int pos=offset+i,x=pos%7*100+50,y=pos/7*80+116;
+                int pos=offset+i,col=pos%7,row=pos/7;
+                float x=layout.x(col),y=layout.center(row);
                 boolean on=i+1==date.getDayOfMonth();
-                if(on){q.setColor(p.solid(night));g.drawCircle(x,y,34,q);}
-                q.setColor(on?Color.WHITE:pos%7==0?tint:ink);g.drawText(""+(i+1),x,y+12,q);
-                if(marked.contains(start.plusDays(i))){q.setColor(on?Color.WHITE:tint);g.drawCircle(x,y+23,4.5f,q);}
+                if(on){q.setColor(p.solid(night));g.drawRoundRect(x-layout.todayHalfW,y-layout.radius,x+layout.todayHalfW,y+layout.radius,layout.radius,layout.radius,q);}
+                q.setColor(on?Color.WHITE:col==0?tint:ink);
+                String number=Integer.toString(i+1);
+                if(on){
+                    // Optical centering of the painted glyphs, not the font's
+                    // larger ascent/descent box, keeps the number inside the pill.
+                    Rect bounds=new Rect();q.setTextAlign(Paint.Align.LEFT);
+                    q.getTextBounds(number,0,number.length(),bounds);
+                    g.drawText(number,x-(bounds.left+bounds.right)*.5f,y-(bounds.top+bounds.bottom)*.5f,q);
+                    q.setTextAlign(Paint.Align.CENTER);
+                }else g.drawText(number,x,y+baseOffset,q);
+                if(marked.contains(start.plusDays(i))){q.setColor(tint);g.drawCircle(x,layout.dot(row),layout.dotRadius,q);}
             }
             r.setViewVisibility(grid,View.VISIBLE);r.setImageViewBitmap(grid,bm);r.setContentDescription(grid,date.getMonthValue()+"월 달력 열기");
         }
