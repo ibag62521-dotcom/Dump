@@ -22,4 +22,6 @@ jobs:
         if: always()
         with:
           name: Card-swap
-          path: '*.png'
+          path: |
+            *.png
+            swap.mp4

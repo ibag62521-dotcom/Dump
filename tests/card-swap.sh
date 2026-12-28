@@ -15,16 +15,24 @@ click_label '일정 2개 저장'
 sleep 3
 click_label '돌보러 가기'
 click_label '삭제'
-adb shell settings put global animator_duration_scale 3
+dump_ui /tmp/confirm.xml
+read -r x y < <(python3 - <<'PY'
+from xml.etree import ElementTree as ET
+import re
+node=ET.parse('/tmp/confirm.xml').find(".//node[@text='삭제']")
+a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
+print((a+c)//2,(b+d)//2)
+PY
+)
+adb shell settings put global animator_duration_scale 2
 sleep 1
-click_label '삭제'
-for n in 1 2 3 4; do
-  adb exec-out screencap -p > delete-$n.png
-  sleep .12
-done
-adb shell settings put global animator_duration_scale 1
-adb shell input tap 874 1804
+adb shell screenrecord --time-limit 9 --bit-rate 3000000 --size 540x1170 /sdcard/swap.mp4 >/tmp/movie.log 2>&1 &
+movie=$!
 sleep 1
+adb shell "input tap $x $y; sleep 3.4; input tap 874 1804"
+wait "$movie" && adb pull /sdcard/swap.mp4 swap.mp4 || cat /tmp/movie.log
+adb shell settings put global animator_duration_scale 0
+sleep 2
 adb exec-out screencap -p > restored.png
 dump_ui /tmp/returned.xml
 python3 - <<'PY'
@@ -32,5 +40,6 @@ from xml.etree import ElementTree as ET
 t=[n.get('text') for n in ET.parse('/tmp/returned.xml').iter()]
 print(t)
 assert all(t.count(x)==1 for x in ('돌보러 가기','돌아오기','13:00','17:00','할 일','지출'))
+print('Smoke: each restored time, title and section appears once')
 PY
 adb emu kill
