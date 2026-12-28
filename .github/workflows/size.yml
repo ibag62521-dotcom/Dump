@@ -1,0 +1,29 @@
+name: Widget size check
+on:
+  workflow_dispatch:
+  push:
+    branches: [preview/widget-size-171]
+    paths: ['src/**', 'res/**', 'tests/**', 'AndroidManifest.xml', 'build.sh', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and test
+        run: bash build.sh
+      - run: bash tests/widget-size.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Corners-171
+          path: |
+            *.png
+            *.mp4
