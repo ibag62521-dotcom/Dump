@@ -12,6 +12,16 @@ import static app.isol.dump.MainActivity.MATCH;
 import static app.isol.dump.MainActivity.WRAP;
 
 final class MotionSheet extends Dialog {
+    MultiSelect selection;
+    void pin(LinearLayout toolbar){
+        LinearLayout.LayoutParams p=host.lp(MATCH,WRAP);
+        p.setMargins(host.dp(15),0,host.dp(15),host.dp(8));
+        panel.addView(toolbar,1,p);
+    }
+    @Override public void onBackPressed(){
+        if(selection!=null&&selection.active())selection.exit();
+        else super.onBackPressed();
+    }
     private final MainActivity host;
     private final LinearLayout panel;
     private final View shade;
@@ -139,7 +149,11 @@ final class MotionSheet extends Dialog {
             float y=Impact.lift(p,travel,room);
             float margin=Math.max(0,Math.min(panel.getLeft(),stage.getWidth()-panel.getRight())-host.dp(2));
             panel.setScaleX(Math.min(1+2*margin/Math.max(1,panel.getWidth()),1+(startX-1)*(1-p)+.012f*wave));
-            panel.setScaleY(1+(startY-1)*(1-p)-.010f*wave);
+            float scaleY=1+(startY-1)*(1-p)-.010f*wave;
+            float roomBelow=Math.max(0,stage.getHeight()-panel.getBottom()-Math.max(0,y));
+            float maxY=center?1+2*Math.min(Math.max(0,panel.getTop()+y),roomBelow)/Math.max(1,panel.getHeight())
+                              :1+roomBelow/Math.max(1,panel.getHeight());
+            panel.setScaleY(Math.min(maxY,scaleY));
             place(y,alpha+(1-alpha)*Math.min(1,p));
         });
         motion.start();

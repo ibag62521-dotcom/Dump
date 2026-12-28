@@ -25,7 +25,7 @@ final class Appearance {
         content.addView(header,a.lp(MATCH,WRAP));a.gap(content,14);
         dialog=a.sheet(content);
         header.addView(a.icon("닫기",a.MUTED,23,dialog::dismiss),a.lp(a.dp(46),a.dp(46)));
-        FrameLayout track=new FrameLayout(a);track.setBackground(a.round(a.FIELD,26));a.pad(track,3,3);
+        FrameLayout track=new FrameLayout(a);track.setBackground(a.round(a.FIELD,26));a.pad(track,3,3);track.setClipToOutline(true);
         pill=new View(a);track.addView(pill,new FrameLayout.LayoutParams(1,MATCH));
         options=a.box(true);track.addView(options,new FrameLayout.LayoutParams(MATCH,WRAP));
         String[] names={"기기 설정","라이트","다크"};
@@ -33,7 +33,7 @@ final class Appearance {
             int index=i;
             TextView button=modes[i]=a.action(names[i],a.INK,()->{
                 if(mode==index)return;
-                mode=index;refresh(true);
+                mode=index;refresh(true);align(true);
             });
             button.setTextSize(15);button.setMinHeight(a.dp(44));a.pad(button,2,6);
             options.addView(button,a.flex());
@@ -48,6 +48,7 @@ final class Appearance {
                 Palette p=Palette.ALL[i];
                 LinearLayout tile=a.box(false);a.pad(tile,4,5);
                 FrameLayout swatch=new FrameLayout(a);
+                swatch.setBackground(a.round(0,16));swatch.setClipToOutline(true);
                 samples[i]=new Art.Waves(a,a.night(mode),p,true);
                 swatch.addView(samples[i],new FrameLayout.LayoutParams(MATCH,MATCH));
                 FrameLayout selected=new FrameLayout(a);
@@ -75,7 +76,10 @@ final class Appearance {
             pill.getLayoutParams().width=target.getWidth();pill.requestLayout();
         }
         if(animate)a.slideLens(pill,target.getLeft(),options.getWidth()-target.getWidth());
-        else pill.setTranslationX(target.getLeft());
+        else{
+            if(pill.getTag() instanceof android.animation.ValueAnimator)((android.animation.ValueAnimator)pill.getTag()).cancel();
+            pill.setTranslationX(target.getLeft());pill.setScaleX(1);pill.setScaleY(1);
+        }
     }
     private void refresh(boolean animate){
         boolean night=a.night(mode);
@@ -84,12 +88,13 @@ final class Appearance {
         for(int i=0;i<modes.length;i++){
             modes[i].setSelected(i==mode);modes[i].setTextColor(i==mode?WHITE:a.MUTED);
         }
-        align(animate);
+        if(!animate)align(false);
         for(int i=0;i<marks.length;i++){
             boolean on=Palette.ALL[i]==color;
             samples[i].previewMode(night);
             View check=marks[i];
             boolean changed=on&&check.getVisibility()!=View.VISIBLE;
+            if(!on)check.animate().cancel();
             check.setVisibility(on?View.VISIBLE:View.INVISIBLE);
             ((View)labels[i].getParent()).setSelected(on);
             labels[i].setTextColor(on?color.accent(a.dark):a.MUTED);

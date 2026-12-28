@@ -13,6 +13,12 @@ final class Impact {
     static float stretch(float t){
         return t>=1?0:(float)(Math.sin(11*t)*Math.exp(-5*t));
     }
+    // Include the extra width on both sides of a lens scaled around its center.
+    static float lensScale(float x,float width,float limit,float desired){
+        if(width<=0||limit<=0)return 1;
+        float room=Math.max(0,Math.min(x,limit-x));
+        return Math.min(desired,1+2*room/width);
+    }
     // Compress only the overshoot if a tall panel has little headroom.
     // The top pivot keeps the edge independent of the panel's stretch.
     static float lift(float p,float distance,float room){

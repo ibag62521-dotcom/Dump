@@ -121,6 +121,11 @@ public class MainActivity extends Activity {
             v.setOutlineSpotShadowColor(dark?colors.tint(0xff0c0204):colors.tint(0xffd68c93));
         }
     }
+    MultiSelect selection;
+    @Override public void onBackPressed(){
+        if(selection!=null&&selection.active())selection.exit();
+        else super.onBackPressed();
+    }
     int sheets;
     Waves homeWaves;
     Backdrop backdrop;
@@ -177,6 +182,7 @@ public class MainActivity extends Activity {
         tools.addView(icon("검색",INK,23,this::search),lp(dp(46),dp(48)));
         header.addView(tools,lp(WRAP,WRAP));
         screen.addView(header,lp(MATCH,WRAP));
+        selection=new MultiSelect(this,header,null);
         scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
         // The outer layout leaves room for glass shadows. Clip the scrolling content itself.
         scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->v.setClipBounds(new Rect(0,0,r-l,b-t)));
@@ -189,7 +195,7 @@ public class MainActivity extends Activity {
         quick.addView(prompt,flex());View div=new View(this);div.setBackgroundColor(LINE);quick.addView(div,lp(dp(1),dp(23)));
         quick.addView(icon("마이크",ACCENT,26,this::voice),lp(dp(53),dp(48)));
         tap(quick,()->edit(null,draft));screen.addView(quick,lp(MATCH,WRAP));gap(screen,12);
-        nav=new FrameLayout(this);glass(nav,33);pad(nav,5,5);screen.addView(nav,lp(MATCH,dp(67)));
+        nav=new FrameLayout(this);glass(nav,33);nav.setClipToOutline(true);pad(nav,5,5);screen.addView(nav,lp(MATCH,dp(67)));
         nav.addOnLayoutChangeListener((v,l,t,r,b,a,c,d,e)->{if(r-l!=d-a)moveTab(false);});
         indicator=new View(this);GradientDrawable pill=round(PALE,30);pill.setStroke(dp(1),dark?colors.tint(0x72ff9898):0xcaffffff);indicator.setBackground(pill);nav.addView(indicator,new FrameLayout.LayoutParams(1,MATCH));
         drawTabs();render(false);
@@ -203,14 +209,19 @@ public class MainActivity extends Activity {
         android.animation.ValueAnimator last=(android.animation.ValueAnimator)pill.getTag();
         if(last!=null)last.cancel();
         float from=pill.getTranslationX();
+        if(Math.abs(target-from)<.5f||!android.animation.ValueAnimator.areAnimatorsEnabled()){
+            pill.setTranslationX(target);pill.setScaleX(1);pill.setScaleY(1);return;
+        }
         android.animation.ValueAnimator motion=android.animation.ValueAnimator.ofFloat(0,1);
         pill.setTag(motion);
         motion.setDuration(430);motion.setInterpolator(new android.view.animation.LinearInterpolator());
         motion.addUpdateListener(v->{
             float t=v.getAnimatedFraction(),wave=Impact.stretch(t);
             float x=from+(target-from)*Impact.spring(t);
-            pill.setTranslationX(Math.max(0,Math.min(limit,x)));
-            pill.setScaleX(1+.26f*wave);pill.setScaleY(1-.14f*wave);
+            x=Math.max(0,Math.min(limit,x));
+            float scale=Impact.lensScale(x,pill.getWidth(),limit,1+.26f*wave);
+            pill.setTranslationX(x);pill.setScaleX(scale);
+            pill.setScaleY(Math.min(1,1-.14f*wave));
         });
         motion.start();
     }
@@ -220,16 +231,17 @@ public class MainActivity extends Activity {
         if(indicator.getLayoutParams().width!=span){indicator.getLayoutParams().width=span;indicator.requestLayout();}
         if(glide!=null)glide.cancel();
         float from=indicator.getTranslationX(),target=tab*span;
-        if(!animate){indicator.setTranslationX(target);indicator.setScaleX(1);indicator.setScaleY(1);return;}
+        if(!animate||Math.abs(from-target)<.5f||!android.animation.ValueAnimator.areAnimatorsEnabled()){indicator.setTranslationX(target);indicator.setScaleX(1);indicator.setScaleY(1);return;}
         glide=android.animation.ValueAnimator.ofFloat(0,1);
         glide.setDuration(510);glide.setInterpolator(new android.view.animation.LinearInterpolator());
         glide.addUpdateListener(a->{
             float t=(float)a.getAnimatedValue();
             float p=spring.getInterpolation(t);
             float stretch=Impact.stretch(t);
-            indicator.setTranslationX(Math.max(0,Math.min(3*span,from+(target-from)*p)));
-            indicator.setScaleX(t==1?1:1+.39f*stretch);
-            indicator.setScaleY(t==1?1:1-.18f*stretch);
+            float x=Math.max(0,Math.min(3*span,from+(target-from)*p));
+            indicator.setTranslationX(x);
+            indicator.setScaleX(Impact.lensScale(x,span,3*span,1+.39f*stretch));
+            indicator.setScaleY(Math.min(1,1-.18f*stretch));
         });glide.start();
     }
     void drawTabs(){
@@ -304,7 +316,7 @@ public class MainActivity extends Activity {
         Alerts.refresh(db,false);
         if(alertSheet!=null)alertSheet.status();
         if(!today.equals(LocalDate.now()))homeDay=today=LocalDate.now();
-        if(dialogs.isEmpty())render(false);
+        if(dialogs.isEmpty()&&!selection.active())render(false);
     }
     protected void onStop(){
         if(activeInput!=null)remember(activeInput.getText().toString());
@@ -312,7 +324,7 @@ public class MainActivity extends Activity {
     }
     protected void onDestroy(){
         for(MotionSheet d:new ArrayList<>(dialogs))d.closeNow();
-        db.close();super.onDestroy();
+        selection.reset();db.close();super.onDestroy();
     }
     void refreshPrompt(){
         quickPrompt.setText(draft.isEmpty()?"빠른 기록":"이어서 쓰기  ·  "+draft);
@@ -328,7 +340,7 @@ public class MainActivity extends Activity {
         remember("");
     }
     void render(boolean animate){
-        renderGeneration++;body.removeAllViews();gap(body,tab==0?10:16);
+        selection.reset();renderGeneration++;body.removeAllViews();gap(body,tab==0?10:16);
         homeFeed=null;homeWaves=null;
         if(tab==0)home();
         else if(tab==3){page(tabs[tab],"");calendar();}
@@ -455,10 +467,13 @@ public class MainActivity extends Activity {
         }
         info.setMinimumHeight(dp(142));card.addView(info,new FrameLayout.LayoutParams(MATCH,WRAP));
         card.setTag(focus==null?0L:focus.id);
-        tap(card,()->{if(focus==null)edit(null,draft,EVENT);else edit(focus,"");});
+
         FrameLayout.LayoutParams plus=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.END|Gravity.TOP);
         plus.setMargins(0,dp(10),dp(10),0);
-        card.addView(addRecord(EVENT,true,focus!=null),plus);
+        FrameLayout add=(FrameLayout)addRecord(EVENT,true,focus!=null);
+        card.addView(add,plus);
+        if(focus==null)tap(card,()->edit(null,draft,EVENT));
+        else selection.bind(card,add,focus,true,()->edit(focus,""));
         feed.addView(card,lp(MATCH,WRAP));
         for(Item e:events)if(e!=focus)row(feed,e,false,null);
         for(int k:new int[]{TASK,COST,NOTE}){
@@ -509,7 +524,8 @@ public class MainActivity extends Activity {
         l.addView(center,flex());
         if(!detail){TextView value=text(i.type==COST?won(i.cost):i.time,16,ACCENT,true);value.setMaxWidth(dp(160));l.addView(value);}
         l.setTag(i.id);
-        tap(l,()->{if(dialog!=null)dialog.dismiss();edit(i,"");});
+        MultiSelect scope=dialog==null?selection:((MotionSheet)dialog).selection;
+        scope.bind(l,(FrameLayout)l.getChildAt(0),i,false,()->{if(dialog!=null)dialog.dismiss();edit(i,"");});
         parent.addView(l,lp(MATCH,WRAP));line(parent);
     }
     void calendar(){
@@ -532,7 +548,7 @@ public class MainActivity extends Activity {
         body.addView(agenda,lp(MATCH,WRAP));showAgenda(agenda,false);
     }
     void showAgenda(LinearLayout agenda,boolean animate){
-        agenda.removeAllViews();
+        selection.reset();agenda.removeAllViews();
         TextView heading=text(selected.format(dateFmt),21,INK,true);pad(heading,4,2);
         agenda.addView(heading,lp(MATCH,WRAP));gap(agenda,4);
         List<Item> items=onDay(selected);
@@ -541,7 +557,7 @@ public class MainActivity extends Activity {
         if(animate&&android.animation.ValueAnimator.areAnimatorsEnabled())enter(agenda,5);
     }
     MotionSheet sheet(LinearLayout content){
-        MotionSheet d=new MotionSheet(this,content);
+        selection.exit();MotionSheet d=new MotionSheet(this,content);
         d.show();
         return d;
     }
@@ -555,7 +571,7 @@ public class MainActivity extends Activity {
         owner.dismiss();
     }
     void offerUndo(String message,long id,Runnable restore){
-        if(undoBar!=null)root.removeView(undoBar);
+        if(undoBar!=null){undoBar.animate().cancel();root.removeView(undoBar);}
         LinearLayout bar=box(true);undoBar=bar;
         bar.setBackground(round(dark?colors.tint(0xffffe6e8):colors.tint(0xff2d191f),23));bar.setElevation(dp(12));
         bar.setPadding(dp(16),dp(2),dp(6),dp(2));
@@ -564,7 +580,9 @@ public class MainActivity extends Activity {
         bar.addView(note,flex());
         bar.addView(action("실행 취소",colors.accent(!dark),()->{
             if(undoBar!=bar)return;
-            undoBar=null;restore.run();
+            try{restore.run();}
+            catch(android.database.sqlite.SQLiteException ex){toast("복원하지 못했어요. 다시 시도해 주세요.");return;}
+            undoBar=null;
             bar.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             bar.animate().cancel();
             bar.animate().alpha(0).scaleX(.79f).scaleY(.53f).translationY(-dp(14))
@@ -618,9 +636,11 @@ public class MainActivity extends Activity {
         LinearLayout l=box(false);LinearLayout bar=box(true);
         EditText q=field("전체 기록 검색","");q.setSingleLine();bar.addView(q,flex());l.addView(bar,lp(MATCH,WRAP));
         LinearLayout results=box(false);l.addView(results,lp(MATCH,WRAP));l.setMinimumHeight((int)(root.getHeight()*.64));
-        Dialog d=sheet(l);bar.addView(action("닫기",ACCENT,d::dismiss));
+        MotionSheet d=sheet(l);bar.addView(action("닫기",ACCENT,d::dismiss));
+        d.selection=new MultiSelect(this,bar,d);
+        d.setOnDismissListener(ignored->d.selection.reset());
         Runnable find=()->{
-            String term=q.getText().toString().trim().toLowerCase(Locale.ROOT);results.removeAllViews();
+            d.selection.reset();String term=q.getText().toString().trim().toLowerCase(Locale.ROOT);results.removeAllViews();
             if(term.isEmpty()){empty(results,"제목, 날짜, 금액으로 보관함까지 검색해요.");return;}
             for(Item i:db.read(null,"id DESC")){
                 String data=(i.title+" "+i.subtitle()+" "+i.day+" "+(i.cost>0?i.cost:"")).toLowerCase(Locale.ROOT);
@@ -723,7 +743,7 @@ public class MainActivity extends Activity {
         panel.addView(input,lp(MATCH,WRAP));gap(panel,12);
         FrameLayout segments=new FrameLayout(this);
         segments.setBackground(round(dark?colors.tint(0x7718090f):colors.tint(0x80f1d5d9),23));
-        pad(segments,3,3);
+        pad(segments,3,3);segments.setClipToOutline(true);
         View selectedChip=new View(this);
         selectedChip.setBackground(round(FILL,20));
         segments.addView(selectedChip,new FrameLayout.LayoutParams(1,MATCH));
@@ -801,6 +821,7 @@ public class MainActivity extends Activity {
                 if(animate&&highlighted>=0){
                     slideLens(selectedChip,chip.getLeft(),choice.getWidth()-chip.getWidth());
                 }else{
+                    if(selectedChip.getTag() instanceof android.animation.ValueAnimator)((android.animation.ValueAnimator)selectedChip.getTag()).cancel();
                     selectedChip.setTranslationX(chip.getLeft());
                     selectedChip.setScaleX(1);selectedChip.setScaleY(1);
                 }

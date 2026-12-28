@@ -73,7 +73,7 @@ final class DayGrid extends ViewGroup {
         if(changed||travel==null){
             stop();
             TextView selected=numbers[value.getDayOfMonth()];
-            cx=x(selected);cy=y(selected);
+            cx=x(selected);cy=y(selected);selected.setTextColor(MainActivity.WHITE);
             glass=new LinearGradient(0,-row*.48f,0,row*.48f,
                 Palette.blend(a.FILL,MainActivity.WHITE,.065f),a.FILL,Shader.TileMode.CLAMP);
         }
@@ -136,7 +136,11 @@ final class DayGrid extends ViewGroup {
         super.onDraw(canvas);
         float radius=Math.min(row*.465f,getWidth()/15f);
         float corner=radius*.82f;
-        canvas.save();canvas.translate(cx,cy);canvas.scale(1+stretch,1-Math.abs(stretch)*.55f);
+        float border=Math.max(1,a.dp(.7f))*.5f;
+        float extent=radius+border;
+        float sx=Math.min(1+stretch,Math.min(cx,getWidth()-cx)/extent);
+        float sy=Math.min(1-Math.abs(stretch)*.55f,Math.min(cy-head,getHeight()-cy)/extent);
+        canvas.save();canvas.translate(cx,cy);canvas.scale(Math.max(0,sx),Math.max(0,sy));
         bounds.set(-radius,-radius,radius,radius);
         paint.setStyle(Paint.Style.FILL);paint.setShader(glass);paint.setAlpha((int)(255*opacity));
         canvas.drawRoundRect(bounds,corner,corner,paint);

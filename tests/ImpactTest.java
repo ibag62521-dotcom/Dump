@@ -17,6 +17,18 @@ final class ImpactTest {
             }
         }
         assert Impact.lift(Impact.spring(.31f),72,100)<-8;
+        for(int w:new int[]{46,89,107,321})for(int limit:new int[]{2*w,3*w}){
+            for(float from:new float[]{0,w,limit,w*.5f})for(int target:new int[]{0,w,limit}){
+                for(int k=0;k<=1000;k++){
+                    float t=k/1000f,x=Math.max(0,Math.min(limit,from+(target-from)*Impact.spring(t)));
+                    float scale=Impact.lensScale(x,w,limit,1+.26f*Impact.stretch(t));
+                    float extra=w*(scale-1)/2;
+                    assert x-extra>=-.001f&&x+w+extra<=limit+w+.001f;
+                    if(k==1000)assert x==target&&scale==1;
+                }
+            }
+        }
+        System.out.println("Selection lens bounds checks passed");
         System.out.println("Sheet spring, clearance and rest checks passed");
     }
 }

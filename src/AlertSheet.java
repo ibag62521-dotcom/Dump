@@ -69,7 +69,7 @@ final class AlertSheet {
         LinearLayout line=a.box(true);
         FrameLayout base=new FrameLayout(a);
         base.setBackground(a.round(a.dark?a.colors.tint(0x8c1f1015):a.colors.tint(0x94faddde),23));
-        a.pad(base,3,3);
+        a.pad(base,3,3);base.setClipToOutline(true);
         View pill=new View(a);pill.setBackground(a.round(a.FILL,21));
         base.addView(pill,new FrameLayout.LayoutParams(1,MATCH));
         base.addView(line,new FrameLayout.LayoutParams(MATCH,WRAP));
