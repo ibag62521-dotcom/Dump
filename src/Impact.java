@@ -2,6 +2,9 @@ package app.isol.dump;
 
 // Shared damped response for the navigation lens, sheets and record transitions.
 final class Impact {
+    static boolean dismissDrag(float offset,float distance,long elapsed,float threshold,float minFling,float speed){
+        return offset+distance>threshold || (distance>minFling && distance*1000>speed*elapsed);
+    }
     static float smooth(float t){
         t=Math.max(0,Math.min(1,t));
         return t*t*(3-2*t);

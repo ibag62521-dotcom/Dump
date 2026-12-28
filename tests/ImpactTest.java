@@ -1,6 +1,12 @@
 package app.isol.dump;
 final class ImpactTest {
     public static void main(String[] args){
+        assert Impact.dismissDrag(0,431,573,310,79,2231);
+        assert !Impact.dismissDrag(0,110,420,310,79,2231);
+        assert !Impact.dismissDrag(0,0,0,310,79,2231);
+        assert Impact.dismissDrag(0,195,70,310,79,2231);
+        assert !Impact.dismissDrag(45,-30,50,310,79,2231);
+        assert Impact.dismissDrag(55,270,375,310,79,2231);
         assert Impact.spring(0)==0 && Impact.spring(1)==1;
         assert Impact.stretch(1)==0;
         for(float room:new float[]{0,1,6,20,90,300}){

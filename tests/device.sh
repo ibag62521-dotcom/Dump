@@ -181,7 +181,7 @@ node=ET.parse('/tmp/open.xml').find(".//node[@text='기록 편집']")
 a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
 # The handle is 26dp high, immediately above the 44dp title row.
 y=(b+d)//2-91
-print(y, min(y+680,2220))
+print(y, min(y+431,2220))
 PYROW
 )
   echo "Testing editor handle at $handle, long pull to $end"
@@ -190,7 +190,7 @@ PYROW
   dump_ui /tmp/pull.xml
   grep -q '기록 편집' /tmp/pull.xml
   adb exec-out screencap -p > short-pull.png
-  adb shell input swipe 540 "$handle" 540 "$end" 650
+  adb shell input swipe 540 "$handle" 540 "$end" 380
   sleep 2
   adb exec-out screencap -p > long-pull.png
   dump_ui /tmp/closed.xml
