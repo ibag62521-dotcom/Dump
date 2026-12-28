@@ -192,6 +192,8 @@ public class MainActivity extends Activity {
         header.addView(tools,lp(WRAP,WRAP));
         screen.addView(header,lp(MATCH,WRAP));
         scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        // The outer layout leaves room for glass shadows. Clip the scrolling content itself.
+        scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->v.setClipBounds(new Rect(0,0,r-l,b-t)));
         body=box(false);scroll.addView(body,new ScrollView.LayoutParams(MATCH,WRAP));
         screen.addView(scroll,new LinearLayout.LayoutParams(MATCH,0,1));
         gap(screen,8);
@@ -340,7 +342,8 @@ public class MainActivity extends Activity {
         remember("");
     }
     void render(boolean animate){
-        renderGeneration++;body.removeAllViews();gap(body,16);
+        renderGeneration++;body.removeAllViews();gap(body,tab==0?10:16);
+        homeFeed=null;
         if(tab==0)home();
         else if(tab==3){page(tabs[tab],"");calendar();}
         else{
@@ -406,18 +409,18 @@ public class MainActivity extends Activity {
             if(dates.contains(day))dot.setBackground(round(active?WHITE:BLUE,4));
             cell.addView(dot,lp(dp(4),dp(4)));
             slot.addView(cell,new FrameLayout.LayoutParams(MATCH,WRAP,Gravity.CENTER));
-            slot.setMinimumHeight(dp(65));
+            slot.setMinimumHeight(dp(62));
             tap(slot,()->selectHomeDay(day));
             strip.addView(slot,new LinearLayout.LayoutParams(0,MATCH,1));
         }
-        body.addView(strip,lp(MATCH,WRAP));gap(body,15);
+        body.addView(strip,lp(MATCH,WRAP));gap(body,12);
     }
     List<Item> onDay(LocalDate day){return db.read("saved=0 AND day=?","time ASC,id DESC",day.toString());}
     View addRecord(int type,boolean onCard){
         FrameLayout button=new FrameLayout(this);
         button.setContentDescription(labels[type]+" 추가");
         FrameLayout circle=new FrameLayout(this);
-        GradientDrawable bg=round(onCard?0x33ffffff:PALE,24);
+        GradientDrawable bg=round(onCard?0x5523448d:PALE,24);
         if(onCard)bg.setStroke(Math.max(1,dp(.7f)),0x80ffffff);
         circle.setBackground(bg);
         circle.addView(new Symbol(this,"추가",onCard?WHITE:BLUE),new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
@@ -447,7 +450,7 @@ public class MainActivity extends Activity {
         }
         Item focus=next!=null?next:events.isEmpty()?null:events.get(events.size()-1);
         FrameLayout card=new FrameLayout(this);card.addView(new Waves(this,dark),new FrameLayout.LayoutParams(MATCH,MATCH));
-        LinearLayout info=box(false);info.setGravity(Gravity.CENTER_VERTICAL);pad(info,21,17);
+        LinearLayout info=box(false);info.setGravity(Gravity.CENTER_VERTICAL);pad(info,21,14);
         if(focus!=null){
             String label=current&&next!=null?"다가오는 일정":name+" 일정";
             info.addView(text(label,14,0xeaffffff,true));gap(info,3);
@@ -457,7 +460,7 @@ public class MainActivity extends Activity {
         gap(info,5);
         TextView caption=text(focus==null?"새 일정 추가":focus.title,focus==null?17:21,WHITE,true);
         caption.setMaxLines(2);caption.setEllipsize(TextUtils.TruncateAt.END);info.addView(caption,lp(MATCH,WRAP));
-        info.setMinimumHeight(dp(150));card.addView(info,new FrameLayout.LayoutParams(MATCH,WRAP));
+        info.setMinimumHeight(dp(142));card.addView(info,new FrameLayout.LayoutParams(MATCH,WRAP));
         card.setTag(focus==null?0L:focus.id);
         tap(card,()->{if(focus==null)edit(null,draft,EVENT);else edit(focus,"");});
         FrameLayout.LayoutParams plus=new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.END|Gravity.TOP);
@@ -468,7 +471,7 @@ public class MainActivity extends Activity {
         for(int k:new int[]{TASK,COST,NOTE}){
             List<Item> group=new ArrayList<>();
             for(Item i:items)if(i.type==k)group.add(i);
-            gap(feed,14);
+            gap(feed,8);
             LinearLayout h=box(true);h.setPadding(dp(4),0,0,0);
             h.setTag("section:"+labels[k]);h.addView(text(labels[k],20,INK,true));
             if(!group.isEmpty()&&(k!=COST||group.size()>1)){
@@ -476,7 +479,7 @@ public class MainActivity extends Activity {
                 TextView value=text(sub,15,k==COST?BLUE:MUTED,true);pad(value,10,0);
                 value.setMaxLines(1);value.setEllipsize(TextUtils.TruncateAt.END);h.addView(value,flex());
             }else h.addView(new Space(this),flex());
-            h.addView(addRecord(k,false),lp(dp(48),dp(48)));
+            h.addView(addRecord(k,false),lp(dp(48),dp(44)));
             feed.addView(h,lp(MATCH,WRAP));
             if(group.isEmpty()){
                 tap(h,()->edit(null,draft,k));gap(feed,6);line(feed);
@@ -485,7 +488,8 @@ public class MainActivity extends Activity {
         }
     }
     void row(LinearLayout parent,Item i,boolean detail,Dialog dialog){
-        LinearLayout l=box(true);l.setMinimumHeight(dp(62));pad(l,1,8);
+        boolean compact=parent==homeFeed;
+        LinearLayout l=box(true);l.setMinimumHeight(dp(compact?52:62));pad(l,1,compact?3:8);
         if(i.type==TASK){
             FrameLayout check=new FrameLayout(this);check.setContentDescription(i.done?"완료 취소":"할 일 완료");
             FrameLayout dot=new FrameLayout(this);GradientDrawable d=round(i.done?FILL:0,14);d.setStroke(dp(2),BLUE);dot.setBackground(d);

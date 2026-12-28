@@ -24,7 +24,7 @@ for entry in '일정: 오후 3시 팀 프로젝트 회의' '할 일: 영어 단�
   adb shell am force-stop app.isol.dump
   adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '$entry'"
   sleep 2
-  save_entry "$entry" 
+  save_entry "$entry"
 done
 sleep 2
 adb exec-out screencap -p > light.png
