@@ -72,7 +72,7 @@ final class Records extends SQLiteOpenHelper {
         ContentValues v=new ContentValues();v.put("fire",i.fire);v.put("later",i.later);
         getWritableDatabase().update("notes",v,"id=?",new String[]{Long.toString(i.id)});
     }
-    void changed(){Widgets.refresh(context);}
+    void changed(){Widgets.refresh(context);CalendarLink.changed(context);}
     void write(Item i){store(i);Alerts.clear(context,i.id);Alerts.arm(this);changed();}
     void saveAll(Item... items){
         SQLiteDatabase db=getWritableDatabase();

@@ -293,6 +293,10 @@ public class MainActivity extends Activity {
     }
     public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
+        if(code==170){
+            if(CalendarLink.allowed(this))new CalendarSettings(this);
+            else toast("연동하려면 앱 설정에서 캘린더 권한을 허용해 주세요.");
+        }
         if(code==42){
             Alerts.refresh(db,false);
             if(alertSheet!=null)alertSheet.status();
@@ -314,15 +318,27 @@ public class MainActivity extends Activity {
         if(Alerts.OPEN.equals(intent.getAction()))openReminder(intent);
         else if(Widgets.OPEN.equals(intent.getAction()))Widgets.open(this,intent);
     }
+    final BroadcastReceiver syncReceiver=new BroadcastReceiver(){
+        public void onReceive(Context c,Intent i){
+            if(dialogs.isEmpty()&&!selection.active())render(false);
+        }
+    };
+    protected void onStart(){
+        super.onStart();
+        IntentFilter f=new IntentFilter(CalendarLink.DONE);
+        if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(syncReceiver,f,Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(syncReceiver,f);
+    }
     protected void onResume(){
         super.onResume();
-        Widgets.refresh(this);
+        CalendarLink.watch(this);CalendarLink.changed(this);Widgets.refresh(this);
         Alerts.refresh(db,false);
         if(alertSheet!=null)alertSheet.status();
         if(!today.equals(LocalDate.now()))homeDay=today=LocalDate.now();
         if(dialogs.isEmpty()&&!selection.active())render(false);
     }
     protected void onStop(){
+        unregisterReceiver(syncReceiver);
         if(activeInput!=null)remember(activeInput.getText().toString());
         super.onStop();
     }
@@ -562,6 +578,7 @@ public class MainActivity extends Activity {
         body.addView(agenda,lp(MATCH,WRAP));showAgenda(agenda,false);
         gap(body,14);
         LinearLayout links=box(true);links.setBackground(lens(24,false));
+        links.addView(action("캘린더 연동",ACCENT,()->new CalendarSettings(this)),flex());
         links.addView(action("홈 화면 위젯",ACCENT,()->new WidgetShelf(this)),flex());
         body.addView(links,lp(MATCH,WRAP));
     }
