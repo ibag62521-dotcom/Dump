@@ -160,7 +160,6 @@ final class MotionSheet extends Dialog {
     }
     private boolean drag(View v,MotionEvent e){
         if(closing)return true;
-        if(e.getActionMasked()!=MotionEvent.ACTION_MOVE)android.util.Log.i("DumpTest","action="+e.getActionMasked()+" y="+e.getRawY()+" top="+panel.getTop()+" delta="+(e.getRawY()-touchY)+" drawn="+panel.getTranslationY()+" threshold="+Math.min(host.dp(118),panel.getHeight()*.28f));
         switch(e.getActionMasked()){
             case MotionEvent.ACTION_DOWN:
                 stopMotion();touchY=e.getRawY();offset=panel.getTranslationY();downTime=e.getEventTime();break;
@@ -173,8 +172,10 @@ final class MotionSheet extends Dialog {
                 panel.setAlpha(1);shade.setAlpha(1-Math.min(1,f));break;
             case MotionEvent.ACTION_UP:
                 float distance=e.getRawY()-touchY;
-                if(panel.getTranslationY()>Math.min(host.dp(118),panel.getHeight()*.28f)||
-                    (distance>host.dp(30)&&distance*1000>host.dp(850)*(e.getEventTime()-downTime))){
+                // MOVE events may be batched while the glass is rendering. The UP
+                // position includes the final segment, even when it was never drawn.
+                if(Impact.dismissDrag(offset,distance,e.getEventTime()-downTime,
+                    Math.min(host.dp(118),panel.getHeight()*.28f),host.dp(30),host.dp(850))){
                     cancel();break;
                 }
                 settle(panel.getTranslationY(),false);break;

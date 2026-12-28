@@ -40,7 +40,7 @@ for length in 431 431 680; do
       gesture tap '강아지 돌보러 가기'
       verify '기록 편집'
   else
-      echo "Stayed open on $length"
+      echo "Stayed open on $length"; exit 1
   fi
 done
 adb emu kill
