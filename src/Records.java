@@ -73,12 +73,13 @@ final class Records extends SQLiteOpenHelper {
         getWritableDatabase().update("notes",v,"id=?",new String[]{Long.toString(i.id)});
     }
     void write(Item i){store(i);Alerts.clear(context,i.id);Alerts.arm(this);}
-    void savePair(Item first,Item second){
+    void saveAll(Item... items){
         SQLiteDatabase db=getWritableDatabase();
         db.beginTransaction();
-        try{store(first);store(second);db.setTransactionSuccessful();}
+        try{for(Item item:items)store(item);db.setTransactionSuccessful();}
         finally{db.endTransaction();}
-        Alerts.clear(context,first.id);Alerts.arm(this);
+        for(Item item:items)Alerts.clear(context,item.id);
+        Alerts.arm(this);
     }
     void remove(Item i){
         getWritableDatabase().delete("notes","id=?",new String[]{Long.toString(i.id)});

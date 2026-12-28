@@ -59,7 +59,7 @@ final class Expense {
         Matcher m=WON.matcher(s);
         while(m.find()){
             String raw=m.group(1)!=null?m.group(1):m.group(2);
-            if(m.start()>0&&Character.isLetter(s.charAt(m.start()-1))&&raw.trim().matches("[억만천백십]"))continue;
+            if(m.start()>0&&!Character.isWhitespace(s.charAt(m.start()))&&Character.isLetter(s.charAt(m.start()-1))&&raw.trim().matches("[억만천백십]"))continue;
             long v=amount(raw);
             if(v==0)continue;
             Matcher rest=WON.matcher(s);
