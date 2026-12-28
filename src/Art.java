@@ -117,7 +117,10 @@ final class Art {
         private boolean covered;
         void setCovered(boolean covered){
             this.covered=covered;
-            if(loop==null)return;
+            if(loop==null){
+                if(!covered&&isShown()&&getWindowVisibility()==VISIBLE)motion(true);
+                return;
+            }
             if(covered)loop.pause();
             else if(loop.isPaused())loop.resume();
         }

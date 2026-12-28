@@ -27,9 +27,24 @@ print(texts)
 assert all(texts.count(s)==1 for s in ('커피','10,000원','애니 보기','13:00'))
 PY
 echo 'Smoke: one expense, one timed event, no duplicates after restart'
+read -r x y < <(python3 - <<'POINT'
+import re
+from xml.etree import ElementTree as ET
+target=ET.parse('/tmp/both.xml').find(".//node[@text='애니 보기']")
+a,b,c,d=map(int,re.findall('[0-9]+',target.get('bounds')))
+print((a+c)//2,(b+d)//2)
+POINT
+)
+# The initial home screen ran with animations turned off for UIAutomator.
+# Relaunch with normal motion and prove that the waves move before editing.
 adb shell settings put global animator_duration_scale 1
-sleep 1
-click_label '애니 보기'
+adb shell am force-stop app.isol.dump
+adb shell am start -W -n app.isol.dump/.MainActivity
+sleep 2
+adb exec-out screencap -p > pre1.png
+sleep 2
+adb exec-out screencap -p > pre2.png
+adb shell input tap "$x" "$y"
 sleep 2
 dump_ui /tmp/open.xml
 grep -q '기록 편집' /tmp/open.xml
@@ -54,7 +69,8 @@ def changed(a,b):
 for name in ['blur2','blur3']:
     print(name,changed('blur1',name))
     assert not changed('blur1',name)
-assert changed('wave1','wave2')
+print('motion before and after',changed('pre1','pre2'),changed('wave1','wave2'))
+assert changed('pre1','pre2') and changed('wave1','wave2')
 print('Smoke: background stable under editor and nested settings, waves resume on close')
 PY
 adb emu kill
