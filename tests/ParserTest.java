@@ -4,6 +4,15 @@ class ParserTest {
     static LocalDate base=LocalDate.of(2026,12,27);
     static Parser parse(String s){return new Parser(s,base);}
     public static void main(String[] args){
+        assert parse("오늘 4500짜리 커피 샀어").cost==4500;
+        assert parse("오늘 4500짜리 커피 샀어").title.equals("커피");
+        assert parse("10시에 애니 봐야해").type==Parser.EVENT;
+        assert parse("10시에 애니 봐야해").title.equals("애니 보기");
+        assert parse("10시에 서류 봐야 해").type==Parser.TASK;
+        assert parse("할 일: 10시에 애니 봐야해").type==Parser.TASK;
+        assert parse("4500짜리 보조배터리 규격").type!=Parser.COST;
+        assert parse("4500짜리 커피 사야 해").type==Parser.TASK;
+        assert parse("4500짜리 커피 안 샀어").type!=Parser.COST;
         Parser p=parse("내일 오후 3시 팀플 회의");
         assert p.type==1&&p.title.equals("팀플 회의")&&p.date.equals(base.plusDays(1))&&p.time.equals("15:00");
         assert parse("일본어 단어 복습").type==2;
