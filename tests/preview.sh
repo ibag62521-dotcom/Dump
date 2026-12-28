@@ -32,7 +32,28 @@ assert 'Dump' not in texts
 for label in ['오늘','팀 프로젝트 회의','할 일','지출','커피','4,500원','빠른 기록']:
     assert label in texts,label
 PY
-eval "$(declare -f click_label | sed 's/click_label/click_description/;s/get("text")/get("content-desc")/g')"
+click_description(){
+  dump_ui /tmp/current.xml
+  python3 - "$1" <<'PYTAP'
+import re,sys,subprocess
+from xml.etree import ElementTree as ET
+nodes=ET.parse('/tmp/current.xml').iter()
+if sys.argv[1]=='other-day':
+    n=next(n for n in nodes if '요일' in n.get('content-desc','') and n.get('selected')=='false')
+else:
+    n=next(n for n in nodes if n.get('content-desc')==sys.argv[1])
+a,b,c,d=map(int,re.findall('[0-9]+',n.get('bounds')))
+subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
+PYTAP
+  sleep 1
+}
+click_description other-day
+adb exec-out screencap -p > another-day.png
+dump_ui /tmp/other.xml
+! grep -q '팀 프로젝트 회의' /tmp/other.xml || exit 1
+click_label '홈'
+dump_ui /tmp/today.xml
+grep -q '팀 프로젝트 회의' /tmp/today.xml
 click_description '일정 추가'
 dump_ui /tmp/new.xml
 grep -q '시간 추가' /tmp/new.xml
