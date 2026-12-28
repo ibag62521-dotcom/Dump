@@ -36,6 +36,7 @@ final class Batch {
         s=s.replaceFirst("거라고\\s*했(?:어요|어|다|는데)[.!~]*$","거야")
             .replaceFirst("거고$","거야").replaceFirst("이고$","")
             .replaceFirst("만나기로\\s*했(?:어|다|어요)$","만날 예정");
+        s=Expense.priceTags(s);
         if(s.contains("원"))s=s.replaceFirst("사\\s*(?:먹고|마시고)$"," 샀어");
         if(s.contains("원")&&s.matches(".*(?:구매|결제|구입|지불|주문|지출|예매)하고$"))
             return s.substring(0,s.length()-2)+"했어";

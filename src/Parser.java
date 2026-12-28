@@ -15,6 +15,7 @@ final class Parser {
     static final Pattern SCHEDULE=Pattern.compile("^(일정|약속)(?:\\s*[:：]\\s*|\\s+|$)");
     static final Pattern OBLIGATION=Pattern.compile("(?:[가-힣]야\\s*(?:하(?:는데|지|고|는|니|죠|자|겠|다)|해|돼|되|함|할|겠)|해야지|해야겠|해야만|해야$|잊지\\s*말|잊으면\\s*안|잊지\\s*않|꼭\\s*하기|알려\\s*줘|리마인드|기억해\\s*줘|(?:사|구매하|결제하|납부하|송금하|내|챙기|제출하|예약하|읽|쓰|먹|마시|연락하)기로|(?:살|낼|보낼|구매할|결제할|납부할|먹을|할)\\s*(?:예정|계획|거야|거예요|거임))");
     static final Pattern ACTION=Pattern.compile("(?:하기|사기|내기|제출|결제하기|복습|공부|청소|읽기|쓰기|보기|먹기|마시기|가기|전화하기|준비|챙기기|보내기|받기|예약하기|신청하기|확인하기|주문하기|납부하기|끝내기|운동하기|만들기|찾기|연락하기|장보기|정리|구매|하기로|해두기|하자|사자|가자|해야지|잊지 말기|할 것|할일)$");
+    private static final Pattern WATCH=Pattern.compile("^(.*?)(?:을|를)?\\s*(?:봐야|보아야)\\s*(?:해|돼|함|한다|되는데|해요|돼요|겠어)[.!~]*$");
     static final Pattern MEETING=Pattern.compile("(?:회의|미팅|면접|약속|시험|강의|수업|면담|세미나|진료|검진|회식|모임|워크숍|콘서트|발표회|생일|기념일|결혼식|상담|예약)(?:[이가]?\\s*(?:있어|있다|있음|예정|잡혔어|확정|이야|야))?$");
     static final Pattern JOURNAL=Pattern.compile("(?:했어|했다|했음|먹었어|먹었다|갔어|갔다|왔어|왔다|끝났어|좋았어|좋았다|피곤해|피곤했어|였어|였음|재밌었어|즐거웠어|예뻤어|행복했어|좋아|좋다|좋네|좋았네|싫다|힘들었어|맛있었어|맛있다|추워|덥다|흐리다|온다|올까|더라|같아|온대|이래|완료|취소|아니야|싶어|어땠어|기억해둘 것|미정|했어요|했습니다|다녀왔어|마셨어|하지 마|않았어|[?？])$");
     static final Pattern INFO=Pattern.compile("^(?:아이디어|일기|생각|참고|주소|비밀번호|인증번호|주문번호|전화번호|계좌번호)(?:\\s|[:：]|$)");
@@ -165,9 +166,16 @@ final class Parser {
             boolean range=s.substring(clock.end()).matches("^\\s*(?:부터|~|–|—|-).*");
             if(!range)s=without(s,clock);
         }
-        String text=Expense.tidy(s);
+        String text=Expense.priceTags(Expense.tidy(s));
         Expense money=Expense.find(text,forced==COST);
         if(money!=null&&!money.multiple)cost=money.value;
+        // A viewing plan at a fixed time is an event. Explicit task prefixes,
+        // deadlines and requests to check something still keep task priority.
+        Matcher watch=WATCH.matcher(text);
+        if(hasTime&&money==null&&!original.contains("까지")&&(forced<0||forced==EVENT)&&watch.matches()
+                &&watch.group(1).trim().matches(".*(?:애니|애니메이션|영화|드라마|시리즈|영상|유튜브|방송|공연|야구|축구|경기|티비|TV|티브이|예능|뉴스|넷플릭스|연극|뮤지컬|콘서트|만화|강의|[0-9]+화)")){
+            title=watch.group(1).trim()+" 보기";type=EVENT;return;
+        }
         boolean obligation=OBLIGATION.matcher(text).find();
         boolean action=ACTION.matcher(text).find();
         boolean past=JOURNAL.matcher(text).find();

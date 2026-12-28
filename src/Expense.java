@@ -11,11 +11,17 @@ final class Expense {
     private static final String VALUE="(?:"+PART+"{1,9}(?:"+NUM+")?|"+NUM+")";
     private static final Pattern WON=Pattern.compile("(?<![0-9.,])(?:[₩￦]\\s*("+VALUE+")\\s*원?|("+VALUE+")\\s*원(?!인|칙|서|룸|격|래|가율|장))");
     private static final Pattern UNITS=Pattern.compile("("+NUM+")?([억만천백십])?");
+    // A missing currency unit is safe to infer only with purchase context.
+    private static final Pattern PRICE_TAG=Pattern.compile("(?<![0-9.,₩￦])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{3,9}|[0-9]{1,4}(?:\\.\\d+)?[만천])\\s*(?=짜리)");
+    static String priceTags(String raw){
+        if(!raw.contains("짜리")||!(SPEND.matcher(raw).find()||raw.matches(".*(?:사고|사먹|사서|사\\s*마시|먹고|마시고|사야|살\\s*거|구매|구입|주문).*")))return raw;
+        return PRICE_TAG.matcher(raw).replaceAll("$1원");
+    }
     private static final Pattern BARE=Pattern.compile("(?<![0-9.,])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{3,9})(?=\\s*(?:결제|지불|지출|썼|씀|사용했|나왔|냈|원|$))");
     private static final Pattern SPEND=Pattern.compile("결제|지불|지출|썼|씀|사용했|구매했|구입했|샀|먹었|마셨|나왔|냈어|긁었");
     private static final Pattern NOT_SPENT=Pattern.compile("예산|한도|잔액|잔고|저축|월급|수입|입금|환불|환급|받았|받음|취소|포인트|벌었|벌었다|얼마|가격표|가격은|시세|비교|비싸|저렴|할인율|미정|고민|(?:안|못)\\s*(?:썼|샀|먹었|마셨|냈|결제)|(?:쓰|사|먹|내|결제하)지\\s*않|(?:쓸|살|낼|먹을|마실|결제할|구매할)\\s*(?:수|까|지|생각)|(?:인데|이래|이라네|이야|입니다|같아|맞아)[.!?~]*$|[?？]");
     private static final Pattern VERB=Pattern.compile(
-        "(?:\\s*(?:카드로|현금으로|간편결제로|총|정도|이나|가량|씩|밖에|주고|내고|들여서|써서|사서|사다|결제하고|구매하고|마시고\\s*왔어|먹고\\s*왔어|마시고|먹고|타고|타는데|사는데|먹는데|마시는데|샀는데|먹었는데|마셨는데|탔는데|썼는데|결제했는데|구매했는데|(?:결제|지불|지출|사용|구매|구입|소비|주문|이용|입장|예매|충전|지급)(?:을|를)?\\s*(?:했어|했다|했습니다|했어요|했음|함|완료|해버렸어)?|사\\s*먹었어|사\\s*마셨어|먹었|마셨|썼|샀|냈|들었|들어갔|나왔|탔|긁었|시켰|사먹었|사마셨|먹음|마심|씀|냄|탐|삼|나옴|듦|소요)(?:어요|습니다|어|다|음|네요|네|요|는데|더라|더라고|지)?[.!~ㅋㅎㅠㅜ]*)$");
+        "(?:\\s*(?:카드로|현금으로|간편결제로|총|정도|이나|가량|씩|밖에|주고|내고|들여서|써서|사서|사다|결제하고|구매하고|마시고\\s*왔어|먹고\\s*왔어|마시고|먹고|타고|타는데|사는데|먹는데|마시는데|샀는데|먹었는데|마셨는데|탔는데|썼는데|결제했는데|구매했는데|(?:결제|지불|지출|사용|구매|구입|소비|주문|이용|입장|예매|충전|지급)(?:을|를)?\\s*(?:했어|했다|했습니다|했어요|했음|함|완료|해버렸어)?|사\\s*먹었어|사\\s*마셨어|먹었|마셨|썼|샀고|샀|냈|들었|들어갔|나왔|탔|긁었|시켰|사먹었|사마셨|먹음|마심|씀|냄|탐|삼|나옴|듦|소요)(?:어요|습니다|어|다|음|네요|네|요|는데|더라|더라고|지)?[.!~ㅋㅎㅠㅜ]*)$");
     final String before,after;
     final long value;
     final boolean multiple;

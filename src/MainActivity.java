@@ -123,15 +123,15 @@ public class MainActivity extends Activity {
     }
     int sheets;
     Waves homeWaves;
+    Backdrop backdrop;
     void blur(boolean open){
         boolean covered=sheets>0;
         sheets=Math.max(0,sheets+(open?1:-1));
         // Avoid repeatedly invalidating a rectangular subregion of the blurred layer.
         if(covered==(sheets>0))return;
         if(homeWaves!=null)homeWaves.setCovered(sheets>0);
-        if(android.os.Build.VERSION.SDK_INT>=31){
-            root.setRenderEffect(sheets>0?RenderEffect.createBlurEffect(dp(9),dp(9),Shader.TileMode.CLAMP):null);
-        }
+        if(sheets>0)backdrop=new Backdrop(root,dp(4));
+        else if(backdrop!=null){backdrop.close();backdrop=null;}
     }
     void enter(View v,float y){
         v.animate().cancel();v.setAlpha(0);v.setTranslationY(dp(y));
