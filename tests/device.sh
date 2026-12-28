@@ -108,6 +108,20 @@ assert '일정 추가' in actions and '지출 추가' in actions
 assert not any('짜리 먹었어' in (text or '') for text in texts)
 print('Smoke: coffee title and 4,500 won persisted')
 PY
+# Verify the real quick-record preview and persisted task title after upgrade.
+adb shell am force-stop app.isol.dump
+adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '나 강아지 보러가야해'"
+sleep 3
+dump_ui /tmp/task-title-preview.xml
+grep -q '저장 제목  ·  강아지 보러 가기' /tmp/task-title-preview.xml
+adb exec-out screencap -p > task-title-preview.png
+click_label '저장'
+sleep 2
+dump_ui /tmp/task-title-saved.xml
+grep -q 'text="강아지 보러 가기"' /tmp/task-title-saved.xml
+! grep -q '나 강아지 보러가야해' /tmp/task-title-saved.xml
+adb exec-out screencap -p > task-title-saved.png
+echo 'Smoke: concise task title persisted'
 adb shell cmd uimode night yes
 sleep 3
 adb shell am force-stop app.isol.dump

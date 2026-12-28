@@ -65,6 +65,47 @@ final class Parser {
         return t.replaceFirst("가야(?:\\s*하.*|\\s*해.*|\\s*되.*|\\s*돼.*|$)","가기")
                 .replaceFirst("가고$","가기").replaceFirst("하고$","").trim();
     }
+    // Only normalize recognized conversational task endings. Keep unknown wording,
+    // negation, quantities and qualifiers rather than guessing what the user meant.
+    private static final String TASK_NOUN="제출|신청|예약|확인|정리|준비|복습|공부|청소|연락|전화|납부|결제|구매|송금|운동|세탁|반납|수정|작성|검토|등록|삭제|설치|업데이트|백업";
+    private static final String TASK_DUTY="야\\s*(?:해(?:요)?|돼(?:요)?|되(?:어|는데)?|한다|하다|함|하겠(?:어|다)|겠(?:어|다)|지|만)[.!~。！]*$";
+    private static final String TASK_PLAN="\\s*(?:거(?:야|예요|에요|임)|예정(?:이야|이에요)?|계획(?:이야|이에요)?)[.!~。！]*$";
+    private static final Pattern TASK_NOUN_END=Pattern.compile("("+TASK_NOUN+")\\s*(?:해"+TASK_DUTY+"|할"+TASK_PLAN+")");
+    private static final String[] TASK_STEMS={"돌아가","돌아와","들어가","나가","다녀와","보내","챙겨","찾아","먹어","마셔","읽어","받아","만나","기다려","봐","보아","가","와","사","내","써","해"};
+    private static final String[] TASK_FORMS={"돌아가기","돌아오기","들어가기","나가기","다녀오기","보내기","챙기기","찾기","먹기","마시기","읽기","받기","만나기","기다리기","보기","보기","가기","오기","사기","내기","쓰기","하기"};
+    private static final String[] TASK_FUTURE={"보낼","챙길","찾을","먹을","마실","읽을","받을","만날","갈","올","볼","살","낼","쓸","할"};
+    private static final String[] TASK_FUTURE_FORMS={"보내기","챙기기","찾기","먹기","마시기","읽기","받기","만나기","가기","오기","보기","사기","내기","쓰기","하기"};
+    private static final Pattern TASK_DUTY_END=Pattern.compile("("+String.join("|",TASK_STEMS)+")"+TASK_DUTY);
+    private static final Pattern TASK_PLAN_END=Pattern.compile("("+String.join("|",TASK_FUTURE)+")"+TASK_PLAN);
+    static String taskTitle(String raw){
+        String original=raw.trim();
+        if(original.isEmpty())return original;
+        // Never turn an explicit prohibition or negation into a positive action.
+        if(original.matches(".*(?:지\\s*말|지\\s*않|안\\s+|못\\s+).*"))return original;
+        String text=original.replaceFirst("^(?:나|나는|내가|저|저는|제가)\\s+","");
+        Matcher noun=TASK_NOUN_END.matcher(text);
+        if(noun.find())return compactTask(text.substring(0,noun.start()),noun.group(1));
+        Matcher duty=TASK_DUTY_END.matcher(text);
+        if(duty.find())return compactTask(text.substring(0,duty.start()),TASK_FORMS[java.util.Arrays.asList(TASK_STEMS).indexOf(duty.group(1))]);
+        Matcher plan=TASK_PLAN_END.matcher(text);
+        if(plan.find())return compactTask(text.substring(0,plan.start()),TASK_FUTURE_FORMS[java.util.Arrays.asList(TASK_FUTURE).indexOf(plan.group(1))]);
+        return ACTION.matcher(text).find()?text:original;
+    }
+    private static String compactTask(String before,String action){
+        String prefix=before.trim()
+            .replaceFirst("(?<=[가-힣])(돌보러|(?<!돌)보러|만나러|데리러|찾으러|먹으러)$"," $1");
+        // Remove a simple object marker only when it is followed by 보러.
+        prefix=prefix.replaceFirst("([가-힣]+)[을를]\\s+보러$","$1 보러");
+        return (prefix.isEmpty()?action:prefix+" "+action).trim();
+    }
+    static String taskEditorTitle(String raw,Parser parsed,boolean fresh,LocalDate base){
+        if(raw.trim().isEmpty())return "";
+        if(!fresh)return taskTitle(raw);
+        if(parsed.type==TASK)return parsed.title;
+        // A user-selected task overrides classification without discarding the
+        // existing date/time parsing used by the editor.
+        return new Parser("할 일: "+PREFIX.matcher(raw.trim()).replaceFirst(""),base).title;
+    }
     static Pair pairOf(String s){
         Matcher c=CLOCK.matcher(s);
         if(!c.find())return null;
@@ -216,7 +257,7 @@ final class Parser {
             time="";
             title=money!=null&&!money.multiple?money.title():text;
         }else{
-            title=text;
+            title=type==TASK?taskTitle(text):text;
             if(type==EVENT&&MEETING.matcher(title).find())title=title.replaceFirst("\\s*(?:[이가]?\\s*(?:있어|있음|있다|잡혔어)|이야)$","").trim();
         }
         if(title.isEmpty())title=original;

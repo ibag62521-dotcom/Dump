@@ -905,6 +905,7 @@ public class MainActivity extends Activity {
             }
             String title(){
                 String raw=input.getText().toString().trim();
+                if(type==TASK)return Parser.taskEditorTitle(raw,parsed,fresh,base);
                 if(!fresh||type!=parsed.type||one&&type==NOTE)return raw;
                 return parsed.title;
             }
@@ -961,7 +962,7 @@ public class MainActivity extends Activity {
                 }
                 save.setText(fresh&&proposal!=null?"일정 2개 확인":!fresh&&proposal!=null?"하나로 저장":"저장");
                 String result=title();
-                boolean transformed=fresh&&!result.isEmpty()&&!result.equals(typed.trim());
+                boolean transformed=(fresh||type==TASK)&&!result.isEmpty()&&!result.equals(typed.trim());
                 preview.setVisibility(proposal!=null||transformed?View.VISIBLE:View.GONE);
                 if(proposal!=null){
                     String first=proposal.titles[0],second=proposal.titles[1];

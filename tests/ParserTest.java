@@ -17,6 +17,35 @@ class ParserTest {
         assert p.type==1&&p.title.equals("팀플 회의")&&p.date.equals(base.plusDays(1))&&p.time.equals("15:00");
         assert parse("일본어 단어 복습").type==2;
         assert parse("할 일: 책 찾기").title.equals("책 찾기");
+        // Task titles are short action phrases, without losing their amounts or qualifiers.
+        String[][] tasks={
+            {"나 강아지 보러가야해","강아지 보러 가기"},
+            {"나는 강아지 보러 가야 해","강아지 보러 가기"},
+            {"내일 오후 3시까지 과제 제출해야 해","과제 제출"},
+            {"내일 커피 4500원짜리 사야 해","커피 4500원짜리 사기"},
+            {"친구한테 3만원 보내야 돼","친구한테 3만원 보내기"},
+            {"할 일: 서류 봐야 해","서류 보기"},
+            {"아침 아홉 시에 약 먹어야 해","약 먹기"},
+            {"책 읽어야 돼","책 읽기"},
+            {"병원 예약해야겠다","병원 예약"},
+            {"일본어 단어 복습","일본어 단어 복습"},
+            {"할 일: 약은 먹지 말아야 해","약은 먹지 말아야 해"},
+            {"할 일: 나를 위한 시간","나를 위한 시간"}
+        };
+        for(String[] row:tasks){
+            Parser task=parse(row[0]);
+            assert task.type==Parser.TASK&&task.title.equals(row[1]):row[0]+" -> "+task.title;
+        }
+        Parser deadline=parse("내일 오후 3시까지 과제 제출해야 해");
+        assert deadline.date.equals(base.plusDays(1))&&deadline.time.equals("15:00");
+        // Existing-record editing and manually selected task classification share the same title rule.
+        assert Parser.taskEditorTitle("나 강아지 보러가야해",parse("나 강아지 보러가야해"),false,base).equals("강아지 보러 가기");
+        Parser unclassified=parse("나 영화 볼 거야");
+        assert unclassified.type==Parser.NOTE;
+        assert Parser.taskEditorTitle("나 영화 볼 거야",unclassified,true,base).equals("영화 보기");
+        assert Parser.taskEditorTitle("나를 위한 시간",parse("나를 위한 시간"),false,base).equals("나를 위한 시간");
+        assert Parser.taskEditorTitle("",parse(""),true,base).isEmpty();
+        assert parse("메모: 나 강아지 보러가야해").title.equals("나 강아지 보러가야해");
         assert parse("커피 4,500원").cost==4500;
         assert parse("점심 1.5만원").cost==15000;
         assert parse("메모 내일 10시").type==0;
