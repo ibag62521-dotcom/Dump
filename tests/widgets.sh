@@ -46,4 +46,20 @@ sleep 5
 screen imported
 verify '팀플'
 echo 'Smoke: external change reflected in Dump'
+adb shell content delete --uri "content://com.android.calendar/events/$id"
+adb shell input keyevent HOME
+sleep 1
+adb shell am start -W -n app.isol.dump/.MainActivity
+sleep 4
+gesture tap '보관함'
+verify '팀플'
+echo 'Smoke: external deletion archived the item'
+gesture tap '홈'
+gesture tap '강아지 돌보러 가기'
+gesture tap '삭제'
+gesture tap '삭제'
+sleep 10
+adb shell content query --uri content://com.android.calendar/events --projection title:deleted | tee /tmp/remaining
+if grep -q '강아지.*deleted=0' /tmp/remaining; then exit 1; fi
+echo 'Smoke: local deletion removed the linked event after undo period'
 adb emu kill

@@ -129,7 +129,7 @@ public final class CalendarLink extends JobService {
                     if(linked.contains(i.id)||i.type==Parser.TASK&&!tasks||i.done)continue;
                     check();
                     if(existing.contains(stamp(i))){skipped++;continue;}
-                    Event e=put(i,null);existing.add(stamp(i));remember(i,e,false);alarm(i,e);
+                    Event e=put(i,null);existing.add(stamp(i));remember(i,e,false);if(calendarAlarm&&!e.all)alarm(i,e,true);
                 }
                 check();
                 p.edit().putLong("last",System.currentTimeMillis()).putString("error",skipped==0?"":skipped+"개는 중복 또는 변경 충돌로 건너뛰었어요.").apply();
@@ -155,10 +155,21 @@ public final class CalendarLink extends JobService {
             if(i!=null&&(i.saved||i.type==Parser.TASK&&!tasks))return;
             if(e!=null&&e.complex){skipped++;return;}
             boolean changedOutside=e!=null&&!l.external.equals(e.state());
+            String pending="missing."+key+"."+l.id;
             if(i==null||i.type!=Parser.EVENT&&i.type!=Parser.TASK){
-                if(e!=null&&!changedOutside)cr.delete(ContentUris.withAppendedId(Events.CONTENT_URI,e.id),null,null);
-                forget(l.id);return;
+                if(e!=null&&!changedOutside){
+                    // Wait past the six-second undo bar, then re-read both sides.
+                    long now=System.currentTimeMillis(),first=p.getLong(pending,0);
+                    if(first==0||now<first){
+                        p.edit().putLong(pending,now).apply();
+                        queue.schedule(()->changed(c),8,TimeUnit.SECONDS);return;
+                    }
+                    if(now-first<7500)return;
+                    if(cr.delete(ContentUris.withAppendedId(Events.CONTENT_URI,e.id),null,null)!=1)return;
+                }
+                p.edit().remove(pending).apply();forget(l.id);return;
             }
+            if(p.contains(pending))p.edit().remove(pending).apply();
             boolean edited=!stamp(i).equals(l.before);
             if(e==null){
                 if(!two){if(edited){forget(i.id);linked.remove(i.id);}return;}
@@ -176,7 +187,8 @@ public final class CalendarLink extends JobService {
                 if(changedOutside){skipped++;return;}
                 e=put(i,e);remember(i,e,l.alarm);
             }
-            if(l.alarm!=calendarAlarm)alarm(i,e);
+            boolean needs=calendarAlarm&&!e.all&&!i.done;
+            if(l.alarm!=needs)alarm(i,e,needs);
         }
         boolean storeIfCurrent(Item i,String expected){
             sql.beginTransaction();
@@ -205,19 +217,23 @@ public final class CalendarLink extends JobService {
             old.name=i.title;old.start=start;old.end=start+duration;old.all=all;
             return old;
         }
-        void alarm(Item i,Event e){
-            String where=Reminders.EVENT_ID+"=? AND "+Reminders.METHOD+"=? AND "+Reminders.MINUTES+"=?";
-            String[] args={""+e.id,""+Reminders.METHOD_ALERT,"0"};
-            if(calendarAlarm){
+        void alarm(Item i,Event e,boolean enable){
+            String own="reminder."+key+"."+e.id;
+            if(enable){
                 try(Cursor q=cr.query(Reminders.CONTENT_URI,new String[]{Reminders._ID},Reminders.EVENT_ID+"=?",new String[]{""+e.id},null)){
                     if(q==null)throw new IllegalStateException();
-                    if(!q.moveToFirst()&&!e.all){
+                    if(!q.moveToFirst()){
                         ContentValues v=new ContentValues();v.put(Reminders.EVENT_ID,e.id);v.put(Reminders.MINUTES,0);v.put(Reminders.METHOD,Reminders.METHOD_ALERT);
-                        if(cr.insert(Reminders.CONTENT_URI,v)==null)throw new IllegalStateException();
+                        Uri uri=cr.insert(Reminders.CONTENT_URI,v);
+                        if(uri==null)throw new IllegalStateException();
+                        p.edit().putLong(own,ContentUris.parseId(uri)).apply();
                     }
                 }
-            }else cr.delete(Reminders.CONTENT_URI,where,args);
-            remember(i,e,calendarAlarm);rebuild=true;
+            }else if(p.contains(own)){
+                cr.delete(Reminders.CONTENT_URI,Reminders._ID+"=? AND "+Reminders.EVENT_ID+"=? AND "+Reminders.MINUTES+"=0",new String[]{""+p.getLong(own,-1),""+e.id});
+                p.edit().remove(own).apply();
+            }
+            remember(i,e,enable);rebuild=true;
         }
     }
 }

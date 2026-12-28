@@ -907,7 +907,7 @@ public class MainActivity extends Activity {
                 details.select(clock.isEmpty()&&proposal==null&&type!=COST?NOTE:type);
                 String status=config.summary();
                 if(config.enabled&&(!clock.isEmpty()||proposal!=null)&&!Alerts.allowed(MainActivity.this))status="권한 필요 · "+status;
-                alarmSummary.setText(status);
+                alarmSummary.setText(CalendarLink.externalAlarm(MainActivity.this,item.id)?"캘린더에서 알림":status);
                 if(proposal==null&&(type==EVENT||type==TASK)){
                     when.addView(action(clock.isEmpty()?"시간 추가":clock,ACCENT,()->{
                         LocalTime time=clock.isEmpty()?LocalTime.now():LocalTime.parse(clock);
