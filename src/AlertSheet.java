@@ -36,8 +36,8 @@ final class AlertSheet {
             if(a.alertSheet==this)a.alertSheet=null;
             if(parent!=null&&parent.isShowing())a.returnToSheet(parent.getWindow().getDecorView());
         });
-        allow=a.action("",a.BLUE,this::permission);
-        exact=a.action("",a.BLUE,()->{
+        allow=a.action("",a.ACCENT,this::permission);
+        exact=a.action("",a.ACCENT,()->{
             if(Build.VERSION.SDK_INT>=31)launch(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+a.getPackageName())));
         });
         list.addView(allow,a.lp(MATCH,WRAP));list.addView(exact,a.lp(MATCH,WRAP));
@@ -68,7 +68,7 @@ final class AlertSheet {
     void choices(String[] labels,int selected,IntConsumer fn){
         LinearLayout line=a.box(true);
         FrameLayout base=new FrameLayout(a);
-        base.setBackground(a.round(a.dark?0x8c0a162e:0x94d4e4fa,23));
+        base.setBackground(a.round(a.dark?0x8c1f1015:0x94faddde,23));
         a.pad(base,3,3);
         View pill=new View(a);pill.setBackground(a.round(a.FILL,21));
         base.addView(pill,new FrameLayout.LayoutParams(1,MATCH));
@@ -105,7 +105,7 @@ final class AlertSheet {
     void row(String title,String value,Runnable click){
         LinearLayout l=a.box(true);a.pad(l,13,2);l.setBackground(a.round(a.FIELD,18));
         l.addView(a.text(title,15,a.INK,true),a.flex());
-        TextView t=a.text(value,15,a.BLUE,true);a.pad(t,5,10);
+        TextView t=a.text(value,15,a.ACCENT,true);a.pad(t,5,10);
         l.addView(t);l.addView(new Art.Symbol(a,"다음",a.MUTED),a.lp(a.dp(16),a.dp(16)));
         a.tap(l,click);l.setMinimumHeight(a.dp(48));fields.addView(l,a.lp(MATCH,WRAP));a.gap(fields,5);
     }
@@ -140,7 +140,7 @@ final class AlertSheet {
             a.gap(fields,9);
             row("기기별 소리와 배너","상세 설정",()->launch(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE,a.getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,Alerts.channel(a,r))));
-            TextView sample=a.action("테스트 알림 보내기",a.BLUE,()->{
+            TextView sample=a.action("테스트 알림 보내기",a.ACCENT,()->{
                 if(!Alerts.allowed(a)){permission();return;}
                 Item demo=new Item();demo.title="Dump  ·  "+Reminder.modes[r.style];
                 Alerts.clear(a,0);Alerts.show(a,demo,r,false);
@@ -150,7 +150,7 @@ final class AlertSheet {
         if(global){
             TextView tip=a.text("시간이 있는 일정과 할 일에 적용해요. 개별 설정은 유지됩니다.",13,a.MUTED,false);
             a.pad(tip,5,9);fields.addView(tip,a.lp(MATCH,WRAP));
-        }else fields.addView(a.action("기본 설정 따르기",a.BLUE,()->{save.accept("");dialog.dismiss();}),a.lp(MATCH,WRAP));
+        }else fields.addView(a.action("기본 설정 따르기",a.ACCENT,()->{save.accept("");dialog.dismiss();}),a.lp(MATCH,WRAP));
         a.gap(fields,6);
         TextView done=a.action(global?"기본 설정 저장":"적용",WHITE,()->{
             save.accept(r.encode());dialog.dismiss();

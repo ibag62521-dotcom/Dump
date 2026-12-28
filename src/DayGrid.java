@@ -32,7 +32,7 @@ final class DayGrid extends ViewGroup {
         month(day);
     }
     private int color(int n){
-        if(value.withDayOfMonth(n).equals(a.today))return a.BLUE;
+        if(value.withDayOfMonth(n).equals(a.today))return a.ACCENT;
         return (offset+n-1)%7==0?(a.dark?0xffffacb5:0xffb32948):a.INK;
     }
     private void month(LocalDate day){
@@ -75,7 +75,7 @@ final class DayGrid extends ViewGroup {
             TextView selected=numbers[value.getDayOfMonth()];
             cx=x(selected);cy=y(selected);
             glass=new LinearGradient(0,-row*.48f,0,row*.48f,
-                a.dark?0xff4383f5:0xff357cff,a.FILL,Shader.TileMode.CLAMP);
+                a.dark?0xffe3384c:0xffe32e45,a.FILL,Shader.TileMode.CLAMP);
         }
     }
     private static float x(View v){return (v.getLeft()+v.getRight())*.5f;}
@@ -147,7 +147,7 @@ final class DayGrid extends ViewGroup {
         for(LocalDate d:marked){
             TextView v=numbers[d.getDayOfMonth()];
             if(v==null)continue;
-            paint.setColor(d.equals(value)&&Math.abs(cx-x(v))<radius*.6f&&Math.abs(cy-y(v))<radius*.6f?MainActivity.WHITE:a.BLUE);
+            paint.setColor(d.equals(value)&&Math.abs(cx-x(v))<radius*.6f&&Math.abs(cy-y(v))<radius*.6f?MainActivity.WHITE:a.ACCENT);
             canvas.drawCircle(x(v),y(v)+Math.min(a.dp(14),radius*.76f),a.dp(2),paint);
         }
     }

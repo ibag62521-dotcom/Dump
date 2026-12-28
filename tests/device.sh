@@ -75,10 +75,8 @@ PY
     sleep 1
   }
 # Use the app's share entry point for exact Korean input, independent of the device keyboard.
-if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then
-  adb shell input keyevent BACK
-  sleep 1
-fi
+# A stale keyboard state can make BACK dismiss the composer itself.
+# The sheet resizes to keep Save accessible while the keyboard is open.
 dump_ui /tmp/ui.xml
 adb exec-out screencap -p > editor.png
 grep -q '오늘 커피 4500원짜리 먹었어' /tmp/ui.xml
@@ -103,6 +101,10 @@ from xml.etree import ElementTree as ET
 texts=[n.get("text") for n in ET.parse('/tmp/after.xml').iter()]
 print(texts)
 assert '커피' in texts and '4,500원' in texts and '오늘' in texts
+assert 'Dump' not in texts and texts.count('4,500원')==1
+assert all(day in texts for day in '월화수목금토일')
+actions=[n.get("content-desc") for n in ET.parse('/tmp/after.xml').iter()]
+assert '일정 추가' in actions and '지출 추가' in actions
 assert not any('짜리 먹었어' in (text or '') for text in texts)
 print('Smoke: coffee title and 4,500 won persisted')
 PY
@@ -117,7 +119,6 @@ if [[ -z "${SIGNED_APK:-}" ]]; then
   adb shell am force-stop app.isol.dump
   adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '1시 5시에 돌보러 가야하고 다시 와야해'"
   sleep 3
-  if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent BACK; sleep 1; fi
   adb exec-out screencap -p > pair-input.png
   click_label '일정 2개 확인'
   adb exec-out screencap -p > pair.png

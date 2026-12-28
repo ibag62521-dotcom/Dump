@@ -44,7 +44,7 @@ final class MotionSheet extends Dialog {
         stage.setOnClickListener(v->cancel());
         stage.setFocusableInTouchMode(true);
         shade=new View(a);
-        shade.setBackgroundColor(center?(a.dark?0x82020714:0x50142139):(a.dark?0x50000616:0x300b1938));
+        shade.setBackgroundColor(center?(a.dark?0x820f0205:0x50321821):(a.dark?0x50110004:0x302a1219));
         shade.setAlpha(0);
         FrameLayout backdrop=new FrameLayout(a);
         backdrop.addView(shade,new FrameLayout.LayoutParams(MATCH,MATCH));
@@ -63,7 +63,7 @@ final class MotionSheet extends Dialog {
             }
         };
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(Build.VERSION.SDK_INT>=31?a.lens(31,true):a.round(a.dark?0xfc172338:0xfcf5f9ff,31));
+        panel.setBackground(Build.VERSION.SDK_INT>=31?a.lens(31,true):a.round(a.dark?0xfc291d21:0xfcfff8f8,31));
         panel.setClipToOutline(true);
         panel.setElevation(a.dp(9));
         panel.setClickable(true);
@@ -74,7 +74,7 @@ final class MotionSheet extends Dialog {
         if(!center){
             FrameLayout handle=new FrameLayout(a);
             View grip=new View(a);
-            grip.setBackground(a.round(a.dark?0x80d3e4ff:0x6050617b,4));
+            grip.setBackground(a.round(a.dark?0x80ffe0e2:0x606e5358,4));
             handle.addView(grip,new FrameLayout.LayoutParams(a.dp(39),a.dp(4),Gravity.CENTER));
             handle.setOnTouchListener(this::drag);
             panel.addView(handle,a.lp(MATCH,a.dp(26)));
