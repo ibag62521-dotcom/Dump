@@ -367,6 +367,7 @@ public class MainActivity extends Activity {
     float pendingWeekX=Float.NaN;
     void selectHomeDay(LocalDate day){
         if(day.equals(homeDay))return;
+        LocalDate previous=homeDay;
         // Capture the actual on-screen location before rebuilding. A later weekday
         // may not have a left coordinate yet during a backwards layout pass.
         if(weekLens!=null&&weekLens.isLaidOut())pendingWeekX=weekLens.getTranslationX();
