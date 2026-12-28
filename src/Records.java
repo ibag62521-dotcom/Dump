@@ -72,14 +72,15 @@ final class Records extends SQLiteOpenHelper {
         ContentValues v=new ContentValues();v.put("fire",i.fire);v.put("later",i.later);
         getWritableDatabase().update("notes",v,"id=?",new String[]{Long.toString(i.id)});
     }
-    void write(Item i){store(i);Alerts.clear(context,i.id);Alerts.arm(this);}
+    void changed(){Widgets.refresh(context);}
+    void write(Item i){store(i);Alerts.clear(context,i.id);Alerts.arm(this);changed();}
     void saveAll(Item... items){
         SQLiteDatabase db=getWritableDatabase();
         db.beginTransaction();
         try{for(Item item:items)store(item);db.setTransactionSuccessful();}
         finally{db.endTransaction();}
         for(Item item:items)Alerts.clear(context,item.id);
-        Alerts.arm(this);
+        Alerts.arm(this);changed();
     }
     // Read the latest reminder and snooze values inside the same transaction.
     List<Item> removeSelected(Collection<Long> ids){
@@ -95,7 +96,7 @@ final class Records extends SQLiteOpenHelper {
             db.setTransactionSuccessful();
         }finally{db.endTransaction();}
         for(Item item:removed)if(item.type==Parser.EVENT||item.type==Parser.TASK)Alerts.clear(context,item.id);
-        Alerts.arm(this);
+        Alerts.arm(this);changed();
         return removed;
     }
     void restoreSelected(List<Item> removed){
@@ -109,10 +110,10 @@ final class Records extends SQLiteOpenHelper {
             }
             db.setTransactionSuccessful();
         }finally{db.endTransaction();}
-        Alerts.refresh(this,false);
+        Alerts.refresh(this,false);changed();
     }
     void remove(Item i){
         getWritableDatabase().delete("notes","id=?",new String[]{Long.toString(i.id)});
-        Alerts.clear(context,i.id);Alerts.arm(this);
+        Alerts.clear(context,i.id);Alerts.arm(this);changed();
     }
 }

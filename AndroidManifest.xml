@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.isol.dump" android:versionCode="14" android:versionName="1.6.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.isol.dump" android:versionCode="15" android:versionName="1.7.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
@@ -17,6 +17,34 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
             </intent-filter>
+        </receiver>
+        <receiver android:name=".Widgets$Quick" android:label="Dump · 빠른 기록" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/dump_quick"/>
+        </receiver>
+        <receiver android:name=".Widgets$Bar" android:label="Dump · 글과 음성" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/dump_bar"/>
+        </receiver>
+        <receiver android:name=".Widgets$Next" android:label="Dump · 다음 일정" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/dump_next"/>
+        </receiver>
+        <receiver android:name=".Widgets$Tasks" android:label="Dump · 할 일" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/dump_tasks"/>
+        </receiver>
+        <receiver android:name=".Widgets$Spend" android:label="Dump · 오늘 지출" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/dump_spend"/>
+        </receiver>
+        <receiver android:name=".Widgets$Today" android:label="Dump · 오늘 일정" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/dump_today"/>
+        </receiver>
+        <receiver android:name=".Widgets$Month" android:label="Dump · 월간 달력" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/dump_month"/>
         </receiver>
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode">

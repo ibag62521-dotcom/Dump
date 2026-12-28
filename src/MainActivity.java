@@ -200,7 +200,8 @@ public class MainActivity extends Activity {
         nav.addOnLayoutChangeListener((v,l,t,r,b,a,c,d,e)->{if(r-l!=d-a)moveTab(false);});
         indicator=new View(this);GradientDrawable pill=round(PALE,30);pill.setStroke(dp(1),dark?colors.tint(0x72ff9898):0xcaffffff);indicator.setBackground(pill);nav.addView(indicator,new FrameLayout.LayoutParams(1,MATCH));
         drawTabs();render(false);
-        if(state==null&&Alerts.OPEN.equals(getIntent().getAction()))openReminder(getIntent());
+        if(state==null&&Widgets.OPEN.equals(getIntent().getAction()))Widgets.open(this,getIntent());
+        else if(state==null&&Alerts.OPEN.equals(getIntent().getAction()))openReminder(getIntent());
         else if(state==null&&Intent.ACTION_SEND.equals(getIntent().getAction())){
             String shared=getIntent().getStringExtra(Intent.EXTRA_TEXT);
             if(shared!=null)root.post(()->edit(null,appendDraft(shared)));
@@ -311,9 +312,11 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
         if(Alerts.OPEN.equals(intent.getAction()))openReminder(intent);
+        else if(Widgets.OPEN.equals(intent.getAction()))Widgets.open(this,intent);
     }
     protected void onResume(){
         super.onResume();
+        Widgets.refresh(this);
         Alerts.refresh(db,false);
         if(alertSheet!=null)alertSheet.status();
         if(!today.equals(LocalDate.now()))homeDay=today=LocalDate.now();
@@ -557,6 +560,10 @@ public class MainActivity extends Activity {
         body.addView(bar,lp(MATCH,WRAP));gap(body,12);
         body.addView(grid,lp(MATCH,WRAP));gap(body,20);
         body.addView(agenda,lp(MATCH,WRAP));showAgenda(agenda,false);
+        gap(body,14);
+        LinearLayout links=box(true);links.setBackground(lens(24,false));
+        links.addView(action("홈 화면 위젯",ACCENT,()->new WidgetShelf(this)),flex());
+        body.addView(links,lp(MATCH,WRAP));
     }
     void showAgenda(LinearLayout agenda,boolean animate){
         selection.reset();agenda.removeAllViews();
