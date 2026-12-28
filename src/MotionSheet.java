@@ -160,6 +160,7 @@ final class MotionSheet extends Dialog {
     }
     private boolean drag(View v,MotionEvent e){
         if(closing)return true;
+        if(e.getActionMasked()!=MotionEvent.ACTION_MOVE)android.util.Log.i("DumpTest","action="+e.getActionMasked()+" y="+e.getRawY()+" top="+panel.getTop()+" delta="+(e.getRawY()-touchY)+" drawn="+panel.getTranslationY()+" threshold="+Math.min(host.dp(118),panel.getHeight()*.28f));
         switch(e.getActionMasked()){
             case MotionEvent.ACTION_DOWN:
                 stopMotion();touchY=e.getRawY();offset=panel.getTranslationY();downTime=e.getEventTime();break;
