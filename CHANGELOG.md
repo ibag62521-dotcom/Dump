@@ -2,7 +2,7 @@
 
 [README로 돌아가기](README.md) · [공식 배포 내역](https://github.com/ibag62521-dotcom/Dump/releases)
 
-## 개발 중 / 1.7.3 소스
+## [1.7.3](https://github.com/ibag62521-dotcom/Dump/releases/tag/v1.7.3) · 2026-12-28
 
 - 빠른 기록에서 미리보기 3개를 초과하면 여백 있는 더 보기 버튼으로 전체 확인 화면을 엽니다.
 - 홈의 지출 모아보기에서 오늘·이번 주·이번 달·전체 합계와 날짜별 지출 내역을 확인합니다. 보관한 기록 포함, 삭제한 기록 제외.
