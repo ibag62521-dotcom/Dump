@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
-sed -e '/^# Use the app/,$d' -e 's/오늘 커피 4500원짜리 먹었어/오늘 1만원짜리 커피사고 1시에 애니 볼거야/' tests/device.sh > /tmp/setup.sh
+sed -e '/^# Use the app/,$d' -e '/^adb install /a adb shell pm grant app.isol.dump android.permission.POST_NOTIFICATIONS' -e 's/오늘 커피 4500원짜리 먹었어/오늘 1만원짜리 커피사고 1시에 애니 볼거야/' tests/device.sh > /tmp/setup.sh
 source /tmp/setup.sh
-adb shell pm grant app.isol.dump android.permission.POST_NOTIFICATIONS
-if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent BACK; sleep 1; fi
+# Do not issue BACK on a stale keyboard state. The composer scrolls above the IME.
+dump_ui /tmp/quick.xml
+if ! grep -q '기록 2개 확인' /tmp/quick.xml; then
+  adb shell am force-stop app.isol.dump
+  adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '오늘 1만원짜리 커피사고 1시에 애니 볼거야'"
+  sleep 3
+fi
 adb exec-out screencap -p > split.png
 click_label '기록 2개 확인'
 dump_ui /tmp/split.xml
