@@ -1,0 +1,154 @@
+name: Build and publish signed Dump
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/signed-build.yml']
+permissions:
+  contents: read
+concurrency:
+  group: dump-signed-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: bash build.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-release
+          path: out/Dump-unsigned.apk
+          if-no-files-found: error
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: unsigned-release
+          path: unsigned
+      - name: Prepare trusted Android build tools
+        run: |
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -x "$bt/apksigner" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          fi
+      - name: Sign using the existing release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64"
+          test -n "$KEYSTORE_PASSWORD"
+          test -n "$KEY_ALIAS"
+          test -n "$KEY_PASSWORD"
+          umask 077
+          keydir=$(mktemp -d "$RUNNER_TEMP/dump-sign.XXXXXX")
+          trap 'rm -rf "$keydir"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keydir/release.keystore"
+          unset KEYSTORE_BASE64
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir signed
+          "$bt/apksigner" sign --ks "$keydir/release.keystore" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out signed/Dump.apk unsigned/Dump-unsigned.apk
+          unset KEYSTORE_PASSWORD KEY_PASSWORD KEY_ALIAS
+          "$bt/zipalign" -c -p 4 signed/Dump.apk
+          "$bt/apksigner" verify --verbose --print-certs signed/Dump.apk | tee "$keydir/cert.txt"
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 4ef11ed3de7381d063a89589dde7d978cc64c545db9c44a5f6c77022d45d9757' "$keydir/cert.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: signed-release
+          path: signed/Dump.apk
+          if-no-files-found: error
+  verify:
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      previous: ${{ steps.check.outputs.previous }}
+      digest: ${{ steps.check.outputs.digest }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: signed-release
+          path: signed
+      - name: Prepare Android 15 virtual device
+        run: bash tests/device.sh prepare
+      - name: Verify against current signed release and source manifest
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          previous=$(gh release view --json tagName --jq .tagName)
+          [[ "$previous" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          mkdir -p /tmp/dump-previous
+          gh release download "$previous" -p Dump.apk -p Dump.apk.sha256 -D /tmp/dump-previous
+          (cd /tmp/dump-previous && sha256sum -c Dump.apk.sha256)
+          cp /tmp/dump-previous/Dump.apk /tmp/previous.apk
+          cert='4ef11ed3de7381d063a89589dde7d978cc64c545db9c44a5f6c77022d45d9757'
+          for apk in /tmp/previous.apk signed/Dump.apk; do
+            "$bt/apksigner" verify --print-certs "$apk" | grep -Fx "Signer #1 certificate SHA-256 digest: $cert"
+            "$bt/aapt2" dump badging "$apk" | grep '^package:' | grep -F "name='app.isol.dump'"
+          done
+          "$bt/zipalign" -c -p 4 signed/Dump.apk
+          code() { "$bt/aapt2" dump badging "$1" | sed -n "s/^package:.*versionCode='\([^']*\)'.*/\1/p"; }
+          info=$("$bt/aapt2" dump badging signed/Dump.apk | grep '^package:')
+          version=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<< "$info")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          expected_version=$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml)
+          expected_code=$(sed -n 's/.*android:versionCode="\([^"]*\)".*/\1/p' AndroidManifest.xml)
+          test "$version" = "$expected_version"
+          test "$(code signed/Dump.apk)" = "$expected_code"
+          test "$(code signed/Dump.apk)" -gt "$(code /tmp/previous.apk)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          echo "digest=$(sha256sum signed/Dump.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Test real signed update and saved record retention
+        run: SIGNED_APK=signed/Dump.apk timeout 300 bash tests/device.sh test
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: signed-update-check
+          path: "*.png"
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: signed-release
+          path: signed
+      - name: Publish only verified release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          PREVIOUS: ${{ needs.verify.outputs.previous }}
+          EXPECTED_DIGEST: ${{ needs.verify.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(sha256sum signed/Dump.apk | cut -d' ' -f1)" = "$EXPECTED_DIGEST"
+          test "$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" = "$PREVIOUS"
+          (cd signed && sha256sum Dump.apk > Dump.apk.sha256)
+          gh release create "v$VERSION" signed/Dump.apk signed/Dump.apk.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Dump $VERSION" --notes "기존 Dump 사용자는 앱을 지우지 않고 Dump.apk를 열어 업데이트하세요. 서명 인증서 및 Android 15 기존판 위 설치·기록 보존 검증을 통과했습니다." --latest
