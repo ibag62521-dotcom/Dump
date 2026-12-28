@@ -31,7 +31,11 @@ python3 /tmp/gui.py tap "$button"
 sleep 4
 screen launcher
 launcher_dump
-if ! grep -q '책 반납' /tmp/current.xml; then adb shell input keyevent HOME; sleep 2; launcher_dump; fi
+# Some launchers return to the gallery. Its preview also contains the task.
+adb shell input keyevent HOME
+sleep 3
+launcher_dump
+if grep -q '홈 화면 위젯' /tmp/current.xml; then exit 1; fi
 if ! grep -q '책 반납' /tmp/current.xml; then adb shell input swipe 1000 900 100 900 380; sleep 2; launcher_dump; fi
 screen pinned
 python3 /tmp/gui.py tap '책 반납'
