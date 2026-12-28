@@ -4,21 +4,26 @@ import java.time.*;
 import java.time.temporal.ChronoUnit;
 
 final class Reminder {
-    static final String[] modes={"조용히","일반","팝업"};
+    static final String[] modes={"조용히","일반","팝업","전체 화면"};
     static final String[] repeats={"한 번","매일","평일","매주","매월"};
     boolean enabled=true,atTime=true,sound=true,hidden=true;
     int lead=0,repeat=0,style=2,vibration=1,snooze=10;
+    String fullSound="";
     Reminder(){}
     Reminder(String raw){
         if(raw==null||raw.isEmpty())return;
-        String[] v=raw.split(",");
+        String[] v=raw.split(",",10);
         enabled=v[0].equals("1");lead=Integer.parseInt(v[1]);atTime=v[2].equals("1");
         repeat=Integer.parseInt(v[3]);style=Integer.parseInt(v[4]);sound=v[5].equals("1");
         vibration=Integer.parseInt(v[6]);snooze=Integer.parseInt(v[7]);hidden=v[8].equals("1");
+        if(v.length>9)fullSound=v[9];
     }
     String encode(){
-        return (enabled?1:0)+","+lead+","+(atTime?1:0)+","+repeat+","+style+","+(sound?1:0)+","+vibration+","+snooze+","+(hidden?1:0);
+        return (enabled?1:0)+","+lead+","+(atTime?1:0)+","+repeat+","+style+","+(sound?1:0)+","+vibration+","+snooze+","+(hidden?1:0)+(fullSound.isEmpty()?"":","+fullSound);
     }
+    boolean fullScreen(){return style==3;}
+    boolean useFullScreen(boolean permission){return enabled&&fullScreen()&&permission;}
+    boolean hideContent(boolean locked){return hidden&&locked;}
     String leadLabel(){
         if(lead==0)return "정시";
         return lead%1440==0?lead/1440+"일 전":lead%60==0?lead/60+"시간 전":lead+"분 전";

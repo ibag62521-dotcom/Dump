@@ -24,6 +24,17 @@ final class ReminderTest {
         assert r.next(LocalDate.parse("2027-01-31"),"13:00",ms("2027-02-28T13:00"),z)==ms("2027-03-31T13:00");
         r.enabled=false;
         assert new Reminder(r.encode()).next(d,"13:00",start-1,z)==0;
-        System.out.println("Reminder checks passed");
+        Reminder old=new Reminder("1,0,1,0,2,1,1,10,1");
+        assert !old.fullScreen()&&old.fullSound.isEmpty();
+        assert old.encode().equals("1,0,1,0,2,1,1,10,1");
+        old.style=3;old.fullSound="content://media/internal/audio/media/7";
+        Reminder alert=new Reminder(old.encode());
+        assert alert.fullScreen()&&alert.fullSound.equals(old.fullSound);
+        assert alert.useFullScreen(true)&&!alert.useFullScreen(false);
+        assert alert.hideContent(true)&&!alert.hideContent(false);
+        alert.hidden=false;assert !alert.hideContent(true);
+        alert.style=2;assert !alert.useFullScreen(true);
+        assert new Reminder(alert.encode()).fullSound.equals(old.fullSound);
+        System.out.println("Reminder checks passed, including fullscreen policy and legacy settings");
     }
 }

@@ -4,6 +4,7 @@ import android.app.*;
 import android.content.*;
 import android.database.Cursor;
 import android.media.AudioAttributes;
+import java.nio.charset.StandardCharsets;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -26,19 +27,33 @@ public final class Alerts extends BroadcastReceiver {
     static boolean exact(Context c){
         return Build.VERSION.SDK_INT<31||c.getSystemService(AlarmManager.class).canScheduleExactAlarms();
     }
+    static boolean fullScreenAllowed(Context c){
+        return Build.VERSION.SDK_INT<34||c.getSystemService(NotificationManager.class).canUseFullScreenIntent();
+    }
+    static Uri fullSound(Reminder r){
+        if(!r.fullSound.isEmpty()){
+            Uri uri=Uri.parse(r.fullSound);
+            if("content".equals(uri.getScheme())||"android.resource".equals(uri.getScheme()))return uri;
+        }
+        return Settings.System.DEFAULT_ALARM_ALERT_URI;
+    }
     static void clear(Context c,long id){c.getSystemService(NotificationManager.class).cancel("dump."+id,1);}
     static String channel(Context c,Reminder r){
         boolean sound=r.style!=0&&r.sound;
         int vibrate=r.style==0?0:r.vibration;
+        Uri tone=r.fullScreen()?fullSound(r):Settings.System.DEFAULT_NOTIFICATION_URI;
+        // NotificationChannel sound is immutable; separate the fullscreen channel
+        // by selected URI so changing this sound never changes ordinary alerts.
         String id="reminder."+r.style+"."+(sound?1:0)+"."+vibrate;
+        if(r.fullScreen()&&sound)id+="."+UUID.nameUUIDFromBytes(tone.toString().getBytes(StandardCharsets.UTF_8));
         NotificationManager nm=c.getSystemService(NotificationManager.class);
         if(nm.getNotificationChannel(id)!=null)return id;
         String name=Reminder.modes[r.style]+(sound?" · 소리":" · 무음")+(vibrate==0?"":vibrate==1?" · 짧은 진동":" · 긴 진동");
         int importance=r.style==0?NotificationManager.IMPORTANCE_LOW:r.style==1?NotificationManager.IMPORTANCE_DEFAULT:NotificationManager.IMPORTANCE_HIGH;
         NotificationChannel ch=new NotificationChannel(id,name,importance);
         ch.setDescription("Dump 일정과 할 일 알림");
-        ch.setSound(sound?Settings.System.DEFAULT_NOTIFICATION_URI:null,new AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+        ch.setSound(sound?tone:null,new AudioAttributes.Builder()
+            .setUsage(r.fullScreen()?AudioAttributes.USAGE_ALARM:AudioAttributes.USAGE_NOTIFICATION_EVENT).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
         if(vibrate>0)ch.setVibrationPattern(vibrate==1?new long[]{0,180}:new long[]{0,340,140,420,140,340});
         ch.enableVibration(vibrate!=0);
         nm.createNotificationChannel(ch);
@@ -88,26 +103,50 @@ public final class Alerts extends BroadcastReceiver {
         if(!allowed(c))return;
         boolean demo=i.id==0;
         String detail=demo?"알림이 이렇게 표시돼요":Parser.labels[i.type]+"  ·  "+i.time+(snoozed?"  ·  다시 알림":"");
+        boolean early=false;
         if(!demo&&!snoozed&&r.lead>0){
             ZonedDateTime when=Instant.ofEpochMilli(i.fire).atZone(ZoneId.systemDefault());
             if(!when.toLocalTime().equals(LocalTime.parse(i.time))){
+                early=true;
                 detail=when.plusMinutes(r.lead).format(DateTimeFormatter.ofPattern("M월 d일 HH:mm",Locale.KOREAN))+"  ·  미리 알림";
             }
         }
         Intent open=new Intent(c,MainActivity.class).setAction(OPEN).setData(Uri.parse("dump://record/"+i.id))
             .putExtra("note",i.id).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        boolean full=r.fullScreen();
+        PendingIntent openAlert=null;
+        if(full){
+            Intent alarm=new Intent(c,FullScreenAlert.class).setAction("app.isol.dump.FULL_SCREEN")
+                .setData(Uri.parse("dump://alert/"+i.id)).putExtra("note",i.id)
+                .putExtra("demo",demo).putExtra("snoozed",snoozed).putExtra("early",early)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            if(demo)alarm.putExtra("rule",r.encode());
+            openAlert=PendingIntent.getActivity(c,3,alarm,FLAGS);
+        }
         Notification.Builder b=new Notification.Builder(c,channel(c,r)).setSmallIcon(R.drawable.bell)
             .setColor(Palette.current(c).fill).setContentTitle(i.title).setContentText(detail)
-            .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).setShowWhen(true)
-            .setVisibility(r.hidden?Notification.VISIBILITY_SECRET:Notification.VISIBILITY_PUBLIC)
-            .setContentIntent(PendingIntent.getActivity(c,0,open,FLAGS));
+            .setCategory(full?Notification.CATEGORY_ALARM:Notification.CATEGORY_REMINDER).setAutoCancel(true).setShowWhen(true)
+            .setVisibility(r.hidden?(full?Notification.VISIBILITY_PRIVATE:Notification.VISIBILITY_SECRET):Notification.VISIBILITY_PUBLIC)
+            .setContentIntent(full?openAlert:PendingIntent.getActivity(c,0,open,FLAGS));
+        if(full&&r.hidden){
+            b.setPublicVersion(new Notification.Builder(c,channel(c,r)).setSmallIcon(R.drawable.bell)
+                .setContentTitle("Dump 알림").setContentText("예약한 알림 시간이에요").setVisibility(Notification.VISIBILITY_PUBLIC).build());
+        }
+        if(r.useFullScreen(fullScreenAllowed(c)))b.setFullScreenIntent(openAlert,true);
         if(!demo){
             b.addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,r.snooze+"분 후 다시",action(c,DELAY,i.id)).build());
             b.addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,
                 i.type==Parser.TASK&&r.repeat==0?"완료":"확인",action(c,DONE,i.id)).build());
-        }else b.setTimeoutAfter(15000);
+        }else b.setTimeoutAfter(full?45000:15000);
         try{c.getSystemService(NotificationManager.class).notify("dump."+i.id,1,b.build());}
-        catch(SecurityException denied){/* Permission changed after the check. */}
+        catch(SecurityException denied){
+            // If special access disappeared between the check and notify, keep
+            // a normal notification rather than silently losing the reminder.
+            if(full&&allowed(c))try{
+                b.setFullScreenIntent(null,false);
+                c.getSystemService(NotificationManager.class).notify("dump."+i.id,1,b.build());
+            }catch(SecurityException ignored){}
+        }
     }
     public void onReceive(Context c,Intent in){
         String a=in.getAction();

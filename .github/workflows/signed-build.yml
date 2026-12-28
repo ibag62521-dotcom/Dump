@@ -1,4 +1,4 @@
-# Release dispatch: 1.7.3 (approved spending overview and batch overflow)
+# Release dispatch: 1.7.4 (approved fullscreen reminders and dedicated sound)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

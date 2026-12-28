@@ -3,6 +3,8 @@ package app.isol.dump;
 import android.app.*;
 import android.content.*;
 import android.net.Uri;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
 import android.os.Build;
 import android.provider.Settings;
 
@@ -20,6 +22,8 @@ final class AlertSheet {
     final Consumer<String> save;
     final TextView allow,exact;
     Reminder r;
+    TextView fullAccess,fullHint;
+    static final int PICK_FULL_SOUND=31;
     String moving;
     int previous;
     AlertSheet(MainActivity host,Dialog parent,String current,Consumer<String> callback){
@@ -52,6 +56,43 @@ final class AlertSheet {
         exact.setVisibility(Alerts.exact(a)?View.GONE:View.VISIBLE);
         exact.setText("정확한 시간에 울리도록 허용");
         if(!on)allow.setBackground(a.round(a.PALE,22));else allow.setBackground(null);
+        fullStatus();
+    }
+    void fullStatus(){
+        if(fullAccess==null||fullHint==null)return;
+        boolean granted=Alerts.fullScreenAllowed(a);
+        fullAccess.setVisibility(granted?View.GONE:View.VISIBLE);
+        fullHint.setText(granted?"잠금 화면에서 전체 화면 알림을 사용해요. 사용 중에는 팝업으로 표시될 수 있어요."
+            :"전체 화면 권한을 허용해 주세요. 허용하지 않으면 팝업으로 표시돼요.");
+    }
+    void fullPermission(){
+        if(Build.VERSION.SDK_INT>=34)launch(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,Uri.parse("package:"+a.getPackageName())));
+    }
+    String fullSoundName(){
+        if(r.fullSound.isEmpty()||Alerts.fullSound(r).equals(Settings.System.DEFAULT_ALARM_ALERT_URI))return "기본 알람음";
+        try{
+            Ringtone tone=RingtoneManager.getRingtone(a,Alerts.fullSound(r));
+            if(tone!=null)return tone.getTitle(a);
+        }catch(RuntimeException ignored){}
+        return "선택한 알림음";
+    }
+    void pickFullSound(){
+        Intent pick=new Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE,RingtoneManager.TYPE_ALARM)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT,true)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,false)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI,Settings.System.DEFAULT_ALARM_ALERT_URI)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,Alerts.fullSound(r))
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE,"전체 화면 전용 알림음");
+        try{a.startActivityForResult(pick,PICK_FULL_SOUND);}catch(ActivityNotFoundException e){a.toast("이 기기에서 알림음 선택 화면을 열 수 없어요.");}
+    }
+    void soundPicked(Intent data){
+        if(data==null)return;
+        Uri tone=data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+        if(tone==null)return;
+        if(tone.equals(Settings.System.DEFAULT_ALARM_ALERT_URI))r.fullSound="";
+        else if("content".equals(tone.getScheme())||"android.resource".equals(tone.getScheme()))r.fullSound=tone.toString();
+        draw();
     }
     void permission(){
         if(!Alerts.allowed(a)&&Build.VERSION.SDK_INT>=33&&(!Alerts.prefs(a).getBoolean("asked",false)||a.shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS"))){
@@ -106,11 +147,13 @@ final class AlertSheet {
         LinearLayout l=a.box(true);a.pad(l,13,2);l.setBackground(a.round(a.FIELD,18));
         l.addView(a.text(title,15,a.INK,true),a.flex());
         TextView t=a.text(value,15,a.ACCENT,true);a.pad(t,5,10);
+        t.setSingleLine(true);t.setMaxWidth(a.dp(142));t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         l.addView(t);l.addView(new Art.Symbol(a,"다음",a.MUTED),a.lp(a.dp(16),a.dp(16)));
         a.tap(l,click);l.setMinimumHeight(a.dp(48));fields.addView(l,a.lp(MATCH,WRAP));a.gap(fields,5);
     }
     void draw(){
         fields.removeAllViews();
+        fullAccess=null;fullHint=null;
         a.gap(fields,8);
         choices(new String[]{"끔","켬"},r.enabled?1:0,n->r.enabled=n==1);
         if(r.enabled){
@@ -129,9 +172,16 @@ final class AlertSheet {
             choices(Reminder.modes,r.style,n->r.style=n);
             String hint=r.style==0?"소리와 진동 없이 알림창에만 표시해요.":r.style==1?"상단 배너 없이 알림창에 표시해요.":"상단 배너는 기기 설정에 따라 달라져요.";
             TextView info=a.text(hint,13,a.MUTED,false);a.pad(info,6,6);fields.addView(info,a.lp(MATCH,WRAP));
+            if(r.fullScreen()){
+                fullHint=info;
+                fullAccess=a.action("전체 화면 알림 권한 허용",a.ACCENT,this::fullPermission);
+                fullAccess.setBackground(a.round(a.PALE,22));fields.addView(fullAccess,a.lp(MATCH,WRAP));
+                fullStatus();
+            }
             if(r.style!=0){
                 a.gap(fields,8);
                 choices(new String[]{"무음","소리 켬"},r.sound?1:0,n->r.sound=n==1);
+                if(r.fullScreen()&&r.sound){a.gap(fields,6);row("전체 화면 전용 알림음",fullSoundName(),this::pickFullSound);}
                 label("진동");
                 choices(new String[]{"없음","짧게","길게"},r.vibration,n->r.vibration=n);
             }

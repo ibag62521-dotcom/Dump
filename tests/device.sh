@@ -169,6 +169,71 @@ adb shell am force-stop app.isol.dump
 adb shell am start -W -n app.isol.dump/.MainActivity
 sleep 3
 adb exec-out screencap -p > dark.png
+if [[ -n "${SIGNED_APK:-}" ]]; then
+  # Full-screen mode is opt-in. Exercise settings and a real demo
+  # notification, then tap it as a user would when Android shows a banner.
+  adb shell pm grant app.isol.dump android.permission.POST_NOTIFICATIONS
+  dump_ui /tmp/alert-entry.xml
+  python3 - <<'PYALERT'
+from xml.etree import ElementTree as ET
+import re,subprocess
+node=ET.parse('/tmp/alert-entry.xml').find(".//node[@content-desc='알림 설정']")
+assert node is not None
+a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
+subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
+PYALERT
+  sleep 1
+  click_label '전체 화면'
+  scroll_to_label(){
+    for attempt in 1 2 3 4; do
+      dump_ui /tmp/alert-scroll.xml
+      if python3 - "$1" <<'PYLEG'
+import sys
+from xml.etree import ElementTree as ET
+sys.exit(0 if any(n.get('text')==sys.argv[1] for n in ET.parse('/tmp/alert-scroll.xml').iter()) else 1)
+PYLEG
+      then return 0; fi
+      adb shell input swipe 500 1710 500 800 400
+      sleep 1
+    done
+    return 1
+  }
+  scroll_to_label '전체 화면 전용 알림음'
+  adb exec-out screencap -p > full-alert-settings.png
+  click_label '전체 화면 전용 알림음'
+  sleep 2
+  timeout 15 adb shell uiautomator dump /sdcard/ringtone.xml >/dev/null
+  adb exec-out cat /sdcard/ringtone.xml > /tmp/ringtone.xml
+  grep -q '전체 화면 전용 알림음' /tmp/ringtone.xml
+  adb shell input keyevent BACK
+  sleep 1
+  scroll_to_label '테스트 알림 보내기'
+  click_label '테스트 알림 보내기'
+  sleep 1
+  if ! adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -q 'FullScreenAlert'; then
+    adb shell cmd statusbar expand-notifications
+    sleep 1
+    timeout 15 adb shell uiautomator dump /sdcard/notification.xml >/dev/null
+    adb exec-out cat /sdcard/notification.xml > /tmp/notification.xml
+    python3 - <<'PYNOTIFY'
+from xml.etree import ElementTree as ET
+import re,subprocess
+nodes=list(ET.parse('/tmp/notification.xml').iter())
+node=next((n for n in nodes if 'Dump' in (n.get('text') or '') and '전체 화면' in (n.get('text') or '')),None)
+assert node is not None,[n.get('text') for n in nodes]
+a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
+subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
+PYNOTIFY
+  fi
+  sleep 2
+  dump_ui /tmp/full-alert.xml
+  grep -q '테스트 알림' /tmp/full-alert.xml
+  grep -q '10분 후 다시 알림' /tmp/full-alert.xml
+  grep -q '확인' /tmp/full-alert.xml
+  adb exec-out screencap -p > full-alert-dark.png
+  click_label '확인'
+  echo 'Smoke: fullscreen mode, dedicated sound picker and notification alert screen'
+fi
 if [[ -z "${SIGNED_APK:-}" ]]; then
   adb shell pm grant app.isol.dump android.permission.POST_NOTIFICATIONS
   adb shell am force-stop app.isol.dump

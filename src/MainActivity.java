@@ -1041,6 +1041,7 @@ public class MainActivity extends Activity {
     }
     protected void onActivityResult(int code,int result,Intent i){
         super.onActivityResult(code,result,i);
+        if(code==AlertSheet.PICK_FULL_SOUND&&result==RESULT_OK&&alertSheet!=null){alertSheet.soundPicked(i);return;}
         if(code==17&&result==RESULT_OK&&i!=null){
             ArrayList<String> data=i.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             if(data!=null&&!data.isEmpty())edit(null,appendDraft(data.get(0)));
