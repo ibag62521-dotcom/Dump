@@ -12,7 +12,7 @@
 
 [![최신 APK 다운로드](https://img.shields.io/badge/최신%20APK-다운로드-2563eb?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ibag62521-dotcom/Dump/releases/latest/download/Dump.apk)
 
-[릴리스](https://github.com/ibag62521-dotcom/Dump/releases) · [사용 안내](docs/USAGE.md) · [변경 이력](CHANGELOG.md) · [문제 제보](https://github.com/ibag62521-dotcom/Dump/issues)
+**[APK 직접 다운로드](https://github.com/ibag62521-dotcom/Dump/releases/latest/download/Dump.apk)** · [릴리스](https://github.com/ibag62521-dotcom/Dump/releases) · [사용 안내](docs/USAGE.md) · [변경 이력](CHANGELOG.md) · [문제 제보](https://github.com/ibag62521-dotcom/Dump/issues)
 
 </div>
 
