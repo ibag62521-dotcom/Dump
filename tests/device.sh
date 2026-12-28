@@ -179,17 +179,22 @@ from xml.etree import ElementTree as ET
 import re
 node=ET.parse('/tmp/open.xml').find(".//node[@text='기록 편집']")
 a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
-print((b+d)//2-91,(b+d)//2+340)
+# The handle is 26dp high, immediately above the 44dp title row.
+y=(b+d)//2-91
+print(y, min(y+680,2220))
 PYROW
 )
+  echo "Testing editor handle at $handle, long pull to $end"
   adb shell input swipe 540 "$handle" 540 "$((handle+110))" 420
   sleep 1
   dump_ui /tmp/pull.xml
   grep -q '기록 편집' /tmp/pull.xml
-  adb shell input swipe 540 "$handle" 540 "$end" 380
-  sleep 1
+  adb exec-out screencap -p > short-pull.png
+  adb shell input swipe 540 "$handle" 540 "$end" 650
+  sleep 2
+  adb exec-out screencap -p > long-pull.png
   dump_ui /tmp/closed.xml
-  grep -q '오늘' /tmp/closed.xml
+  grep -q '오늘' /tmp/closed.xml || { cat /tmp/closed.xml; exit 1; }
   click_label '돌보러 가기'
   click_label '삭제'
   dump_ui /tmp/delete.xml
