@@ -101,6 +101,7 @@ final class MultiSelect {
         View remove=a.icon("삭제",a.dark?0xffffa0aa:0xffba1535,22,this::confirm);
         remove.setContentDescription("선택 삭제");toolbar.addView(remove,a.lp(a.dp(46),a.dp(46)));
         if(search==null){
+            toolbar.setMinimumHeight(header.getHeight());
             a.screen.addView(toolbar,0,a.lp(MATCH,WRAP));
         }else{
             a.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(header.getWindowToken(),0);

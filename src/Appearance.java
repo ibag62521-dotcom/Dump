@@ -27,11 +27,11 @@ final class Appearance {
         header.addView(a.icon("닫기",a.MUTED,23,dialog::dismiss),a.lp(a.dp(46),a.dp(46)));
         FrameLayout track=new FrameLayout(a);track.setBackground(a.round(a.FIELD,26));a.pad(track,3,3);track.setClipToOutline(true);
         pill=new View(a);track.addView(pill,new FrameLayout.LayoutParams(1,MATCH));
-        options=a.box(true);track.addView(options,new FrameLayout.LayoutParams(MATCH,WRAP));
+        options=new LensLabels(a);track.addView(options,new FrameLayout.LayoutParams(MATCH,WRAP));
         String[] names={"기기 설정","라이트","다크"};
         for(int i=0;i<names.length;i++){
             int index=i;
-            TextView button=modes[i]=a.action(names[i],a.INK,()->{
+            TextView button=modes[i]=a.action(names[i],a.MUTED,()->{
                 if(mode==index)return;
                 mode=index;refresh(true);align(true);
             });
@@ -75,10 +75,10 @@ final class Appearance {
         if(pill.getLayoutParams().width!=target.getWidth()){
             pill.getLayoutParams().width=target.getWidth();pill.requestLayout();
         }
-        if(animate)a.slideLens(pill,target.getLeft(),options.getWidth()-target.getWidth());
+        if(animate)a.slideLens(pill,options,target.getLeft(),options.getWidth()-target.getWidth());
         else{
             if(pill.getTag() instanceof android.animation.ValueAnimator)((android.animation.ValueAnimator)pill.getTag()).cancel();
-            pill.setTranslationX(target.getLeft());pill.setScaleX(1);pill.setScaleY(1);
+            pill.setTranslationX(target.getLeft());pill.setScaleX(1);pill.setScaleY(1);options.invalidate();
         }
     }
     private void refresh(boolean animate){
@@ -86,7 +86,7 @@ final class Appearance {
         int fill=color.solid(night);
         pill.setBackground(a.round(fill,24));
         for(int i=0;i<modes.length;i++){
-            modes[i].setSelected(i==mode);modes[i].setTextColor(i==mode?WHITE:a.MUTED);
+            modes[i].setSelected(i==mode);
         }
         if(!animate)align(false);
         for(int i=0;i<marks.length;i++){

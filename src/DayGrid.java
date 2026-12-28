@@ -83,6 +83,8 @@ final class DayGrid extends ViewGroup {
     private void stop(){
         if(travel!=null){travel.removeAllListeners();travel.cancel();travel=null;}
         stretch=0;opacity=1;
+        if(value!=null)for(int n=1;n<=count;n++)
+            if(numbers[n]!=null)numbers[n].setTextColor(n==value.getDayOfMonth()?MainActivity.WHITE:color(n));
     }
     protected void onDetachedFromWindow(){stop();super.onDetachedFromWindow();}
     void select(LocalDate target){
@@ -124,11 +126,14 @@ final class DayGrid extends ViewGroup {
             cy=Math.max(head+margin,Math.min(getHeight()-margin,y0+(y1-y0)*(u+extra)));
             stretch=(far?-.18f*arc:.045f*arc)+.19f*Impact.stretch(t);
             opacity=far?1-.88f*arc:1;
-            cell.setTextColor(p>.56f?MainActivity.WHITE:idle);
+            boolean covered=opacity>.56f&&Math.hypot(cx-x1,cy-y1)<margin*.88f;
+            cell.setTextColor(covered?MainActivity.WHITE:idle);
+            boolean leaving=opacity>.56f&&Math.hypot(cx-x(numbers[old]),cy-y(numbers[old]))<margin*.88f;
+            numbers[old].setTextColor(leaving?MainActivity.WHITE:color(old));
             invalidate();
         });
         travel.addListener(new AnimatorListenerAdapter(){
-            public void onAnimationEnd(Animator anim){travel=null;cell.setTextColor(MainActivity.WHITE);}
+            public void onAnimationEnd(Animator anim){travel=null;numbers[old].setTextColor(color(old));cell.setTextColor(MainActivity.WHITE);}
         });
         travel.start();
     }

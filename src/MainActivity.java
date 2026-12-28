@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
     void tap(View v,Runnable action){
         v.setOnClickListener(a->action.run());
         v.setOnTouchListener((a,e)->{
+            if(!a.isClickable()&&!a.isLongClickable())return false;
             int k=e.getActionMasked();
             if(k==0||k==1||k==3){
                 float f=k==0?.952f:1f;
@@ -205,12 +206,12 @@ public class MainActivity extends Activity {
             if(shared!=null)root.post(()->edit(null,appendDraft(shared)));
         }else if(state!=null&&state.getBoolean("editing"))root.post(()->edit(null,draft));
     }
-    void slideLens(View pill,int target,int limit){
+    void slideLens(View pill,View labels,int target,int limit){
         android.animation.ValueAnimator last=(android.animation.ValueAnimator)pill.getTag();
         if(last!=null)last.cancel();
         float from=pill.getTranslationX();
         if(Math.abs(target-from)<.5f||!android.animation.ValueAnimator.areAnimatorsEnabled()){
-            pill.setTranslationX(target);pill.setScaleX(1);pill.setScaleY(1);return;
+            pill.setTranslationX(target);pill.setScaleX(1);pill.setScaleY(1);labels.invalidate();return;
         }
         android.animation.ValueAnimator motion=android.animation.ValueAnimator.ofFloat(0,1);
         pill.setTag(motion);
@@ -221,7 +222,7 @@ public class MainActivity extends Activity {
             x=Math.max(0,Math.min(limit,x));
             float scale=Impact.lensScale(x,pill.getWidth(),limit,1+.26f*wave);
             pill.setTranslationX(x);pill.setScaleX(scale);
-            pill.setScaleY(Math.min(1,1-.14f*wave));
+            pill.setScaleY(Math.min(1,1-.14f*wave));labels.invalidate();
         });
         motion.start();
     }
@@ -362,21 +363,16 @@ public class MainActivity extends Activity {
         pageName.setText(title);pageDetail.setText(detail);
         pageDetail.setVisibility(detail.isEmpty()?View.GONE:View.VISIBLE);
     }
+    View weekLens;
+    float pendingWeekX=Float.NaN;
     void selectHomeDay(LocalDate day){
         if(day.equals(homeDay))return;
-        LocalDate previous=homeDay;
+        // Capture the actual on-screen location before rebuilding. A later weekday
+        // may not have a left coordinate yet during a backwards layout pass.
+        if(weekLens!=null&&weekLens.isLaidOut())pendingWeekX=weekLens.getTranslationX();
         homeDay=day;
         scroll.scrollTo(0,0);render(false);
         if(!android.animation.ValueAnimator.areAnimatorsEnabled())return;
-        View from=body.findViewWithTag(previous), to=body.findViewWithTag(day);
-        if(from!=null&&to!=null)to.addOnLayoutChangeListener(new View.OnLayoutChangeListener(){
-            public void onLayoutChange(View v,int l,int t,int r,int b,int ol,int ot,int or,int ob){
-                v.removeOnLayoutChangeListener(this);
-                View lens=((FrameLayout)v).getChildAt(0);
-                lens.setTranslationX(from.getLeft()-l);
-                lens.animate().translationX(0).setDuration(315).setInterpolator(ease).start();
-            }
-        });
         View content=homeFeed;
         content.setTranslationX(dp(day.isAfter(previous)?9:-9));content.setAlpha(.55f);
         content.animate().translationX(0).alpha(1).setDuration(210).setInterpolator(ease).start();
@@ -384,34 +380,48 @@ public class MainActivity extends Activity {
     void week(){
         LocalDate monday=today.with(DayOfWeek.MONDAY);
         Set<LocalDate> dates=db.recordedDays(monday,monday.plusDays(7));
-        LinearLayout strip=box(true);
-        strip.setClipChildren(false);
+        FrameLayout weekTrack=new FrameLayout(this);
+        View lens=weekLens=new View(this);lens.setBackground(round(FILL,23));
+        FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(1,MATCH);
+        params.setMargins(dp(3),0,dp(3),0);weekTrack.addView(lens,params);
+        LinearLayout strip=new LensLabels(this);
+        weekTrack.addView(strip,new FrameLayout.LayoutParams(MATCH,WRAP));
+        float start=pendingWeekX;pendingWeekX=Float.NaN;
+        int index=homeDay.getDayOfWeek().getValue()-1;
+        strip.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob)->{
+            if(r-l==or-ol)return;
+            View target=strip.getChildAt(index);
+            int width=Math.max(1,target.getWidth()-dp(3)*2);
+            if(params.width!=width){params.width=width;lens.requestLayout();}
+            if(or==ol&&!Float.isNaN(start)){
+                lens.setTranslationX(start);
+                slideLens(lens,strip,target.getLeft(),strip.getWidth()-target.getWidth());
+            }else{
+                if(lens.getTag() instanceof android.animation.ValueAnimator)((android.animation.ValueAnimator)lens.getTag()).cancel();
+                lens.setTranslationX(target.getLeft());lens.setScaleX(1);lens.setScaleY(1);strip.invalidate();
+            }
+        });
         for(int k=0;k<7;k++){
             LocalDate day=monday.plusDays(k);
             boolean active=homeDay.equals(day);
             FrameLayout slot=new FrameLayout(this);slot.setClipChildren(false);
             slot.setTag(day);slot.setSelected(active);
             slot.setContentDescription(day.format(dateFmt)+(dates.contains(day)?", 기록 있음":""));
-            if(active){
-                View pill=new View(this);pill.setBackground(round(FILL,23));
-                FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(MATCH,MATCH);
-                p.setMargins(dp(3),0,dp(3),0);slot.addView(pill,p);
-            }
             LinearLayout cell=box(false);cell.setGravity(Gravity.CENTER);
             int accent=day.equals(today)?ACCENT:INK;
-            cell.addView(text("월화수목금토일".substring(k,k+1),13,active?0xe6ffffff:MUTED,false),lp(WRAP,WRAP));
+            cell.addView(text("월화수목금토일".substring(k,k+1),13,MUTED,false),lp(WRAP,WRAP));
             gap(cell,3);
-            cell.addView(text(String.valueOf(day.getDayOfMonth()),18,active?WHITE:accent,true),lp(WRAP,WRAP));
+            cell.addView(text(String.valueOf(day.getDayOfMonth()),18,accent,true),lp(WRAP,WRAP));
             gap(cell,4);
             View dot=new View(this);
-            if(dates.contains(day))dot.setBackground(round(active?WHITE:ACCENT,4));
+            if(dates.contains(day))dot.setBackground(round(ACCENT,4));
             cell.addView(dot,lp(dp(4),dp(4)));
             slot.addView(cell,new FrameLayout.LayoutParams(MATCH,WRAP,Gravity.CENTER));
             slot.setMinimumHeight(dp(62));
             tap(slot,()->selectHomeDay(day));
             strip.addView(slot,new LinearLayout.LayoutParams(0,MATCH,1));
         }
-        body.addView(strip,lp(MATCH,WRAP));gap(body,12);
+        body.addView(weekTrack,lp(MATCH,WRAP));gap(body,12);
     }
     List<Item> onDay(LocalDate day){return db.read("saved=0 AND day=?","time ASC,id DESC",day.toString());}
     View addRecord(int type,boolean onCard,boolean independent){
@@ -734,7 +744,7 @@ public class MainActivity extends Activity {
         boolean fresh=old==null;
         LocalDate base=tab==3?selected:tab==0?homeDay:today;
         Item item=fresh?new Item():old;
-        LinearLayout panel=box(false),top=box(true),choice=box(true),when=box(true);
+        LinearLayout panel=box(false),top=box(true),choice=new LensLabels(this),when=box(true);
         top.addView(text(fresh?"빠른 기록":"기록 편집",23,INK,true),flex());panel.addView(top,lp(MATCH,WRAP));gap(panel,12);
         String hint="내일 오후 3시 팀플 회의";
         EditText input=field(hint,fresh?start:item.title);
@@ -819,11 +829,11 @@ public class MainActivity extends Activity {
                     selectedChip.getLayoutParams().width=chip.getWidth();selectedChip.requestLayout();
                 }
                 if(animate&&highlighted>=0){
-                    slideLens(selectedChip,chip.getLeft(),choice.getWidth()-chip.getWidth());
+                    slideLens(selectedChip,choice,chip.getLeft(),choice.getWidth()-chip.getWidth());
                 }else{
                     if(selectedChip.getTag() instanceof android.animation.ValueAnimator)((android.animation.ValueAnimator)selectedChip.getTag()).cancel();
                     selectedChip.setTranslationX(chip.getLeft());
-                    selectedChip.setScaleX(1);selectedChip.setScaleY(1);
+                    selectedChip.setScaleX(1);selectedChip.setScaleY(1);choice.invalidate();
                 }
                 highlighted=type;
             }
@@ -853,21 +863,7 @@ public class MainActivity extends Activity {
                 if(!manualDay)date=parsed.date;
                 if(!manualTime)clock=parsed.time;
                 if(!manualCost){writing=true;price.setText(parsed.cost>0?""+parsed.cost:"");writing=false;}
-                for(int i=0;i<4;i++){
-                    if(chips[i].isSelected()!=(i==type)){
-                        TextView chip=chips[i];
-                        chip.setSelected(i==type);
-                        int target=i==type?WHITE:MUTED;
-                        android.animation.ValueAnimator prior=(android.animation.ValueAnimator)chip.getTag();
-                        if(prior!=null)prior.cancel();
-                        if(highlighted<0)chip.setTextColor(target);
-                        else{
-                            android.animation.ValueAnimator change=android.animation.ValueAnimator.ofArgb(chip.getCurrentTextColor(),target);
-                            change.addUpdateListener(a->chip.setTextColor((int)a.getAnimatedValue()));
-                            chip.setTag(change);change.setDuration(160);change.start();
-                        }
-                    }
-                }
+                for(int i=0;i<4;i++)chips[i].setSelected(i==type);
                 if(highlighted!=type)move(true);
                 if(input.length()==0)input.setHint(!fixed?hint:type==COST?"사용처 또는 품목":type==TASK?"할 일 입력":type==EVENT?"일정 이름과 시간":"메모 입력");
                 when.removeAllViews();

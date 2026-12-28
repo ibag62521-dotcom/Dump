@@ -66,7 +66,7 @@ final class AlertSheet {
         TextView t=a.text(title,14,a.MUTED,true);a.pad(t,5,4);fields.addView(t,a.lp(MATCH,WRAP));a.gap(fields,3);
     }
     void choices(String[] labels,int selected,IntConsumer fn){
-        LinearLayout line=a.box(true);
+        LinearLayout line=new LensLabels(a);
         FrameLayout base=new FrameLayout(a);
         base.setBackground(a.round(a.dark?a.colors.tint(0x8c1f1015):a.colors.tint(0x94faddde),23));
         a.pad(base,3,3);base.setClipToOutline(true);
@@ -77,7 +77,7 @@ final class AlertSheet {
         int old=previous;
         for(int k=0;k<labels.length;k++){
             int n=k;
-            TextView v=a.action(labels[k],selected==k?WHITE:a.MUTED,()->{
+            TextView v=a.action(labels[k],a.MUTED,()->{
                 if(n==selected)return;
                 previous=selected;moving=labels[0];fn.accept(n);draw();moving=null;
             });
@@ -90,8 +90,8 @@ final class AlertSheet {
             pill.getLayoutParams().width=target.getWidth();pill.requestLayout();
             if(animate&&or==ol){
                 pill.setTranslationX(line.getChildAt(old).getLeft());
-                a.slideLens(pill,target.getLeft(),line.getWidth()-target.getWidth());
-            }else pill.setTranslationX(target.getLeft());
+                a.slideLens(pill,line,target.getLeft(),line.getWidth()-target.getWidth());
+            }else{pill.setTranslationX(target.getLeft());line.invalidate();}
         });
         fields.addView(base,a.lp(MATCH,WRAP));
     }
