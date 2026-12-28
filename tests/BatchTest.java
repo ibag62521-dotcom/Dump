@@ -30,6 +30,19 @@ final class BatchTest {
         check("커피 4500원 그리고 내일 3시까지 과제 제출해야 해","지출 커피 4500@0/할 일 과제 제출해야 해 03:00?@1");
         check("오후 2시 수업\n할 일: 책 반납\n메모: 수업 자료","일정 수업 14:00@0/할 일 책 반납 @0/메모 수업 자료 @0");
         for(String raw:new String[]{"오늘 1시에 1만원짜리 커피 샀어","커피 4,500원짜리 한 잔 마셨어","1시부터 5시까지 공부","1시 5시에 돌보러 가야하고 다시 와야해","오늘 커피 4500원 먹고 왔어","메모: 커피 4500원, 1시 회의","커피 1만원 사고 2시 회의 갈까?","카드로 1만원 결제하고 취소했어","오늘 커피 4500원 짜리 먹었어","오늘 오후 1시, 회의","택시 1만 2천500원 결제","오늘 커피 1만원 주고 샀어"})check(raw,"");
+        for(String money:new String[]{"만원","1만원","10,000원","10000원","일만 원"})
+        for(String action:new String[]{"커피사고","커피 사고","커피를 사고","커피를 구매하고"})
+        for(String time:new String[]{"1시에","한 시에","오후 한 시에","오후 1시에","13:00에"})
+        for(String plan:new String[]{"애니 볼거야","애니 볼 거야","애니를 볼 거라고 했어","애니 볼 예정이야"}){
+         String s="오늘 "+money+"짜리 "+action+" "+time+" "+plan;
+         List<Batch.Part> ps=Batch.parse(s,now);
+         assert ps.size()==2:s;
+         assert ps.get(0).type==3&&ps.get(0).cost==10000&&ps.get(0).title.equals("커피"):s+" -> "+ps.get(0).title;
+         assert ps.get(1).type==1&&ps.get(1).title.equals("애니 보기"):s+" -> "+ps.get(1).title;
+         boolean vague=time.startsWith("1시")||time.startsWith("한");
+         assert ps.get(1).ambiguous==vague&&ps.get(1).time.equals(vague?"01:00":"13:00"):s;
+         tests++;
+        }
         System.out.println("Batch checks passed: "+tests);
     }
 }
