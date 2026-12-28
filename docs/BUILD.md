@@ -26,7 +26,9 @@ apksigner verify --verbose --print-certs Dump.apk
 sha256sum Dump.apk
 ```
 
-서명 인증서 SHA-256은 [signing.sha256](../signing.sha256)과, 파일 SHA-256은 해당 릴리스의 Dump.apk.sha256과 일치해야 합니다. 서명된 `dist/Dump.apk`를 main에 반영하면 [서명 검증 및 배포 워크플로](../.github/workflows/release.yml)가 패키지·서명·정렬을 검사하고 Android 15 에뮬레이터에서 이전판 위 설치와 샘플 기록 보존을 검증한 후 릴리스를 생성합니다.
+서명 인증서 SHA-256은 [signing.sha256](../signing.sha256)과, 파일 SHA-256은 해당 릴리스의 Dump.apk.sha256과 일치해야 합니다. [자동 서명·배포 워크플로](../.github/workflows/signed-build.yml)를 main에서 수동 실행하면 빌드, 기존 시크릿을 이용한 격리 서명, 최신 정식판으로부터의 업데이트 검증, 배포 순서로 진행합니다. 키와 암호는 GitHub Actions Secrets에만 보관되며 APK 인증서와 버전, 실제 샘플 기록 보존 검증이 통과해야 릴리스가 게시됩니다.
+
+기존 수동 배포 방식도 남아 있습니다. 이전 `dist/Dump.apk`와 최신 정식 릴리스가 동일한지 먼저 확인한 뒤 서명된 `dist/Dump.apk`를 main에 반영하면 [서명 검증 및 배포 워크플로](../.github/workflows/release.yml)가 패키지·서명·정렬을 검사하고 Android 15 에뮬레이터에서 이전판 위 설치와 샘플 기록 보존을 검증한 후 릴리스를 생성합니다.
 
 ## 폰트와 라이선스
 
