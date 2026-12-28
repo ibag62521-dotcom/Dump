@@ -75,7 +75,7 @@ final class DayGrid extends ViewGroup {
             TextView selected=numbers[value.getDayOfMonth()];
             cx=x(selected);cy=y(selected);
             glass=new LinearGradient(0,-row*.48f,0,row*.48f,
-                a.dark?0xffe3384c:0xffe32e45,a.FILL,Shader.TileMode.CLAMP);
+                Palette.blend(a.FILL,MainActivity.WHITE,.065f),a.FILL,Shader.TileMode.CLAMP);
         }
     }
     private static float x(View v){return (v.getLeft()+v.getRight())*.5f;}

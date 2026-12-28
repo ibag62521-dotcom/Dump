@@ -82,7 +82,7 @@ adb exec-out screencap -p > editor.png
 grep -q '오늘 커피 4500원짜리 먹었어' /tmp/ui.xml
 grep -q 'text="4500"' /tmp/ui.xml
 if [[ "$initial" == /tmp/test.apk ]]; then
-  grep -q '지출  ·  커피  ·  4,500원' /tmp/ui.xml
+  grep -q '저장 제목  ·  커피' /tmp/ui.xml
 fi
 click_label '저장'
 sleep 2
