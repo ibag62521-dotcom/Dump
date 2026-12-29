@@ -135,6 +135,7 @@ public class MainActivity extends Activity {
         }
     }
     MultiSelect selection;
+    Inbox inbox;
     @Override public void onBackPressed(){
         if(selection!=null&&selection.active())selection.exit();
         else super.onBackPressed();
@@ -384,13 +385,13 @@ public class MainActivity extends Activity {
     final Set<String> foldedCategories=new HashSet<>();
     void render(boolean animate){
         selection.reset();renderGeneration++;body.removeAllViews();gap(body,tab==0?10:16);
-        homeFeed=null;homeWaves=null;
+        homeFeed=null;homeWaves=null;inbox=null;
         if(tab==0)home();
         else if(tab==3){page(tabs[tab],"");calendar();}
         else{
             List<Item> items=db.read("saved=?",tab==1?"day DESC,id DESC":"id DESC",tab==1?"0":"1");
             page(tabs[tab],items.isEmpty()?"":items.size()+"개");
-            if(tab==1)new Inbox(this,items);
+            if(tab==1)inbox=new Inbox(this,items);
             else if(items.isEmpty())empty(body,"보관한 기록이 여기에 모여요.");
             else{
                 LinearLayout archive=group(body);
@@ -539,7 +540,9 @@ public class MainActivity extends Activity {
             gap(feed,11);
             LinearLayout section=group(feed);
             LinearLayout h=box(true);h.setPadding(dp(4),0,0,0);
-            h.setTag("section:"+labels[k]);h.addView(text(labels[k],20,INK,true));
+            h.setTag("section:"+labels[k]);
+            h.addView(new Symbol(this,k==COST?"wallet":labels[k],ACCENT),lp(dp(19),dp(19)));
+            h.addView(new Space(this),lp(dp(7),1));h.addView(text(labels[k],18,INK,true));
             if((k==TASK&&!group.isEmpty())||group.size()>1){
                 String sub=k==TASK?done+" / "+group.size():k==COST?"합계 "+won(sum):group.size()+"개";
                 TextView value=text(sub,15,k==COST?ACCENT:MUTED,true);pad(value,10,0);
@@ -588,9 +591,22 @@ public class MainActivity extends Activity {
         }
         LinearLayout center=box(false);pad(center,9,3);TextView title=text(i.displayTitle(),17,i.done?MUTED:INK,true);
         title.setMaxLines(3);title.setEllipsize(TextUtils.TruncateAt.END);if(i.done)title.setPaintFlags(title.getPaintFlags()|Paint.STRIKE_THRU_TEXT_FLAG);
-        center.addView(title,lp(MATCH,WRAP));if(detail){gap(center,4);center.addView(text(secondary!=null?secondary:i.subtitle()+(i.saved&&dialog!=null?"  ·  보관됨":""),13,MUTED,false),lp(MATCH,WRAP));}
+        center.addView(title,lp(MATCH,WRAP));
+        if(detail){
+            gap(center,4);
+            LinearLayout meta=box(true);
+            String symbol=secondary==null||getPreferences(0).getBoolean("inboxByCategory",false)?"캘린더":"분류";
+            meta.addView(new Symbol(this,symbol,MUTED),lp(dp(13),dp(13)));
+            meta.addView(new Space(this),lp(dp(4),1));
+            meta.addView(text(secondary!=null?secondary:i.subtitle()+(i.saved&&dialog!=null?"  ·  보관됨":""),13,MUTED,false),flex());
+            center.addView(meta,lp(MATCH,WRAP));
+        }
         l.addView(center,flex());
         if((!detail||secondary!=null)&&(i.type==COST||!i.time.isEmpty())){
+            if(secondary!=null&&i.timed()&&Alerts.rule(this,i.rule).enabled){
+                l.addView(new Symbol(this,"알림 설정",ACCENT),lp(dp(15),dp(15)));
+                l.addView(new Space(this),lp(dp(4),1));
+            }
             TextView value=text(i.type==COST?won(i.cost):i.time,16,ACCENT,true);
             value.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
             value.setMaxWidth(dp(150));l.addView(value);
@@ -625,7 +641,8 @@ public class MainActivity extends Activity {
     }
     void showAgenda(LinearLayout agenda,boolean animate){
         selection.reset();agenda.removeAllViews();
-        TextView heading=text(selected.format(dateFmt),21,INK,true);pad(heading,4,2);
+        TextView heading=text(selected.format(dateFmt),19,INK,true);pad(heading,9,6);
+        heading.setBackground(round(Palette.alpha(ACCENT,dark?30:15),15));
         agenda.addView(heading,lp(MATCH,WRAP));gap(agenda,4);
         List<Item> items=onDay(selected);
         if(items.isEmpty())empty(agenda,"기록이 없어요.");
@@ -678,7 +695,7 @@ public class MainActivity extends Activity {
             bar.animate().alpha(0).scaleX(.93f).scaleY(.83f).translationY(dp(14)).setDuration(195).setInterpolator(ease).withEndAction(()->{
                 root.removeView(bar);if(undoBar==bar)undoBar=null;
             }).start();
-        },6000);
+        },id==-1L?9000:6000);
     }
     EditText field(String hint,String initial){
         EditText e=new EditText(this);e.setTypeface(bodyFont);e.setLetterSpacing(-.012f);e.setTextSize(17);e.setTextColor(INK);e.setHintTextColor(MUTED);

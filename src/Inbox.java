@@ -1,7 +1,6 @@
 package app.isol.dump;
 
 import android.animation.ValueAnimator;
-import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 import android.widget.*;
 import java.time.LocalDate;
@@ -18,15 +17,16 @@ final class Inbox {
     final List<Item> items;
     final LinearLayout list,options;
     final View lens;
+    final FrameLayout track;
+    int trackIndex;
     final LinearLayout[] buttons=new LinearLayout[2];
     boolean category;
 
     Inbox(MainActivity host,List<Item> records){
         a=host;items=records;category=a.getPreferences(0).getBoolean(PREF,false);
-        FrameLayout track=new FrameLayout(a);track.setBackground(a.lens(26,false));a.pad(track,3,3);
+        track=new FrameLayout(a);track.setBackground(a.lens(26,false));a.pad(track,5,5);
         lens=new View(a);
-        GradientDrawable fill=a.round(a.PALE,24);fill.setStroke(a.dp(1),Palette.alpha(a.ACCENT,130));
-        lens.setBackground(fill);
+        lens.setBackground(a.round(Palette.alpha(a.ACCENT,a.dark?45:27),22));
         track.addView(lens,new FrameLayout.LayoutParams(1,MATCH));
         options=a.box(true);
         for(int i=0;i<2;i++){
@@ -34,7 +34,7 @@ final class Inbox {
             LinearLayout button=buttons[i]=a.box(true);button.setGravity(Gravity.CENTER);
             button.setMinimumHeight(a.dp(44));
             a.tap(button,()->{
-                if(category==byCategory||busy())return;
+                if(category==byCategory)return;
                 category=byCategory;
                 a.getPreferences(0).edit().putBoolean(PREF,category).apply();
                 draw(true);
@@ -49,9 +49,18 @@ final class Inbox {
         list=a.box(false);a.body.addView(list,a.lp(MATCH,WRAP));
         draw(false);
     }
+    void attach(LinearLayout panel){
+        trackIndex=a.body.indexOfChild(track);
+        a.body.removeView(track);track.setBackground(null);
+        panel.addView(track,a.lp(MATCH,WRAP));
+    }
+    void detach(LinearLayout panel){
+        panel.removeView(track);track.setBackground(a.lens(26,false));
+        a.body.addView(track,trackIndex,a.lp(MATCH,WRAP));
+    }
     private boolean busy(){
         if(!a.selection.active())return false;
-        a.toast("선택을 끝낸 뒤 보기를 바꿀 수 있어요.");return true;
+        a.toast("선택을 끝낸 뒤 카테고리를 접거나 펼칠 수 있어요.");return true;
     }
     private void move(boolean animate){
         View target=buttons[category?1:0];
@@ -79,7 +88,8 @@ final class Inbox {
             button.addView(label);
         }
         move(slide);
-        a.selection.reset();list.removeAllViews();
+        // Rebind cells by stable record ID without leaving selection mode.
+        a.selection.cells.clear();list.removeAllViews();
         if(items.isEmpty())a.empty(list,"빠른 기록에 떠오른 생각을 남겨보세요.");
         Map<String,List<Item>> groups=new LinkedHashMap<>();
         for(Item item:items){
@@ -87,6 +97,9 @@ final class Inbox {
             groups.computeIfAbsent(key,k->new ArrayList<>()).add(item);
         }
         a.foldedCategories.retainAll(categories());
+        if(category&&a.selection.active()){
+            for(Item item:items)if(a.selection.checked.contains(item.id))a.foldedCategories.remove(item.category());
+        }
         for(Map.Entry<String,List<Item>> group:groups.entrySet()){
             String key=group.getKey();List<Item> rows=group.getValue();
             boolean folded=category&&a.foldedCategories.contains(key);
@@ -94,6 +107,9 @@ final class Inbox {
             LinearLayout head=a.box(true);a.pad(head,5,4);
             head.setMinimumHeight(a.dp(category?44:36));
             head.setTag("inbox:"+key);
+            String symbol=category?(rows.get(0).type==COST?"wallet":rows.get(0).type==EVENT?"캘린더":key):"캘린더";
+            head.addView(new Art.Symbol(a,symbol,a.ACCENT),a.lp(a.dp(17),a.dp(17)));
+            head.addView(new Space(a),a.lp(a.dp(7),1));
             head.addView(a.text(category?key:dateHeader(rows.get(0).day),16,category?a.INK:a.MUTED,true),a.flex());
             if(category){
                 long total=0;for(Item row:rows)total+=row.cost;
@@ -116,6 +132,7 @@ final class Inbox {
                 a.row(card,item,true,null,secondary);
             }
         }
+        if(a.selection.active())a.selection.rebind();
         if(slide){
             a.scroll.scrollTo(0,0);
             if(ValueAnimator.areAnimatorsEnabled()){

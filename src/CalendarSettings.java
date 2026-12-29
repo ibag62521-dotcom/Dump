@@ -47,6 +47,10 @@ final class CalendarSettings {
     }
     void option(LinearLayout list,String name,String value,boolean on,Runnable click){
         LinearLayout row=a.box(true);a.pad(row,14,10);row.setMinimumHeight(a.dp(54));
+        String icon=name.equals("양방향 동기화")?"다시":name.equals("할 일 포함")?"할 일":
+            name.equals("기존 기록도 보내기")?"인박스":name.equals("캘린더에서 알림 받기")?"알림 설정":"캘린더";
+        row.addView(new Art.Symbol(a,icon,on?a.ACCENT:a.MUTED),a.lp(a.dp(19),a.dp(19)));
+        row.addView(new Space(a),a.lp(a.dp(9),1));
         LinearLayout title=a.box(false);title.addView(a.text(name,16,a.INK,true),a.lp(MATCH,WRAP));
         if(!value.isEmpty()){a.gap(title,3);title.addView(a.text(value,13,a.MUTED,false),a.lp(MATCH,WRAP));}
         row.addView(title,a.flex());

@@ -35,7 +35,8 @@ final class AlertSheet {
         LinearLayout top=a.box(true);
         top.addView(a.text(global?"알림 기본 설정":"알림 설정",22,a.INK,true),a.flex());
         list.addView(top,a.lp(MATCH,WRAP));
-        dialog=a.sheet(list);
+        if(parent==null)dialog=a.sheet(list);
+        else{dialog=new MotionSheet(a,list);dialog.show();}
         top.addView(a.icon("닫기",a.MUTED,22,dialog::dismiss),a.lp(a.dp(44),a.dp(44)));
         if(parent!=null)parent.getWindow().getDecorView().setAlpha(0);
         dialog.setOnDismissListener(d->{
@@ -124,7 +125,13 @@ final class AlertSheet {
     }
     void label(String title){
         a.gap(fields,12);
-        TextView t=a.text(title,14,a.MUTED,true);a.pad(t,5,4);fields.addView(t,a.lp(MATCH,WRAP));a.gap(fields,3);
+        LinearLayout heading=a.box(true);a.pad(heading,5,4);
+        String icon=title.equals("시간")?"시간":title.equals("반복")?"다시":title.equals("표시 방식")?"분류":
+            title.equals("소리")?"소리":title.equals("진동")?"진동":"잠금";
+        heading.addView(new Art.Symbol(a,icon,a.ACCENT),a.lp(a.dp(16),a.dp(16)));
+        heading.addView(new Space(a),a.lp(a.dp(6),1));
+        heading.addView(a.text(title,14,a.MUTED,true),a.flex());
+        fields.addView(heading,a.lp(MATCH,WRAP));a.gap(fields,3);
     }
     void choices(String[] labels,int selected,IntConsumer fn){
         LinearLayout line=new LensLabels(a);

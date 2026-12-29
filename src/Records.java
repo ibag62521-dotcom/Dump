@@ -13,6 +13,15 @@ final class Records extends SQLiteOpenHelper {
         int type;
         boolean done,saved;
         Item(){}
+        Item(Item i){
+            id=i.id;title=i.title;type=i.type;day=i.day;time=i.time;cost=i.cost;
+            done=i.done;saved=i.saved;rule=i.rule;fire=i.fire;later=i.later;iconKey=i.iconKey;
+        }
+        boolean matches(Item other){
+            return other!=null&&id==other.id&&type==other.type&&day.equals(other.day)&&time.equals(other.time)
+                &&title.equals(other.title)&&cost==other.cost&&done==other.done&&saved==other.saved
+                &&rule.equals(other.rule)&&iconKey.equals(other.iconKey);
+        }
         Item(Cursor c){
             id=c.getLong(0);title=c.getString(1);type=c.getInt(2);day=LocalDate.parse(c.getString(3));
             time=c.getString(4);cost=c.getLong(5);done=c.getInt(6)!=0;saved=c.getInt(7)!=0;
@@ -87,6 +96,40 @@ final class Records extends SQLiteOpenHelper {
         finally{db.endTransaction();}
         for(Item item:items)Alerts.clear(context,item.id);
         Alerts.arm(this);changed();
+    }
+    static final class Changes {
+        final List<Item> before=new ArrayList<>(),after=new ArrayList<>();
+    }
+    // Validate all edited rows in one transaction, including on undo. A newer calendar
+    // edit or a deletion must never be silently overwritten by an old selection.
+    Changes editSelected(List<Item> rows,BulkEdit edit){
+        return updateSelected(rows,edit,null);
+    }
+    boolean undoSelected(Changes changes){
+        return updateSelected(changes.after,null,changes.before)!=null;
+    }
+    private Changes updateSelected(List<Item> rows,BulkEdit edit,List<Item> restore){
+        Changes result=new Changes();
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try{
+            for(int n=0;n<rows.size();n++){
+                Item expected=rows.get(n),current=find(expected.id);
+                if(!expected.matches(current))return null;
+                Item next=restore==null?edit.project(current):new Item(restore.get(n));
+                if(current.matches(next))continue;
+                long fire=next.fire,later=next.later;
+                store(next);
+                if(restore!=null){next.fire=fire;next.later=later;times(next);}
+                result.before.add(current);result.after.add(next);
+            }
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+        if(!result.after.isEmpty()){
+            for(Item item:result.before)if(item.timed())Alerts.clear(context,item.id);
+            Alerts.refresh(this,false);changed();
+        }
+        return result;
     }
     // Read the latest reminder and snooze values inside the same transaction.
     List<Item> removeSelected(Collection<Long> ids){

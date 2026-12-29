@@ -459,7 +459,7 @@ import re,subprocess
 node=ET.parse('/tmp/inbox.xml').find(".//node[@text='커피']")
 a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
 x,y=str((a+c)//2),str((b+d)//2)
-subprocess.check_call(['adb','shell','input','swipe',x,y,x,y,'850'])
+subprocess.check_call(['adb','shell','input','swipe',x,y,x,y,'1300'])
 PYHOLD
   sleep 1
   dump_ui /tmp/one.xml
@@ -469,6 +469,17 @@ PYHOLD
   dump_ui /tmp/both.xml
   grep -q '2개 선택' /tmp/both.xml
   adb exec-out screencap -p > inbox-both.png
+  click_label '카테고리별'
+  dump_ui /tmp/group-selection.xml
+  grep -q '2개 선택' /tmp/group-selection.xml
+  grep -q '선택 편집' /tmp/group-selection.xml
+  click_label '날짜별'
+  click_label '선택 편집'
+  dump_ui /tmp/bulk.xml
+  grep -q '일괄 편집' /tmp/bulk.xml
+  grep -q '할 일 1개만' /tmp/bulk.xml
+  adb exec-out screencap -p > bulk-editor.png
+  click_label '닫기'
   click_label '커피'
   dump_ui /tmp/other.xml
   grep -q '1개 선택' /tmp/other.xml
@@ -487,6 +498,28 @@ assert ET.parse('/tmp/clear.xml').find(".//node[@content-desc='선택 삭제']")
 print('Smoke: selection, adjacent rows, deselection and stable inbox positions passed')
 PYBOUNDS
   adb shell settings put global animator_duration_scale 0
+  # Change only the task in a mixed selection, then undo without touching the expense.
+  python3 - <<'PYEDIT'
+from xml.etree import ElementTree as ET
+import re,subprocess
+node=ET.parse('/tmp/clear.xml').find(".//node[@text='커피']")
+a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
+x,y=str((a+c)//2),str((b+d)//2)
+subprocess.check_call(['adb','shell','input','swipe',x,y,x,y,'1300'])
+PYEDIT
+  sleep 1
+  click_label '전체 선택'
+  click_label '선택 편집'
+  click_label '완료 상태'
+  click_label '완료로 표시'
+  click_label '1개 기록에 적용'
+  click_label '실행 취소'
+  grep -q '완료 취소' /tmp/current.xml
+  grep -q '4,500원' /tmp/current.xml
+  dump_ui /tmp/undone.xml
+  grep -q '할 일 완료' /tmp/undone.xml
+  grep -q '테이크아웃 컵 아이콘' /tmp/undone.xml
+  echo 'Smoke: unified selection, view switch, cancel, mixed edit and undo passed'
   click_label '홈'
   click_label '화면 설정'
   adb exec-out screencap -p > appearance.png

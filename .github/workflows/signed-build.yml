@@ -1,4 +1,4 @@
-# Candidate build: 1.8.1 (reminders and full-screen preview)
+# Candidate build: 1.9.0 (bulk editing and inbox selection)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:
