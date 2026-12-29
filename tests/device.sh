@@ -468,6 +468,8 @@ PYHOLD
   click_label '전체 선택'
   dump_ui /tmp/both.xml
   grep -q '2개 선택' /tmp/both.xml
+  grep -q 'text="커피"' /tmp/both.xml
+  grep -q 'text="강아지 보러 가기"' /tmp/both.xml
   adb exec-out screencap -p > inbox-both.png
   click_label '카테고리별'
   dump_ui /tmp/group-selection.xml

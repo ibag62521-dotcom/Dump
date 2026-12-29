@@ -27,7 +27,9 @@ final class Inbox {
         track=new FrameLayout(a);track.setBackground(a.lens(26,false));a.pad(track,5,5);
         lens=new View(a);
         lens.setBackground(a.round(Palette.alpha(a.ACCENT,a.dark?45:27),22));
-        track.addView(lens,new FrameLayout.LayoutParams(1,MATCH));
+        // The moving background must not determine the height of a wrap-content
+        // toolbar. A MATCH_PARENT child measures to the full available screen.
+        track.addView(lens,new FrameLayout.LayoutParams(1,1));
         options=a.box(true);
         for(int i=0;i<2;i++){
             final boolean byCategory=i==1;
@@ -42,7 +44,7 @@ final class Inbox {
             options.addView(button,a.flex());
         }
         options.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
-            if(r-l!=or-ol)move(false);
+            if(r-l!=or-ol||b-t!=ob-ot)move(false);
         });
         track.addView(options,new FrameLayout.LayoutParams(MATCH,WRAP));
         a.body.addView(track,a.lp(MATCH,WRAP));
@@ -65,8 +67,9 @@ final class Inbox {
     private void move(boolean animate){
         View target=buttons[category?1:0];
         if(target.getWidth()==0)return;
-        if(lens.getLayoutParams().width!=target.getWidth()){
-            lens.getLayoutParams().width=target.getWidth();lens.requestLayout();
+        ViewGroup.LayoutParams size=lens.getLayoutParams();
+        if(size.width!=target.getWidth()||size.height!=options.getHeight()){
+            size.width=target.getWidth();size.height=options.getHeight();lens.requestLayout();
         }
         if(animate)a.slideLens(lens,options,target.getLeft(),options.getWidth()-target.getWidth());
         else lens.setTranslationX(target.getLeft());
