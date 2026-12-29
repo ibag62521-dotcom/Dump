@@ -250,7 +250,9 @@ a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
 subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
 PYALERT
   sleep 1
+  adb exec-out screencap -p > default-reminders.png
   click_label '전체 화면'
+  click_label '소리와 진동'
   scroll_to_label(){
     for attempt in 1 2 3 4; do
       dump_ui /tmp/alert-scroll.xml
@@ -622,7 +624,13 @@ PYROW
   click_label '알림'
   adb exec-out screencap -p > reminders.png
   dump_ui /tmp/reminders.xml
-  grep -q '표시 방식' /tmp/reminders.xml
+  for label in '조용히' '일반' '팝업' '전체 화면' '시간과 반복' '소리와 진동' '잠금 화면' '적용'; do
+    grep -Fq "text=\"$label\"" /tmp/reminders.xml
+  done
+  click_label '알림 사용'
+  dump_ui /tmp/alerts-off.xml
+  if grep -q '테스트 알림 보내기' /tmp/alerts-off.xml; then exit 1; fi
+  click_label '알림 사용'
   click_label '알림 시점'
   dump_ui /tmp/minutes.xml
   grep -q '미리 알림' /tmp/minutes.xml
@@ -634,6 +642,23 @@ PYROW
   enter_minutes 25
   dump_ui /tmp/later.xml
   grep -q '25분 후' /tmp/later.xml
+  grep -q '정시에도 알림' /tmp/later.xml
+  click_label '반복'
+  click_label '매주'
+  adb exec-out screencap -p > scheduled-options.png
+  adb shell settings put global animator_duration_scale 1
+  click_label '소리와 진동'
+  click_label '길게'
+  click_label '잠금 화면'
+  click_label '내용 표시'
+  click_label '시간과 반복'
+  dump_ui /tmp/reopened.xml
+  for label in '소리 켬 · 길게' '내용 표시' '25분 후' '15분 전' '매주'; do
+    grep -Fq "text=\"$label\"" /tmp/reopened.xml
+  done
+  adb exec-out screencap -p > alerts-reopened.png
+  adb shell settings put global animator_duration_scale 0
+  echo 'Smoke: reminder tiles, master switch, repeat, animated cards and summaries passed'
   adb shell input keyevent BACK
   sleep 1
   click_label '13:00'

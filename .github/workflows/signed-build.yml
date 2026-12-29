@@ -1,4 +1,4 @@
-# Candidate build: 1.9.0 (bulk editing and compact inbox selection)
+# Candidate build: 1.9.1 (notification cards and mode picker)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:
