@@ -8,44 +8,46 @@ import java.util.*;
 final class Records extends SQLiteOpenHelper {
     static final class Item {
         long id,cost,fire,later;
-        String title="",time="",rule="",iconKey="";
+        String title="",time="",rule="",iconKey="",noteSummary="";
         LocalDate day=LocalDate.now();
         int type;
         boolean done,saved;
         Item(){}
         Item(Item i){
             id=i.id;title=i.title;type=i.type;day=i.day;time=i.time;cost=i.cost;
-            done=i.done;saved=i.saved;rule=i.rule;fire=i.fire;later=i.later;iconKey=i.iconKey;
+            done=i.done;saved=i.saved;rule=i.rule;fire=i.fire;later=i.later;iconKey=i.iconKey;noteSummary=i.noteSummary;
         }
         boolean matches(Item other){
             return other!=null&&id==other.id&&type==other.type&&day.equals(other.day)&&time.equals(other.time)
                 &&title.equals(other.title)&&cost==other.cost&&done==other.done&&saved==other.saved
-                &&rule.equals(other.rule)&&iconKey.equals(other.iconKey);
+                &&rule.equals(other.rule)&&iconKey.equals(other.iconKey)&&noteSummary.equals(other.noteSummary);
         }
         Item(Cursor c){
             id=c.getLong(0);title=c.getString(1);type=c.getInt(2);day=LocalDate.parse(c.getString(3));
             time=c.getString(4);cost=c.getLong(5);done=c.getInt(6)!=0;saved=c.getInt(7)!=0;
-            rule=c.getString(8);fire=c.getLong(9);later=c.getLong(10);iconKey=c.getString(11);
+            rule=c.getString(8);fire=c.getLong(9);later=c.getLong(10);iconKey=c.getString(11);noteSummary=c.getString(12);
         }
         ExpenseIcons icon(){return ExpenseIcons.resolve(displayTitle(),iconKey);}
         String category(){return type==Parser.COST?icon().group:Parser.labels[type];}
         boolean timed(){return !saved&&!done&&!time.isEmpty()&&(type==Parser.EVENT||type==Parser.TASK);}
-        String displayTitle(){return type==Parser.COST?Expense.legacy(title):title;}
+        boolean organized(){return type==Parser.NOTE&&!noteSummary.isEmpty();}
+        String displayTitle(){return organized()?noteSummary:type==Parser.COST?Expense.legacy(title):title;}
         String subtitle(){
             String info=type==Parser.COST?Parser.won(cost):time.isEmpty()?"":time;
             return Parser.labels[type]+"  ·  "+day.toString().replace('-','.')+(info.isEmpty()?"":"  ·  "+info);
         }
     }
     final Context context;
-    Records(Context context){super(context,"dump.db",null,3);this.context=context.getApplicationContext();}
+    Records(Context context){super(context,"dump.db",null,4);this.context=context.getApplicationContext();}
     public void onCreate(SQLiteDatabase db){
         db.execSQL("CREATE TABLE notes(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,type INTEGER,day TEXT,time TEXT,cost INTEGER,done INTEGER,saved INTEGER)");
         db.execSQL("CREATE INDEX by_day ON notes(saved,day,time)");
-        onUpgrade(db,1,3);
+        onUpgrade(db,1,4);
     }
     public void onUpgrade(SQLiteDatabase db,int from,int to){
         if(from<2)upgradeReminders(db);
         if(from<3)db.execSQL("ALTER TABLE notes ADD COLUMN icon TEXT NOT NULL DEFAULT ''");
+        if(from<4)db.execSQL("ALTER TABLE notes ADD COLUMN note_summary TEXT NOT NULL DEFAULT ''");
     }
     private void upgradeReminders(SQLiteDatabase db){
         db.execSQL("ALTER TABLE notes ADD COLUMN rule TEXT NOT NULL DEFAULT ''");
@@ -77,6 +79,7 @@ final class Records extends SQLiteOpenHelper {
         ContentValues v=new ContentValues();
         if(i.id!=0)v.put("id",i.id);
         v.put("title",i.title);v.put("day",i.day.toString());v.put("time",i.time);v.put("type",i.type);
+        v.put("note_summary",i.type==Parser.NOTE?i.noteSummary:"");
         v.put("icon",i.type==Parser.COST?i.iconKey:"");
         v.put("cost",i.cost);v.put("done",i.done);v.put("saved",i.saved);v.put("rule",i.rule);
         i.fire=Alerts.next(context,i,System.currentTimeMillis());

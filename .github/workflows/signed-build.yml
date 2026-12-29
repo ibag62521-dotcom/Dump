@@ -1,4 +1,4 @@
-# Release build: 1.9.2 (home spacing and unified typography)
+# Candidate build: 1.9.3 (reversible note summaries)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

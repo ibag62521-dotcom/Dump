@@ -35,6 +35,7 @@ final class Art {
         paths.put("분류","M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z");
         paths.put("펼침","M5 9 L12 16 L19 9");
         paths.put("다시","M4 10 C5 1 20 1 21 12 C21 23 6 24 3 15 M3 4 V10 H9 M12 7 V12 L15 14");
+        paths.put("자동 정리","M12 2 Q13.8 10.2 22 12 Q13.8 13.8 12 22 Q10.2 13.8 2 12 Q10.2 10.2 12 2 Z");
         paths.put("메모","M5 3 H19 V16 L14 21 H5 Z M9 9 H15 M9 13 H13");
         paths.put("완료","M5 12 L10 17 L19 7");
         paths.put("다음","M9 5 L16 12 L9 19");

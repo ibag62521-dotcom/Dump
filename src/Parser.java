@@ -164,7 +164,7 @@ final class Parser {
         if(label.equals("지출")||label.equals("가계부"))return COST;
         return TASK;
     }
-    private static LocalDate resolveDay(Matcher d,LocalDate base){
+    static LocalDate resolveDay(Matcher d,LocalDate base){
         if(d.group(2)!=null){
             DayOfWeek dow=DayOfWeek.of("월화수목금토일".indexOf(d.group(2))+1);
             if(d.group(1)==null)return base.with(TemporalAdjusters.nextOrSame(dow));

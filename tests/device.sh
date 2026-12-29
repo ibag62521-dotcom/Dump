@@ -732,6 +732,37 @@ PYROW
   grep -q '돌보러 가기' /tmp/undeleted.xml
   grep -q '13:00' /tmp/undeleted.xml
   echo 'Smoke: delete and restore retained the record and time'
+  # The title and source must survive an actual restart and a round trip through the inbox.
+  adb shell am force-stop app.isol.dump
+  adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '메모: 내일 아침에 일어나면 책상 조립하고 현재 책상에서 짐 옮겨야해'"
+  sleep 3
+  if adb shell dumpsys input_method | grep -q 'mInputShown=true'; then adb shell input keyevent BACK; sleep 1; fi
+  click_label '자동 정리'
+  dump_ui /tmp/organized-note.xml
+  grep -Fq '아침에 일어나서 책상 조립 후 책상 짐 옮기기' /tmp/organized-note.xml
+  adb exec-out screencap -p > organized-note.png
+  click_label '저장'
+  sleep 1
+  adb shell am force-stop app.isol.dump
+  adb shell am start -W -n app.isol.dump/.MainActivity
+  sleep 2
+  click_label '인박스'
+  dump_ui /tmp/organized-inbox.xml
+  python3 - <<'PYNOTE'
+import re,subprocess
+from xml.etree import ElementTree as ET
+nodes=[n for n in ET.parse('/tmp/organized-inbox.xml').iter() if '책상 조립 후 책상 짐 옮기기' in n.get('text','')]
+assert len(nodes)==1
+a,b,c,d=map(int,re.findall('[0-9]+',nodes[0].get('bounds')))
+subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
+PYNOTE
+  sleep 1
+  click_label '자동 정리'
+  dump_ui /tmp/original-note.xml
+  grep -Fq '내일 아침에 일어나면 책상 조립하고 현재 책상에서 짐 옮겨야해' /tmp/original-note.xml
+  adb exec-out screencap -p > original-note.png
+  click_label '저장'
+  echo 'Smoke: note summary, persistence, restart and original restoration passed'
   click_label '캘린더'
   click_label '14'
   click_label '15'
