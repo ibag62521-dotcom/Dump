@@ -17,9 +17,10 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/dump-1.7.0-preview.png" alt="Dump 1.7.0의 홈 화면 위젯 선택, 오늘 기록, 캘린더 연동 테스트 화면" width="680">
+  <img src="docs/screenshots/dump-1.9.2-home.png" alt="Dump 1.9.2 홈 기록 다중 선택 화면" width="300">
+  <img src="docs/screenshots/dump-1.9.2-calendar.png" alt="Dump 1.9.2 다크 모드 캘린더 화면" width="300">
   <br>
-  <sub>v1.7.0 테스트 화면 · 예시 데이터</sub>
+  <sub>v1.9.2 Android 15 가상 기기 테스트 화면 · 예시 데이터</sub>
 </p>
 
 ## 어떤 앱인가요?
@@ -31,7 +32,8 @@
 | 기능 | 설명 |
 | --- | --- |
 | 빠른 기록 | 텍스트 입력, 다른 앱에서 텍스트 공유, 선택적 음성 입력, 묶음 기록 더 보기 |
-| 인박스 | 날짜별·카테고리별 보기, 묶음 접기, 지출 분류별 합계 |
+| 인박스 | 날짜별·카테고리별 보기, 묶음 접기, 지출 분류별 합계, 최근 기록 강조 |
+| 여러 기록 관리 | 다중 선택, 한꺼번에 편집·보관·삭제, 실행 취소 |
 | 지출 아이콘 | 제목에 따른 자동 추천, 7개 그룹의 아이콘 45종 직접 선택 |
 | 지출 모아보기 | 오늘·이번 주·이번 달·전체 합계, 날짜별 지출 내역 |
 | 자동 분류 | 일정·할 일·지출·메모를 구분하고 날짜·시간·금액 추출 |
@@ -59,7 +61,7 @@
 
 ## 다운로드
 
-**[v1.8.0](https://github.com/ibag62521-dotcom/Dump/releases/tag/v1.8.0)**에서는 인박스 기록을 날짜별 또는 카테고리별로 볼 수 있습니다. 지출 제목에 따라 아이콘을 추천하며 금액 옆 아이콘을 눌러 직접 바꿀 수 있습니다.
+**[v1.9.2](https://github.com/ibag62521-dotcom/Dump/releases/tag/v1.9.2)**에서는 홈 기록 간격, 날짜 헤더와 앱 글꼴을 정돈했습니다. 원래 강조된 제목과 금액의 굵기는 유지합니다. Android 15 가상 기기에서 동일 서명 1.9.1 → 1.9.2 업데이트와 기존 기록 보존을 확인했습니다.
 
 - **[최신 정식 APK 다운로드](https://github.com/ibag62521-dotcom/Dump/releases/latest/download/Dump.apk)** — Android 8.0(API 26) 이상
 - [버전별 배포 내역](https://github.com/ibag62521-dotcom/Dump/releases)
