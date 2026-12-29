@@ -210,6 +210,12 @@ if [[ -n "${SIGNED_APK:-}" ]]; then
   dump_ui /tmp/more-review.xml
   grep -q '기록 확인' /tmp/more-review.xml
   echo 'Smoke: overflow chip opens batch review'
+  if ! grep -q '기록 4개 저장' /tmp/more-review.xml; then
+    adb shell input swipe 500 1750 500 800 460
+    sleep 1
+  fi
+  click_label '기록 4개 저장'
+  sleep 2
   adb shell am force-stop app.isol.dump
 fi
 adb shell cmd uimode night yes
@@ -219,6 +225,18 @@ adb shell am start -W -n app.isol.dump/.MainActivity
 sleep 3
 adb exec-out screencap -p > dark.png
 if [[ -n "${SIGNED_APK:-}" ]]; then
+  # Exclude the archived coffee but retain the new four-item batch and the task.
+  click_label '인박스'
+  adb exec-out screencap -p > grouped-dates.png
+  click_label '카테고리별'
+  dump_ui /tmp/batch-categories.xml
+  for label in '식음료' '9,500원' '교통' '12,000원' '할 일'; do
+    grep -q "text=\"$label\"" /tmp/batch-categories.xml || { cat /tmp/batch-categories.xml; exit 1; }
+  done
+  adb exec-out screencap -p > grouped-categories.png
+  click_label '날짜별'
+  click_label '홈'
+  echo 'Smoke: food and transport totals matched, archived expense excluded'
   # Full-screen mode is opt-in. Exercise settings and a real demo
   # notification, then tap it as a user would when Android shows a banner.
   adb shell pm grant app.isol.dump android.permission.POST_NOTIFICATIONS
