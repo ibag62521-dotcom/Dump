@@ -96,13 +96,21 @@ final class Expense {
             .replaceFirst("^(?:카드로|현금으로|총|지출|결제|구매|구입|사용)\\s+","")
             .replaceFirst("^.{1,35}?에서\\s+(?=\\S)","")
             .replaceFirst("(?<=\\S)(?:으로|에서|한테|에다가|를|을|에|(?<=비|값|료|용)로|이랑|짜리)$","")
-            .replaceFirst("\\s+(?:한|두|세|네|[0-9]+)\\s*(?:잔|개|병|그릇|인분|장|권|번)$","").trim();
+            .replaceFirst("\\s+(?:한|1)\\s*(?:잔|개|병|그릇|인분|장|권|번)$","").trim();
+        name=name.replaceFirst("(선물|식사|간식|교통비|회비|용돈)로$","$1");
+        Matcher quantity=Pattern.compile("(?<![가-힣0-9])(두|세|네|다섯|여섯|일곱|여덟|아홉|열|[2-9][0-9]*|1[0-9]+)\\s*(잔|개|병|그릇|인분|장|권|번)$").matcher(name);
+        if(quantity.find()){
+            String word=quantity.group(1);
+            int n=java.util.Arrays.asList("","한","두","세","네","다섯","여섯","일곱","여덟","아홉","열").indexOf(word);
+            name=name.substring(0,quantity.start()).trim()+" "+(n<0?word:Integer.toString(n))+quantity.group(2);
+        }
         return tidy(name.replaceFirst("(?<=.)값$",""));
     }
     String title(){
         String left=before.replaceFirst("(?:^|\\s)(?:총|카드로|현금으로|결제금액|가격은|금액은)$","").trim();
         String right=after.replaceFirst("^(?:짜리(?:를|로)?|어치|정도|가량|이나|으로|씩|(?:에|을|를|만|이)(?=\\s|$|썼|샀|나왔|들었|결제|냈))","").trim();
         String a=purpose(left),b=purpose(right);
+        if(!a.isEmpty()&&b.matches("(?:[2-9][0-9]*|1[0-9]+)\\s*(?:잔|개|병|그릇|인분|장|권|번)"))return tidy(a+" "+b);
         if(b.isEmpty()||!a.isEmpty()&&b.matches("(?:카드|현금|체크카드|신용카드|(?:한|두|세|네|[0-9]+)\\s*(?:잔|개|병|그릇|인분|장|권|번))"))return a.isEmpty()?"기타 지출":a;
         if(a.isEmpty()||left.endsWith("에서")||a.equals(b)||a.matches("(?:아침|점심|저녁)(?:으로|에)?"))return b;
         return tidy(a+" "+b);

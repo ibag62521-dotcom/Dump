@@ -82,6 +82,7 @@ final class Batch {
             boolean hasDate=DAY.matcher(text).find();
             Parser p=new Parser(text,hasDate?base:inherited);
             if(hasDate)inherited=p.date;
+            if(!hasDate && p.type==COST && inherited.isAfter(base) && Expense.spent(text))p.date=base;
             Matcher clock=CLOCK.matcher(spoken(text));
             boolean hasClock=clock.find();
             boolean forced=PREFIX.matcher(text).find();

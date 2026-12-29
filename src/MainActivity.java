@@ -933,7 +933,7 @@ public class MainActivity extends Activity {
             Pair proposal;
             List<Batch.Part> batch=Collections.emptyList();
             boolean one,showBatch;
-            boolean datePicked;
+            boolean datePicked,titleOverride;
             String summary=item.noteSummary;
             boolean organized(){return type==NOTE&&!summary.isEmpty();}
             void toggleSummary(){
@@ -959,6 +959,7 @@ public class MainActivity extends Activity {
             void category(int n){
                 fixed=true;
                 if(n!=NOTE)summary="";
+                if(n!=type)titleOverride=false;
                 type=n;update();
             }
             void reviewBatch(){
@@ -1010,15 +1011,26 @@ public class MainActivity extends Activity {
             String title(){
                 String raw=input.getText().toString().trim();
                 if(organized())return input.getText().toString();
-                if(type==TASK)return Parser.taskEditorTitle(raw,parsed,fresh,base);
-                if(!fresh||type!=parsed.type||one&&type==NOTE)return raw;
-                return parsed.title;
+                if(raw.isEmpty()||titleOverride)return raw;
+                if(type==NOTE)return !fresh||type!=parsed.type||one?raw:parsed.title;
+                if(!fresh&&type==item.type&&raw.equals(item.title))return raw;
+                return type==parsed.type?parsed.title:Parser.forCategory(raw,type,base).title;
+            }
+            void editSuggestedTitle(){
+                if(type==NOTE||proposal!=null||showBatch)return;
+                String result=title();
+                if(result.isEmpty())return;
+                // Keep the extracted metadata; the title is now literal editable text.
+                titleOverride=true;fixed=true;manualDay=true;manualTime=true;manualCost=true;
+                input.setText(result);input.setSelection(input.length());update();keyboard(input);
             }
             void update(){
                 String typed=input.getText().toString();
                 LocalDate anchor=(tab==0||tab==3)&&Parser.DAY.matcher(typed).find()?today:base;
                 parsed=new Parser(typed,anchor);
-                batch=fresh&&!organized()?Batch.parse(typed,anchor):Collections.emptyList();
+                if(fixed&&type!=NOTE&&parsed.type!=type&&!titleOverride)
+                    parsed=Parser.forCategory(typed,type,anchor);
+                batch=fresh&&!organized()&&!titleOverride?Batch.parse(typed,anchor):Collections.emptyList();
                 showBatch=!batch.isEmpty()&&!one&&!fixed&&!manualTime&&!manualCost&&!manualDay;
                 batchPanel.setVisibility(showBatch?View.VISIBLE:View.GONE);
                 segments.setVisibility(showBatch?View.GONE:View.VISIBLE);
@@ -1052,7 +1064,7 @@ public class MainActivity extends Activity {
                     day.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);pad(day,3,6);
                     when.addView(NoteStyle.button(MainActivity.this,compact,this::toggleSummary),lp(WRAP,WRAP));
                 }
-                proposal=type!=EVENT?null:parsed.pair!=null?parsed.pair:fresh?null:Parser.recover(clock,input.getText().toString().trim());
+                proposal=type!=EVENT||titleOverride?null:parsed.pair!=null?parsed.pair:fresh?null:Parser.recover(clock,input.getText().toString().trim());
                 if(!batch.isEmpty()){
                     proposal=null;split.setText("기록 "+batch.size()+"개로 나누기");split.setVisibility(View.VISIBLE);
                 }else{
@@ -1080,7 +1092,7 @@ public class MainActivity extends Activity {
                 String result=title();
                 if(type==COST)details.icon.bind(result,amount(price.getText().toString()),iconKey,
                     value->{iconKey=value;update();});
-                boolean transformed=type!=NOTE&&(fresh||type==TASK)&&!result.isEmpty()&&!result.equals(typed.trim());
+                boolean transformed=type!=NOTE&&!titleOverride&&!result.isEmpty()&&!result.equals(typed.trim());
                 preview.setVisibility(proposal!=null||transformed?View.VISIBLE:View.GONE);
                 if(proposal!=null){
                     String first=proposal.titles[0],second=proposal.titles[1];
@@ -1088,7 +1100,9 @@ public class MainActivity extends Activity {
                     preview.setText(first.equals(second)?first+"  ·  "+times:proposal.display(0)+" "+first+"  ·  "+proposal.display(1)+" "+second);
                     if(proposal.until)day.setText(date.format(dateFmt)+"까지");
                 }
-                else if(transformed)preview.setText("저장 제목  ·  "+result);
+                else if(transformed)preview.setText("저장 제목  ·  "+result+"  ✎");
+                preview.setClickable(proposal==null&&transformed);
+                preview.setContentDescription(proposal==null&&transformed?"저장 제목 수정":null);
             }
             void save(){
                 if(showBatch){reviewBatch();return;}
@@ -1109,7 +1123,7 @@ public class MainActivity extends Activity {
                 if(!date.equals(base)||tab==2&&fresh)toast(date.format(dateFmt)+"에 저장했어요.");
             }
         }
-        Editor ui=new Editor();tap(alarm,ui::settings);
+        Editor ui=new Editor();tap(alarm,ui::settings);tap(preview,ui::editSuggestedTitle);
         tap(organizedText,()->{if(ui.organized()){ui.toggleSummary();keyboard(input);}});
         choice.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol)ui.move(false);});
         for(int k=0;k<4;k++){

@@ -1,4 +1,4 @@
-# Candidate build: 1.9.3 (reversible note summaries)
+# Candidate build: 1.9.4 (category-aware editable titles)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

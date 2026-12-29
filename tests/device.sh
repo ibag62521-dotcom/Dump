@@ -763,6 +763,29 @@ PYNOTE
   adb exec-out screencap -p > original-note.png
   click_label '저장'
   echo 'Smoke: note summary, persistence, restart and original restoration passed'
+  adb shell am force-stop app.isol.dump
+  adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '오늘 오후 3시까지 과제 제출해야 해'"
+  sleep 3
+  dump_ui /tmp/keyword-editor.xml
+  grep -Fq '저장 제목  ·  과제 제출하기' /tmp/keyword-editor.xml
+  grep -q '15:00' /tmp/keyword-editor.xml
+  click_label '저장 제목 수정'
+  dump_ui /tmp/keyword-editable.xml
+  grep -q 'text="과제 제출하기"' /tmp/keyword-editable.xml
+  grep -q '15:00' /tmp/keyword-editable.xml
+  adb shell input text _final
+  sleep 1
+  dump_ui /tmp/keyword-custom.xml
+  grep -q 'text="과제 제출하기_final"' /tmp/keyword-custom.xml
+  grep -q '15:00' /tmp/keyword-custom.xml
+  adb exec-out screencap -p > keyword-title-editable.png
+  click_label '저장'
+  sleep 2
+  click_label '인박스'
+  dump_ui /tmp/keyword-saved.xml
+  grep -q 'text="과제 제출하기_final"' /tmp/keyword-saved.xml
+  grep -q '15:00' /tmp/keyword-saved.xml
+  echo 'Smoke: action title editable, time preserved and custom title saved'
   click_label '캘린더'
   click_label '14'
   click_label '15'

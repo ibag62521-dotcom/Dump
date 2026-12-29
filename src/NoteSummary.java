@@ -77,7 +77,7 @@ final class NoteSummary {
                 if(pair[0].equals(verb.group(1))){t=s.substring(0,verb.start())+pair[1];break;}
             }
         }
-        if(t.equals(s))t=Parser.taskTitle(s);
+        if(t.equals(s))t=Parser.noteTaskTitle(s);
         if(!t.endsWith("기")&&!t.matches(".*(?:"+ACTION+")$"))return s;
         t=t.replaceFirst("^(?:나|나는|내가|저는|제가)\\s+","")
            .replaceAll("((?:아침|새벽|오전|오후|저녁|밤)에?\\s*)일어나면\\s+","$1일어나서 ")
