@@ -1,6 +1,8 @@
 package app.isol.dump;
 
+import android.animation.ValueAnimator;
 import android.app.Dialog;
+import android.graphics.Rect;
 import android.graphics.drawable.*;
 import android.text.TextUtils;
 import android.view.*;
@@ -27,7 +29,20 @@ final class MultiSelect {
     }
     boolean active(){return toolbar!=null;}
     void reset(){exit();cells.clear();}
-    void bind(View row,FrameLayout icon,Item item,boolean hero,Runnable open){
+    void bindRow(LinearLayout parent,LinearLayout row,Item item,Runnable open){
+        Cell c=bind(row,(FrameLayout)row.getChildAt(0),item,false,open);
+        // Only connect consecutive rows in the same section, never across a heading.
+        int n=parent.getChildCount();
+        if(n>=2){
+            Cell previous=cells.get(parent.getChildAt(n-2).getTag());
+            if(previous!=null&&previous.divider==parent.getChildAt(n-1)){
+                c.above=previous;previous.below=c;
+            }
+        }
+        parent.addView(row,a.lp(MATCH,WRAP));
+        c.divider=a.line(parent);
+    }
+    Cell bind(View row,FrameLayout icon,Item item,boolean hero,Runnable open){
         Cell c=new Cell(row,icon,item,hero);
         cells.put(item.id,c);
         View.OnLongClickListener hold=v->{
@@ -37,6 +52,7 @@ final class MultiSelect {
         row.setOnLongClickListener(hold);
         if(icon.isClickable())icon.setOnLongClickListener(hold);
         a.tap(row,()->{if(active())toggle(c);else open.run();});
+        return c;
     }
     final class Cell {
         final View row;
@@ -47,6 +63,44 @@ final class MultiSelect {
         final CharSequence description;
         final boolean clickable;
         FrameLayout marker;
+        Cell above,below;
+        View divider;
+        Drawable highlight;
+        ValueAnimator fade;
+        float progress;
+
+        void setProgress(float value){
+            progress=value;
+            highlight.setAlpha(Math.round(255*value));
+            updateDivider();
+            if(above!=null)above.updateDivider();
+        }
+        void updateDivider(){
+            // Keep the separator's space. Either neighbour can hide the shared line.
+            divider.setAlpha(1f-Math.max(progress,below==null?0f:below.progress));
+        }
+        void highlight(boolean on,boolean animate){
+            if(hero||(!on&&highlight==null))return;
+            if(highlight==null){
+                int inset=a.dp(3);
+                int left=row.getPaddingLeft(),top=row.getPaddingTop();
+                int right=row.getPaddingRight(),bottom=row.getPaddingBottom();
+                highlight=new InsetDrawable(a.round(Palette.alpha(a.ACCENT,23),16),0,inset,0,inset);
+                highlight.setAlpha(0);
+                row.setBackground(highlight);
+                // InsetDrawable supplies padding of its own. Keep the text and touch target fixed.
+                row.setPadding(left,top,right,bottom);
+            }
+            if(fade!=null){fade.cancel();fade=null;}
+            float target=on?1f:0f;
+            if(!animate||progress==target){
+                setProgress(target);return;
+            }
+            fade=ValueAnimator.ofFloat(progress,target);
+            fade.setDuration(on?190:150);fade.setInterpolator(ease);
+            fade.addUpdateListener(v->setProgress((float)v.getAnimatedValue()));
+            fade.start();
+        }
         Cell(View row,FrameLayout slot,Item item,boolean hero){
             this.row=row;this.slot=slot;this.item=item;this.hero=hero;
             iconBackground=slot.getBackground();description=slot.getContentDescription();clickable=slot.isClickable();
@@ -60,7 +114,11 @@ final class MultiSelect {
             slot.addView(marker,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
             paint(false);
         }
+        boolean canAnimate(){
+            return ValueAnimator.areAnimatorsEnabled()&&row.getLocalVisibleRect(new Rect());
+        }
         void paint(boolean animate){
+            animate=animate&&canAnimate();
             boolean on=checked.contains(item.id);
             int fg=hero?WHITE:a.ACCENT;
             GradientDrawable circle=a.round(on?(hero?WHITE:a.FILL):(hero?0x44000000:0),20);
@@ -68,21 +126,19 @@ final class MultiSelect {
             marker.setBackground(circle);
             marker.getChildAt(0).setVisibility(on?View.VISIBLE:View.INVISIBLE);
             row.setSelected(on);
-            if(!hero){
-                row.setBackground(on?a.round(a.PALE,18):null);
-                row.setPadding(a.dp(1),row.getPaddingTop(),a.dp(1),row.getPaddingBottom());
-            }
-            if(animate&&android.animation.ValueAnimator.areAnimatorsEnabled()){
-                marker.animate().cancel();marker.setScaleX(.76f);marker.setScaleY(.76f);
-                marker.animate().scaleX(1).scaleY(1).setDuration(275).setInterpolator(spring).start();
+            highlight(on,animate);
+            if(animate){
+                marker.animate().cancel();marker.setScaleX(.86f);marker.setScaleY(.86f);
+                marker.animate().scaleX(1).scaleY(1).setDuration(240).setInterpolator(spring).start();
             }
         }
         void end(){
+            marker.animate().cancel();
             slot.removeView(marker);marker=null;
             slot.getChildAt(0).setVisibility(View.VISIBLE);
             slot.setBackground(iconBackground);slot.setContentDescription(description);
             slot.setClickable(clickable);slot.setLongClickable(clickable);
-            row.setSelected(false);if(!hero)row.setBackground(null);
+            row.setSelected(false);highlight(false,highlight!=null&&canAnimate());
         }
     }
     private void start(){
@@ -93,8 +149,7 @@ final class MultiSelect {
         toolbar.addView(count,a.flex());
         all=a.action("전체 선택",a.ACCENT,()->{
             if(checked.size()==cells.size()){exit();return;}
-            checked.addAll(cells.keySet());
-            for(Cell c:cells.values())c.paint(false);
+            for(Cell c:cells.values())if(checked.add(c.item.id))c.paint(true);
             update();
         });
         a.pad(all,8,6);all.setTextSize(15);toolbar.addView(all);

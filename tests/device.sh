@@ -402,6 +402,46 @@ PYDUE
 fi
 if [[ -z "${SIGNED_APK:-}" ]]; then
   adb shell pm grant app.isol.dump android.permission.POST_NOTIFICATIONS
+  # Two neighbouring inbox rows in dark mode. Exercise motion and shared dividers.
+  click_label '인박스'
+  dump_ui /tmp/inbox.xml
+  adb exec-out screencap -p > inbox-before.png
+  adb shell settings put global animator_duration_scale 1
+  python3 - <<'PYHOLD'
+from xml.etree import ElementTree as ET
+import re,subprocess
+node=ET.parse('/tmp/inbox.xml').find(".//node[@text='커피']")
+a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
+x,y=str((a+c)//2),str((b+d)//2)
+subprocess.check_call(['adb','shell','input','swipe',x,y,x,y,'850'])
+PYHOLD
+  sleep 1
+  dump_ui /tmp/one.xml
+  grep -q '1개 선택' /tmp/one.xml
+  adb exec-out screencap -p > inbox-one.png
+  click_label '전체 선택'
+  dump_ui /tmp/both.xml
+  grep -q '2개 선택' /tmp/both.xml
+  adb exec-out screencap -p > inbox-both.png
+  click_label '커피'
+  dump_ui /tmp/other.xml
+  grep -q '1개 선택' /tmp/other.xml
+  adb exec-out screencap -p > inbox-other.png
+  click_label '강아지 보러 가기'
+  dump_ui /tmp/clear.xml
+  adb exec-out screencap -p > inbox-clear.png
+  python3 - <<'PYBOUNDS'
+from xml.etree import ElementTree as ET
+def bounds(name):
+    ui=ET.parse('/tmp/'+name+'.xml')
+    return [ui.find(".//node[@text='%s']"%title).get('bounds') for title in ('강아지 보러 가기','커피')]
+assert bounds('one')==bounds('both')==bounds('other')
+assert bounds('inbox')==bounds('clear')
+assert ET.parse('/tmp/clear.xml').find(".//node[@content-desc='선택 삭제']") is None
+print('Smoke: selection, adjacent rows, deselection and stable inbox positions passed')
+PYBOUNDS
+  adb shell settings put global animator_duration_scale 0
+  click_label '홈'
   adb shell am force-stop app.isol.dump
   adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '1시 5시에 돌보러 가야하고 다시 와야해'"
   sleep 3

@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
         return t;
     }
     void gap(LinearLayout l,int n){l.addView(new Space(this),lp(MATCH,dp(n)));}
-    void line(LinearLayout l){View v=new View(this);v.setBackgroundColor(LINE);l.addView(v,lp(MATCH,Math.max(1,dp(.6f))));}
+    View line(LinearLayout l){View v=new View(this);v.setBackgroundColor(LINE);l.addView(v,lp(MATCH,Math.max(1,dp(.6f))));return v;}
     void tap(View v,Runnable action){
         v.setOnClickListener(a->action.run());
         v.setOnTouchListener((a,e)->{
@@ -561,8 +561,7 @@ public class MainActivity extends Activity {
         if(!detail){TextView value=text(i.type==COST?won(i.cost):i.time,16,ACCENT,true);value.setMaxWidth(dp(160));l.addView(value);}
         l.setTag(i.id);
         MultiSelect scope=dialog==null?selection:((MotionSheet)dialog).selection;
-        scope.bind(l,(FrameLayout)l.getChildAt(0),i,false,()->{if(dialog!=null)dialog.dismiss();edit(i,"");});
-        parent.addView(l,lp(MATCH,WRAP));line(parent);
+        scope.bindRow(parent,l,i,()->{if(dialog!=null)dialog.dismiss();edit(i,"");});
     }
     void calendar(){
         LinearLayout bar=box(true),agenda=box(false);
