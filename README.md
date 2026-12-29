@@ -57,7 +57,7 @@
 
 ## 다운로드
 
-**[v1.7.7](https://github.com/ibag62521-dotcom/Dump/releases/tag/v1.7.7)**: 시간·미리 알림·다시 알림 선택 창 뒤에 이전 창이 비치는 현상을 수정했습니다. Android 15 가상 기기에서 이전 창 숨김 및 취소·적용 후 복원, 실제 예약 알림 도착, 동일 서명 업데이트와 기록 보존을 확인했습니다. 상단 배너 표시는 기기 알림 설정에 따릅니다.
+**[v1.7.8](https://github.com/ibag62521-dotcom/Dump/releases/tag/v1.7.8)**에서 여러 기록을 선택하면 옅은 배경이 부드럽게 나타나고 선택한 항목 위아래의 구분선이 사라집니다. 연달아 선택한 항목 사이에는 여백을 두었습니다.
 
 - **[최신 정식 APK 다운로드](https://github.com/ibag62521-dotcom/Dump/releases/latest/download/Dump.apk)** — Android 8.0(API 26) 이상
 - [버전별 배포 내역](https://github.com/ibag62521-dotcom/Dump/releases)
