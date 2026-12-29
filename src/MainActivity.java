@@ -912,7 +912,7 @@ public class MainActivity extends Activity {
                     Batch.Part p=batch.get(n);
                     LinearLayout line=box(true);pad(line,12,6);line.setMinimumHeight(dp(46));
                     line.setBackground(round(FIELD,17));
-                    if(p.type==COST)line.addView(new Symbol(this,ExpenseIcons.resolve(p.title,"").key,ACCENT),lp(dp(22),dp(22)));
+                    if(p.type==COST)line.addView(new Symbol(MainActivity.this,ExpenseIcons.resolve(p.title,"").key,ACCENT),lp(dp(22),dp(22)));
                     line.addView(text(labels[p.type],14,ACCENT,true));
                     TextView name=text(p.title,16,INK,true);pad(name,12,1);name.setSingleLine(true);name.setEllipsize(TextUtils.TruncateAt.END);
                     line.addView(name,flex());
