@@ -45,6 +45,27 @@ final class Reminder {
         if(!enabled)return "끔";
         return timing()+" · "+modes[style]+(repeat==0?"":" · "+repeats[repeat]);
     }
+    // A 24-hour lead has the same wall clock as the event. Check the actual
+    // recurrence dates, including month end and time zone transitions.
+    boolean isEarly(LocalDate base,String clock,long fire,ZoneId zone){
+        if(lead<=0||fire<=0||clock.isEmpty())return false;
+        if(!atTime)return true;
+        LocalTime time=LocalTime.parse(clock);
+        LocalDate day=Instant.ofEpochMilli(fire).atZone(zone).toLocalDate();
+        boolean due=day.atTime(time).atZone(zone).toInstant().toEpochMilli()==fire&&!day.isBefore(base)
+            &&(repeat==0?day.equals(base):repeat==1?true:repeat==2?day.getDayOfWeek().getValue()<=5:
+               repeat==3?day.getDayOfWeek()==base.getDayOfWeek():
+               day.equals(base.plusMonths(ChronoUnit.MONTHS.between(YearMonth.from(base),YearMonth.from(day)))));
+        return !due;
+    }
+    // If the OS delayed a lead past the event, deliver the due alert once.
+    long effectiveFire(LocalDate base,String clock,long fire,long now,ZoneId zone){
+        if(lead>0&&atTime&&fire>0&&fire<=now&&isEarly(base,clock,fire,zone)){
+            long due=fire+lead*60000L;
+            if(due<=now)return due;
+        }
+        return fire;
+    }
     // Enumerate only dates near the next occurrence. A lead can cross midnight.
     long next(LocalDate base,String clock,long now,ZoneId zone){
         if(!enabled||clock.isEmpty())return 0;

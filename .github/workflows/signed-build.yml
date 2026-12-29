@@ -1,4 +1,4 @@
-# Release dispatch: 1.8.0 (expense icons, grouped inbox and glass panels)
+# Candidate build: 1.8.1 (reminders and full-screen preview)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:
@@ -130,6 +130,7 @@ jobs:
           name: signed-update-check
           path: "*.png"
   publish:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[apk-only]')
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 5

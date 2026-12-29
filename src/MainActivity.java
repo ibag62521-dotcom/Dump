@@ -297,11 +297,16 @@ public class MainActivity extends Activity {
         }else toast("상단 종 모양에서 알림을 허용해 주세요.");
     }
     void afterSave(Item i){
-        if(i.fire<=0)return;
+        if(!i.timed())return;
+        Reminder r=Alerts.rule(this,i.rule);
+        if(!r.enabled)return;
+        if(CalendarLink.externalAlarm(this,i.id)){toast("이 일정은 연결한 캘린더에서 알림을 보내요.");return;}
+        if(i.fire<=0){toast("알림 시각이 이미 지났어요. 시간을 다시 선택해 주세요.");return;}
         if(!Alerts.allowed(this))askNotifications();
-        else if(!Alerts.exact(this))toast("정확한 알림은 상단 종 모양에서 허용해 주세요.");
-        else if(getSystemService(NotificationManager.class).getNotificationChannel(Alerts.channel(this,Alerts.rule(this,i.rule))).getImportance()==NotificationManager.IMPORTANCE_NONE)
-            toast("기기 알림 카테고리가 꺼져 있어요.");
+        else if(!Alerts.channelEnabled(this,r))toast("기기 알림 설정에서 이 알림 카테고리를 켜 주세요.");
+        else if(!Alerts.exact(this))toast("정확한 알림 권한이 없어 알림이 늦을 수 있어요.");
+        else if(r.fullScreen()&&!Alerts.fullScreenAllowed(this))toast("전체 화면 권한이 없어 팝업으로 알려 드려요.");
+        else if(r.style>=2&&!Alerts.popupEnabled(this,r))toast("기기 설정에서 이 카테고리의 팝업을 켜 주세요.");
     }
     public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
@@ -341,8 +346,13 @@ public class MainActivity extends Activity {
         if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(syncReceiver,f,Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(syncReceiver,f);
     }
+    protected void onPause(){
+        if(Alerts.visible.get()==this)Alerts.visible.clear();
+        super.onPause();
+    }
     protected void onResume(){
         super.onResume();
+        Alerts.visible=new java.lang.ref.WeakReference<Activity>(this);
         CalendarLink.watch(this);CalendarLink.changed(this);Widgets.refresh(this);
         Alerts.refresh(db,false);
         if(alertSheet!=null)alertSheet.status();
@@ -994,7 +1004,9 @@ public class MainActivity extends Activity {
                 Reminder config=Alerts.rule(MainActivity.this,rule);
                 details.select(clock.isEmpty()&&proposal==null&&type!=COST?NOTE:type);
                 String status=config.summary();
-                if(config.enabled&&(!clock.isEmpty()||proposal!=null)&&!Alerts.allowed(MainActivity.this))status="권한 필요 · "+status;
+                if(config.enabled&&!clock.isEmpty()&&proposal==null&&config.next(date,clock,System.currentTimeMillis(),ZoneId.systemDefault())==0)
+                    status="알림 시각 지남";
+                else if(config.enabled&&(!clock.isEmpty()||proposal!=null)&&!Alerts.allowed(MainActivity.this))status="권한 필요 · "+status;
                 alarmSummary.setText(CalendarLink.externalAlarm(MainActivity.this,item.id)?"캘린더에서 알림":status);
                 if(proposal==null&&(type==EVENT||type==TASK)){
                     when.addView(action(clock.isEmpty()?"시간 추가":clock,ACCENT,()->{

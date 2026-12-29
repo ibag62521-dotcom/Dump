@@ -45,6 +45,30 @@ final class ReminderTest {
         changed.style=2;assert !changed.fullSoundEnabled();
         assert new Reminder("1,0,1,0,3,1,1,10,1,content://media/internal/audio/media/7,8").fullVolume==100;
         assert new Reminder("1,0,1,0,3,1,1,10,1,content://media/internal/audio/media/7,8").fullSound.endsWith("7,8");
+        int combinations=0;
+        for(int style=0;style<4;style++)for(int repeat=0;repeat<5;repeat++)
+        for(int lead:new int[]{0,1,30,60,1440})for(boolean at:new boolean[]{true,false})
+        for(boolean sound:new boolean[]{true,false})for(int vibration=0;vibration<3;vibration++)
+        for(boolean hidden:new boolean[]{true,false}){
+            Reminder x=new Reminder();x.style=style;x.repeat=repeat;x.lead=lead;x.atTime=at;
+            x.sound=sound;x.vibration=vibration;x.hidden=hidden;
+            Reminder y=new Reminder(x.encode());
+            assert y.encode().equals(x.encode());
+            long initial=start-60000L*lead;
+            assert y.next(d,"13:00",initial-1,z)==initial;
+            assert y.isEarly(d,"13:00",initial,z)==(lead>0);
+            assert y.useFullScreen(true)==(style==3)&&!y.useFullScreen(false);
+            assert y.hideContent(true)==hidden&&!y.hideContent(false);
+            if(lead>0&&at){
+                assert y.next(d,"13:00",initial,z)==start;
+                assert !y.isEarly(d,"13:00",start,z);
+                assert y.effectiveFire(d,"13:00",initial,start+3000,z)==start;
+            }
+            if(repeat==0&&!at)assert y.next(d,"13:00",initial,z)==0;
+            y.enabled=false;assert y.next(d,"13:00",initial-1,z)==0;
+            combinations++;
+        }
+        System.out.println("Passed "+combinations+" notification setting combinations");
         FullSoundGate gate=new FullSoundGate();
         gate.register(9,1);assert gate.contains(9,1);
         gate.register(9,2);assert !gate.take(9,1)&&gate.contains(9,2);

@@ -25,6 +25,7 @@ public final class FullScreenAlert extends Activity {
     final FullSoundPlayer controlledPlayer=new FullSoundPlayer();
     boolean triedSound;
     boolean demo,early,snoozed,dark,started;
+    long eventAt;
     Item item;
     Reminder rule;
     Palette palette;
@@ -53,10 +54,11 @@ public final class FullScreenAlert extends Activity {
     private void load(){
         Intent intent=getIntent();id=intent.getLongExtra("note",-1);soundToken=intent.getLongExtra("soundToken",0);triedSound=false;
         demo=intent.getBooleanExtra("demo",false)&&id==0;testTag=intent.getStringExtra("testTag");
+        eventAt=intent.getLongExtra("eventAt",0);
         early=intent.getBooleanExtra("early",false);snoozed=intent.getBooleanExtra("snoozed",false);
         if(demo){
             item=new Item();item.title="테스트 알림";item.type=Parser.EVENT;
-            item.time=LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT));
+            item.time=LocalTime.now().plusMinutes(early?intent.getIntExtra("lead",0):0).format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT));
             rule=new Reminder(intent.getStringExtra("rule"));
         }else{
             try(Records db=new Records(this)){item=db.find(id);if(item!=null)rule=Alerts.rule(this,item.rule);}
@@ -125,10 +127,16 @@ public final class FullScreenAlert extends Activity {
         heading.setText(hidden?"Dump 알림":"Dump · "+(demo?"테스트 알림":Parser.labels[item.type]+" 알림"));
         time.setText(hidden?"알림":item.time);
         title.setText(hidden?"예약한 알림이 있어요":item.displayTitle());
-        detail.setText(hidden?"잠금을 해제하면 내용을 확인할 수 있어요":demo?"전체 화면 알림 테스트":snoozed?"다시 알림 시간이에요":early?"미리 알림 시간이에요":"예약한 알림 시간이에요");
+        String when=eventAt>0?Instant.ofEpochMilli(eventAt).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("M월 d일 HH:mm",Locale.KOREAN)):item.time;
+        detail.setText(hidden?"잠금을 해제하면 내용을 확인할 수 있어요":snoozed?"다시 알림 시간이에요":
+            early?rule.leadLabel()+" 미리 알림  ·  "+when:demo?"전체 화면 알림 테스트":"예약한 알림 시간이에요");
     }
     private void startControlledSound(){
-        if(triedSound||rule==null||isFinishing()||!Alerts.soundPending(id,soundToken))return;
+        if(triedSound||rule==null||isFinishing())return;
+        if(demo&&getIntent().getBooleanExtra("previewOnly",false)){
+            triedSound=true;controlledPlayer.play(this,rule,3500,null);return;
+        }
+        if(!Alerts.soundPending(id,soundToken))return;
         triedSound=true;final long record=id,token=soundToken;
         controlledPlayer.play(this,rule,30000,()->Alerts.soundPending(record,token),
             ()->Alerts.soundOpened(record,token),()->Alerts.soundFailed(record,token));

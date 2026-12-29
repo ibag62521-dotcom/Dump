@@ -48,6 +48,7 @@ fi
 initial=/tmp/test.apk
 if [[ -f /tmp/previous.apk ]]; then initial=/tmp/previous.apk; fi
 adb install "$initial"
+if [[ -z "${SIGNED_APK:-}" ]]; then bash tests/notifications.sh; fi
 adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '오늘 커피 4500원짜리 먹었어'"
 sleep 5
 adb shell wm dismiss-keyguard
@@ -237,8 +238,7 @@ if [[ -n "${SIGNED_APK:-}" ]]; then
   click_label '날짜별'
   click_label '홈'
   echo 'Smoke: food and transport totals matched, archived expense excluded'
-  # Full-screen mode is opt-in. Exercise settings and a real demo
-  # notification, then tap it as a user would when Android shows a banner.
+  # Verify the opt-in full-screen test from the foreground.
   adb shell pm grant app.isol.dump android.permission.POST_NOTIFICATIONS
   dump_ui /tmp/alert-entry.xml
   python3 - <<'PYALERT'
@@ -301,22 +301,10 @@ PYVOL
   scroll_to_label '테스트 알림 보내기'
   click_label '테스트 알림 보내기'
   sleep 1
-  if ! adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' | grep -q 'FullScreenAlert'; then
-    adb shell cmd statusbar expand-notifications
-    sleep 1
-    timeout 15 adb shell uiautomator dump /sdcard/notification.xml >/dev/null
-    adb exec-out cat /sdcard/notification.xml > /tmp/notification.xml
-    python3 - <<'PYNOTIFY'
-from xml.etree import ElementTree as ET
-import re,subprocess
-nodes=list(ET.parse('/tmp/notification.xml').iter())
-node=next((n for n in nodes if 'Dump' in (n.get('text') or '') and '전체 화면' in (n.get('text') or '')),None)
-assert node is not None,[n.get('text') for n in nodes]
-a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
-subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
-PYNOTIFY
-  fi
+  # A foreground preview must open without tapping a heads-up banner.
   sleep 2
+  adb shell dumpsys activity activities > /tmp/foreground-alert.txt
+  grep -E '(mResumedActivity|topResumedActivity).*FullScreenAlert' /tmp/foreground-alert.txt
   dump_ui /tmp/full-alert.xml
   grep -q '테스트 알림' /tmp/full-alert.xml
   grep -q '10분 후 다시 알림' /tmp/full-alert.xml

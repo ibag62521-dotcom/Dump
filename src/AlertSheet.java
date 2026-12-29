@@ -61,8 +61,8 @@ final class AlertSheet {
     void fullStatus(){
         if(fullHint==null)return;
         boolean granted=Alerts.fullScreenAllowed(a);
-        fullHint.setText(granted?"잠금 화면에서 전체 화면 알림을 사용해요. 사용 중에는 팝업으로 표시될 수 있어요."
-            :"전체 화면 권한이 없으면 팝업으로 표시돼요. 기기 알림 설정에서 허용할 수 있어요.");
+        fullHint.setText(granted?"미리 알림과 정시 알림을 잠금 화면과 Dump 안에서 전체 화면으로 열어요. 다른 앱 사용 중에는 팝업으로 표시될 수 있어요."
+            :"잠금 화면에 표시하려면 기기 알림 설정에서 전체 화면 권한을 허용해 주세요. 테스트는 바로 열려요.");
     }
     void deviceSettings(){
         GlassPrompt p=new GlassPrompt(a,"알림 설정","기기 알림 설정",false);
@@ -77,7 +77,8 @@ final class AlertSheet {
             fullAccess=a.action("",a.ACCENT,this::fullPermission);fullAccess.setBackground(a.round(a.FIELD,17));
             p.stack.addView(fullAccess,a.lp(MATCH,WRAP));a.gap(p.stack,7);
         }
-        TextView channel=a.action("소리와 배너",a.ACCENT,()->launch(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+        String state=!Alerts.channelEnabled(a,r)?" · 꺼짐":r.style>=2&&!Alerts.popupEnabled(a,r)?" · 팝업 꺼짐":"";
+        TextView channel=a.action("소리와 배너"+state,a.ACCENT,()->launch(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE,a.getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,Alerts.channel(a,r))));
         channel.setBackground(a.round(a.FIELD,17));p.stack.addView(channel,a.lp(MATCH,WRAP));
         p.dialog.setOnDismissListener(d->{allow=null;exact=null;fullAccess=null;status();});
@@ -241,7 +242,7 @@ final class AlertSheet {
             choices(new String[]{"숨기기","내용 표시"},r.hidden?0:1,n->r.hidden=n==0);
             a.gap(fields,9);
             TextView sample=a.action("테스트 알림 보내기",a.ACCENT,()->{
-                if(!Alerts.allowed(a)){permission();return;}
+                if(!r.fullScreen()&&!Alerts.allowed(a)){permission();return;}
                 soundPreview.stop();
                 final TextView result=testResult;
                 Alerts.test(a,new Reminder(r.encode()),message->{
