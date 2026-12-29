@@ -45,7 +45,7 @@ final class BatchReview {
             boolean timed=!item.time.isEmpty()&&(item.type==EVENT||item.type==TASK);
             item.rule=timed?rule:"";
             LinearLayout card=a.box(false),header=a.box(true);
-            card.setBackground(a.round(a.FIELD,22));a.pad(card,14,8);
+            card.setBackground(a.surface(22));a.pad(card,14,8);
             TextView badge=a.text(labels[p.type],14,a.ACCENT,true);a.pad(badge,11,5);badge.setBackground(a.round(a.PALE,16));
             header.addView(badge);header.addView(new Space(a),a.flex());
             TextView day=a.action(dayLabel(),a.MUTED,()->{});
@@ -67,6 +67,11 @@ final class BatchReview {
                     if(active){price.setText(raw);price.setSelection(raw.length());}
                     else if(amount(raw)>0)price.setText(String.format(Locale.KOREA,"%,d",amount(raw)));
                 });
+                ExpensePicker.Button icon=new ExpensePicker.Button(a);
+                Runnable updateIcon=()->icon.bind(name.getText().toString(),amount(price.getText().toString().replace(",","")),item.iconKey,
+                    value->item.iconKey=value);
+                a.watch(name,updateIcon);a.watch(price,updateIcon);updateIcon.run();
+                line.addView(icon,0,a.lp(a.dp(48),a.dp(48)));
                 line.addView(price,a.flex());line.addView(a.text("원",15,a.MUTED,true));a.pad(line,5,0);
                 card.addView(line,a.lp(MATCH,WRAP));
             }else if(timed){

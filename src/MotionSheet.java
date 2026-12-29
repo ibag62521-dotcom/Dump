@@ -18,6 +18,13 @@ final class MotionSheet extends Dialog {
         p.setMargins(host.dp(15),0,host.dp(15),host.dp(8));
         panel.addView(toolbar,1,p);
     }
+    void footer(View button){
+        View scroller=panel.getChildAt(panel.getChildCount()-1);
+        scroller.setLayoutParams(new LinearLayout.LayoutParams(MATCH,WRAP,1));
+        LinearLayout.LayoutParams params=host.lp(MATCH,WRAP);
+        params.setMargins(host.dp(17),host.dp(6),host.dp(17),host.dp(14));
+        panel.addView(button,params);
+    }
     @Override public void onBackPressed(){
         if(selection!=null&&selection.active())selection.exit();
         else super.onBackPressed();

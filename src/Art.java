@@ -22,6 +22,10 @@ final class Art {
         paths.put("검색","M17.5 10 C17.5 20 2.5 20 2.5 10 C2.5 0 17.5 0 17.5 10 Z M16 16 L22 22");
         paths.put("마이크","M9 5 C9 1 15 1 15 5 V12 C15 16 9 16 9 12 Z M5 10 V12 C5 21 19 21 19 12 V10 M12 19 V22 M9 22 H15");
         paths.put("지출","M3 9 H17 V15 Q17 21 10 21 Q3 21 3 15 Z M17 10 H19 C23 10 23 16 17 16 M7 6 Q6 5 7 3 M11 6 Q10 5 11 3 M15 6 Q14 5 15 3");
+        for(ExpenseIcons icon:ExpenseIcons.ALL.values())paths.put(icon.key,icon.path);
+        paths.put("분류","M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z");
+        paths.put("펼침","M5 9 L12 16 L19 9");
+        paths.put("다시","M4 10 C5 1 20 1 21 12 C21 23 6 24 3 15 M3 4 V10 H9 M12 7 V12 L15 14");
         paths.put("메모","M5 3 H19 V16 L14 21 H5 Z M9 9 H15 M9 13 H13");
         paths.put("완료","M5 12 L10 17 L19 7");
         paths.put("다음","M9 5 L16 12 L9 19");

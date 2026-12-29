@@ -36,11 +36,13 @@ final class MultiSelect {
         if(n>=2){
             Cell previous=cells.get(parent.getChildAt(n-2).getTag());
             if(previous!=null&&previous.divider==parent.getChildAt(n-1)){
-                c.above=previous;previous.below=c;
+                c.above=previous;previous.below=c;previous.divider.setVisibility(View.VISIBLE);
             }
         }
         parent.addView(row,a.lp(MATCH,WRAP));
         c.divider=a.line(parent);
+        ((LinearLayout.LayoutParams)c.divider.getLayoutParams()).setMargins(a.dp(54),0,a.dp(5),0);
+        c.divider.setVisibility(View.GONE);
     }
     Cell bind(View row,FrameLayout icon,Item item,boolean hero,Runnable open){
         Cell c=new Cell(row,icon,item,hero);

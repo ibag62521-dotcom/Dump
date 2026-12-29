@@ -13,7 +13,7 @@ final class Appearance {
     private final TextView[] modes=new TextView[3];
     private final View[] marks=new View[Palette.ALL.length];
     private final TextView[] labels=new TextView[Palette.ALL.length];
-    private final Art.Waves[] samples=new Art.Waves[Palette.ALL.length];
+    private final View[] samples=new View[Palette.ALL.length];
     private final TextView apply;
     private final View pill;
     private final LinearLayout options;
@@ -25,7 +25,9 @@ final class Appearance {
         content.addView(header,a.lp(MATCH,WRAP));a.gap(content,14);
         dialog=a.sheet(content);
         header.addView(a.icon("닫기",a.MUTED,23,dialog::dismiss),a.lp(a.dp(46),a.dp(46)));
-        FrameLayout track=new FrameLayout(a);track.setBackground(a.round(a.FIELD,26));a.pad(track,3,3);track.setClipToOutline(true);
+        TextView modeLabel=a.text("화면 모드",16,a.MUTED,true);a.pad(modeLabel,5,0);
+        content.addView(modeLabel,a.lp(MATCH,WRAP));a.gap(content,9);
+        FrameLayout track=new FrameLayout(a);track.setBackground(a.track());a.pad(track,3,3);track.setClipToOutline(true);
         pill=new View(a);track.addView(pill,new FrameLayout.LayoutParams(1,MATCH));
         options=new LensLabels(a);track.addView(options,new FrameLayout.LayoutParams(MATCH,WRAP));
         String[] names={"기기 설정","라이트","다크"};
@@ -42,27 +44,26 @@ final class Appearance {
         content.addView(track,a.lp(MATCH,WRAP));a.gap(content,23);
         TextView caption=a.text("테마 색상",17,a.INK,true);a.pad(caption,5,0);
         content.addView(caption,a.lp(MATCH,WRAP));a.gap(content,10);
+        LinearLayout grid=a.group(content);a.pad(grid,6,9);
         for(int start=0;start<Palette.ALL.length;start+=4){
             LinearLayout line=a.box(true);
             for(int i=start;i<Math.min(start+4,Palette.ALL.length);i++){
                 Palette p=Palette.ALL[i];
                 LinearLayout tile=a.box(false);a.pad(tile,4,5);
                 FrameLayout swatch=new FrameLayout(a);
-                swatch.setBackground(a.round(0,16));swatch.setClipToOutline(true);
-                samples[i]=new Art.Waves(a,a.night(mode),p,true);
-                swatch.addView(samples[i],new FrameLayout.LayoutParams(MATCH,MATCH));
+                samples[i]=swatch;
                 FrameLayout selected=new FrameLayout(a);
-                selected.setBackground(a.round(0x72000000,18));
+                selected.setBackground(a.round(0x26000000,18));
                 selected.addView(new Art.Symbol(a,"완료",WHITE),new FrameLayout.LayoutParams(a.dp(18),a.dp(18),Gravity.CENTER));
                 swatch.addView(selected,new FrameLayout.LayoutParams(a.dp(29),a.dp(29),Gravity.CENTER));
                 marks[i]=selected;
-                tile.addView(swatch,a.lp(MATCH,a.dp(55)));a.gap(tile,7);
+                tile.addView(swatch,a.lp(a.dp(50),a.dp(50)));a.gap(tile,7);
                 TextView name=labels[i]=a.text(p.name,14,a.INK,true);name.setGravity(Gravity.CENTER);
                 tile.addView(name,a.lp(MATCH,WRAP));
                 a.tap(tile,()->{if(p!=color){color=p;refresh(true);}});
                 line.addView(tile,a.flex());
             }
-            content.addView(line,a.lp(MATCH,WRAP));a.gap(content,6);
+            grid.addView(line,a.lp(MATCH,WRAP));if(start==0)a.gap(grid,7);
         }
         a.gap(content,10);
         apply=a.action("적용",WHITE,this::save);
@@ -91,7 +92,10 @@ final class Appearance {
         if(!animate)align(false);
         for(int i=0;i<marks.length;i++){
             boolean on=Palette.ALL[i]==color;
-            samples[i].previewMode(night);
+            Palette tone=Palette.ALL[i];
+            android.graphics.drawable.GradientDrawable swatch=a.round(on?tone.solid(night):Palette.blend(tone.fill,tone.bright,night?.68f:.3f),26);
+            if(on)swatch.setStroke(a.dp(2),tone.accent(a.dark));
+            samples[i].setBackground(swatch);
             View check=marks[i];
             boolean changed=on&&check.getVisibility()!=View.VISIBLE;
             if(!on)check.animate().cancel();

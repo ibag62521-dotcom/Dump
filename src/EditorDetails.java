@@ -14,6 +14,7 @@ import static app.isol.dump.Parser.*;
 // Both fields share one measured space, independent of the category indicator.
 final class EditorDetails extends FrameLayout {
     private final View alarm, amount;
+    final ExpensePicker.Button icon;
     private final EditText price, title;
     private View current;
     private boolean bound;
@@ -28,6 +29,8 @@ final class EditorDetails extends FrameLayout {
         LinearLayout row=host.box(true);
         amount=row;
         price.setContentDescription("금액 (원)");
+        icon=new ExpensePicker.Button(host);
+        row.addView(icon,host.lp(host.dp(50),host.dp(48)));
         row.addView(price,host.flex());
         TextView unit=host.text("원",16,host.MUTED,true);
         host.pad(unit,15,0);row.addView(unit);

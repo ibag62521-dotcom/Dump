@@ -17,6 +17,7 @@ final class AlertSheet {
     final MainActivity a;
     final boolean global;
     final LinearLayout list,fields;
+    LinearLayout section;
     final Dialog dialog;
     final Consumer<String> save;
     TextView allow,exact,deviceStatus,testResult;
@@ -152,7 +153,7 @@ final class AlertSheet {
                 a.slideLens(pill,line,target.getLeft(),line.getWidth()-target.getWidth());
             }else{pill.setTranslationX(target.getLeft());line.invalidate();}
         });
-        fields.addView(base,a.lp(MATCH,WRAP));
+        (section==null?fields:section).addView(base,a.lp(MATCH,WRAP));
     }
     void minutes(boolean lead){
         GlassPrompt.minutes(a,lead,lead?r.lead:r.snooze,n->setMinutes(lead,n));
@@ -162,15 +163,20 @@ final class AlertSheet {
         draw();
     }
     TextView row(String title,String value,Runnable click){
-        LinearLayout l=a.box(true);a.pad(l,13,2);l.setBackground(a.round(a.FIELD,18));
+        LinearLayout l=a.box(true);a.pad(l,section==null?13:6,2);
+        if(section==null)l.setBackground(a.surface(18));
+        if(title.equals("알림 시점")||title.equals("다시 알림")){
+            l.addView(new Art.Symbol(a,title.equals("알림 시점")?"시간":"다시",a.ACCENT),a.lp(a.dp(20),a.dp(20)));
+            l.addView(new Space(a),a.lp(a.dp(9),1));
+        }
         l.addView(a.text(title,15,a.INK,true),a.flex());
         TextView t=a.text(value,15,a.ACCENT,true);a.pad(t,5,10);
         t.setSingleLine(true);t.setMaxWidth(a.dp(142));t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         l.addView(t);l.addView(new Art.Symbol(a,"다음",a.MUTED),a.lp(a.dp(16),a.dp(16)));
-        a.tap(l,click);l.setMinimumHeight(a.dp(48));fields.addView(l,a.lp(MATCH,WRAP));a.gap(fields,5);return t;
+        a.tap(l,click);l.setMinimumHeight(a.dp(48));(section==null?fields:section).addView(l,a.lp(MATCH,WRAP));return t;
     }
     void volumeControl(){
-        LinearLayout card=a.box(false);card.setBackground(a.round(a.FIELD,18));a.pad(card,13,7);
+        LinearLayout card=a.box(false);a.pad(card,6,7);
         LinearLayout header=a.box(true);header.addView(a.text("전체 화면 음량",15,a.INK,true),a.flex());
         TextView percentage=a.text(r.fullVolume+"%",15,a.ACCENT,true);header.addView(percentage);
         card.addView(header,a.lp(MATCH,WRAP));
@@ -191,7 +197,7 @@ final class AlertSheet {
         });
         sample.setTextSize(14);card.addView(sample,a.lp(MATCH,WRAP));
         TextView hint=a.text("Dump 전체 화면에만 적용돼요. 팝업은 기기 알림 음량을 따라요.",12,a.MUTED,false);
-        card.addView(hint,a.lp(MATCH,WRAP));fields.addView(card,a.lp(MATCH,WRAP));a.gap(fields,5);
+        card.addView(hint,a.lp(MATCH,WRAP));section.addView(card,a.lp(MATCH,WRAP));
     }
     void draw(){
         soundPreview.stop();fields.removeAllViews();
@@ -199,13 +205,15 @@ final class AlertSheet {
         a.gap(fields,8);
         choices(new String[]{"끔","켬"},r.enabled?1:0,n->r.enabled=n==1);
         if(r.enabled){
-            a.gap(fields,10);
+            label("시간");
+            section=a.group(fields);
             row("알림 시점",r.leadLabel(),()->minutes(true));
             if(r.lead>0){
                 choices(new String[]{"미리만 알림","정시에도 알림"},r.atTime?1:0,n->r.atTime=n==1);
-                a.gap(fields,6);
-            }
+                a.gap(section,6);
+            }else a.line(section);
             row("다시 알림",r.snooze+"분 후",()->minutes(false));
+            section=null;
             if(!global){
                 label("반복");
                 choices(Reminder.repeats,r.repeat,n->r.repeat=n);
@@ -219,9 +227,13 @@ final class AlertSheet {
                 fullStatus();
             }
             if(r.style!=0){
-                a.gap(fields,8);
+                label("소리");
                 choices(new String[]{"무음","소리 켬"},r.sound?1:0,n->r.sound=n==1);
-                if(r.fullScreen()&&r.sound){a.gap(fields,6);row("전체 화면 전용 알림음",fullSoundName(),this::pickFullSound);volumeControl();}
+                if(r.fullScreen()&&r.sound){
+                    a.gap(fields,8);section=a.group(fields);
+                    row("전체 화면 전용 알림음",fullSoundName(),this::pickFullSound);
+                    a.line(section);volumeControl();section=null;
+                }
                 label("진동");
                 choices(new String[]{"없음","짧게","길게"},r.vibration,n->r.vibration=n);
             }

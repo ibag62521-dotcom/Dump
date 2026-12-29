@@ -8,7 +8,7 @@ import java.util.*;
 final class Records extends SQLiteOpenHelper {
     static final class Item {
         long id,cost,fire,later;
-        String title="",time="",rule="";
+        String title="",time="",rule="",iconKey="";
         LocalDate day=LocalDate.now();
         int type;
         boolean done,saved;
@@ -16,8 +16,10 @@ final class Records extends SQLiteOpenHelper {
         Item(Cursor c){
             id=c.getLong(0);title=c.getString(1);type=c.getInt(2);day=LocalDate.parse(c.getString(3));
             time=c.getString(4);cost=c.getLong(5);done=c.getInt(6)!=0;saved=c.getInt(7)!=0;
-            rule=c.getString(8);fire=c.getLong(9);later=c.getLong(10);
+            rule=c.getString(8);fire=c.getLong(9);later=c.getLong(10);iconKey=c.getString(11);
         }
+        ExpenseIcons icon(){return ExpenseIcons.resolve(displayTitle(),iconKey);}
+        String category(){return type==Parser.COST?icon().group:Parser.labels[type];}
         boolean timed(){return !saved&&!done&&!time.isEmpty()&&(type==Parser.EVENT||type==Parser.TASK);}
         String displayTitle(){return type==Parser.COST?Expense.legacy(title):title;}
         String subtitle(){
@@ -26,14 +28,17 @@ final class Records extends SQLiteOpenHelper {
         }
     }
     final Context context;
-    Records(Context context){super(context,"dump.db",null,2);this.context=context.getApplicationContext();}
+    Records(Context context){super(context,"dump.db",null,3);this.context=context.getApplicationContext();}
     public void onCreate(SQLiteDatabase db){
         db.execSQL("CREATE TABLE notes(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,type INTEGER,day TEXT,time TEXT,cost INTEGER,done INTEGER,saved INTEGER)");
         db.execSQL("CREATE INDEX by_day ON notes(saved,day,time)");
-        onUpgrade(db,1,2);
+        onUpgrade(db,1,3);
     }
     public void onUpgrade(SQLiteDatabase db,int from,int to){
-        if(from!=1||to!=2)throw new IllegalStateException("Missing migration "+from+" to "+to);
+        if(from<2)upgradeReminders(db);
+        if(from<3)db.execSQL("ALTER TABLE notes ADD COLUMN icon TEXT NOT NULL DEFAULT ''");
+    }
+    private void upgradeReminders(SQLiteDatabase db){
         db.execSQL("ALTER TABLE notes ADD COLUMN rule TEXT NOT NULL DEFAULT ''");
         db.execSQL("ALTER TABLE notes ADD COLUMN fire INTEGER NOT NULL DEFAULT 0");
         db.execSQL("ALTER TABLE notes ADD COLUMN later INTEGER NOT NULL DEFAULT 0");
@@ -63,6 +68,7 @@ final class Records extends SQLiteOpenHelper {
         ContentValues v=new ContentValues();
         if(i.id!=0)v.put("id",i.id);
         v.put("title",i.title);v.put("day",i.day.toString());v.put("time",i.time);v.put("type",i.type);
+        v.put("icon",i.type==Parser.COST?i.iconKey:"");
         v.put("cost",i.cost);v.put("done",i.done);v.put("saved",i.saved);v.put("rule",i.rule);
         i.fire=Alerts.next(context,i,System.currentTimeMillis());
         i.later=0;v.put("fire",i.fire);v.put("later",0);

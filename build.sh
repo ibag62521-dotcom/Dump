@@ -15,7 +15,8 @@ curl --fail --location --retry 3 --silent --show-error \
   -o out/assets/PretendardVariable.ttf
 test "$(head -c 4 out/assets/PretendardVariable.ttf | od -An -tx1 | tr -d ' ')" = 00010000
 sha256sum out/assets/PretendardVariable.ttf
-javac -encoding UTF-8 -d out/test src/Parser.java src/Expense.java src/Batch.java tests/ParserTest.java tests/BatchTest.java src/Impact.java tests/ImpactTest.java src/Reminder.java tests/ReminderTest.java src/SpendSummary.java tests/SpendSummaryTest.java src/MonthLayout.java tests/MonthLayoutTest.java src/FullSoundGate.java src/NotificationTestGate.java tests/NotificationTestGateTest.java src/WheelValues.java tests/WheelValuesTest.java src/SheetCover.java tests/SheetCoverTest.java
+javac -encoding UTF-8 -d out/test src/ExpenseIcons.java tests/ExpenseIconsTest.java src/Parser.java src/Expense.java src/Batch.java tests/ParserTest.java tests/BatchTest.java src/Impact.java tests/ImpactTest.java src/Reminder.java tests/ReminderTest.java src/SpendSummary.java tests/SpendSummaryTest.java src/MonthLayout.java tests/MonthLayoutTest.java src/FullSoundGate.java src/NotificationTestGate.java tests/NotificationTestGateTest.java src/WheelValues.java tests/WheelValuesTest.java src/SheetCover.java tests/SheetCoverTest.java
+java -ea -cp out/test app.isol.dump.ExpenseIconsTest
 java -ea -cp out/test app.isol.dump.ParserTest
 java -ea -cp out/test app.isol.dump.BatchTest
 java -ea -cp out/test app.isol.dump.ImpactTest

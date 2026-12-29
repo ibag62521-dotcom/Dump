@@ -68,7 +68,8 @@ import re,sys,subprocess
 from xml.etree import ElementTree as ET
 nodes=ET.parse('/tmp/current.xml')
 matches=[n for n in nodes.iter() if n.get("text")==sys.argv[1] or n.get("class")==sys.argv[1]]
-assert matches, [n.get("text") for n in nodes.iter()]
+if not matches: matches=[n for n in nodes.iter() if n.get("content-desc")==sys.argv[1]]
+assert matches, [(n.get("text"),n.get("content-desc")) for n in nodes.iter()]
 a,b,c,d=map(int,re.findall('[0-9]+',matches[int(sys.argv[2])].get('bounds')))
 subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
 PY
@@ -117,6 +118,43 @@ assert '일정 추가' in actions and '지출 추가' in actions
 assert not any('짜리 먹었어' in (text or '') for text in texts)
 print('Smoke: coffee title and 4,500 won persisted')
 PY
+# Verify the automatic icon of an existing entry, an explicit override and both inbox modes.
+grep -q '커피잔 아이콘' /tmp/after.xml
+click_label '커피'
+click_label '지출 아이콘 변경 · 커피잔'
+dump_ui /tmp/icons.xml
+grep -q '자동 추천' /tmp/icons.xml
+click_label '테이크아웃 컵'
+adb exec-out screencap -p > expense-picker.png
+click_label '적용'
+click_label '저장'
+sleep 1
+click_label '인박스'
+dump_ui /tmp/date-mode.xml
+grep -q '테이크아웃 컵 아이콘' /tmp/date-mode.xml
+grep -q '식음료' /tmp/date-mode.xml
+adb exec-out screencap -p > inbox-dates.png
+click_label '카테고리별'
+dump_ui /tmp/by-category.xml
+grep -q '접기' /tmp/by-category.xml
+adb exec-out screencap -p > inbox-categories.png
+click_label '식음료'
+dump_ui /tmp/folded.xml
+grep -q '펼치기' /tmp/folded.xml
+if grep -q 'text="커피"' /tmp/folded.xml; then exit 1; fi
+click_label '식음료'
+dump_ui /tmp/open-category.xml
+grep -q 'text="커피"' /tmp/open-category.xml
+adb shell am force-stop app.isol.dump
+adb shell am start -W -n app.isol.dump/.MainActivity
+sleep 2
+click_label '인박스'
+dump_ui /tmp/remembered.xml
+grep -q '접기' /tmp/remembered.xml
+grep -q '테이크아웃 컵 아이콘' /tmp/remembered.xml
+click_label '날짜별'
+click_label '홈'
+echo 'Smoke: legacy automatic icon, manual override, date/category switch, collapse and restart passed'
 # Verify the real quick-record preview and persisted task title after upgrade.
 adb shell am force-stop app.isol.dump
 adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '나 강아지 보러가야해'"
@@ -137,6 +175,7 @@ if [[ -n "${SIGNED_APK:-}" ]]; then
   click_label '모아보기'
   dump_ui /tmp/spend-month.xml
   grep -q '이번 달 지출 합계' /tmp/spend-month.xml
+  grep -q '테이크아웃 컵 아이콘' /tmp/spend-month.xml
   grep -q '지출 1건' /tmp/spend-month.xml
   grep -q '4,500원' /tmp/spend-month.xml
   adb exec-out screencap -p > spending-month.png
@@ -157,6 +196,7 @@ if [[ -n "${SIGNED_APK:-}" ]]; then
   dump_ui /tmp/spend-archived.xml
   grep -q '지출 1건' /tmp/spend-archived.xml
   grep -q '보관됨' /tmp/spend-archived.xml
+  grep -q '테이크아웃 컵 아이콘' /tmp/spend-archived.xml
   grep -q '4,500원' /tmp/spend-archived.xml
   adb shell input keyevent BACK
   echo 'Smoke: spending periods and archived expense preserved in total'
@@ -442,6 +482,17 @@ print('Smoke: selection, adjacent rows, deselection and stable inbox positions p
 PYBOUNDS
   adb shell settings put global animator_duration_scale 0
   click_label '홈'
+  click_label '화면 설정'
+  adb exec-out screencap -p > appearance.png
+  click_label '적용'
+  click_label '커피'
+  click_label '지출 아이콘 변경 · 테이크아웃 컵'
+  click_label '자동 추천'
+  click_label '적용'
+  click_label '저장'
+  dump_ui /tmp/auto-restored.xml
+  grep -q '커피잔 아이콘' /tmp/auto-restored.xml
+  echo 'Smoke: switching back to automatic icons passed'
   adb shell am force-stop app.isol.dump
   adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '1시 5시에 돌보러 가야하고 다시 와야해'"
   sleep 3

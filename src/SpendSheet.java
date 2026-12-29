@@ -73,20 +73,21 @@ final class SpendSheet {
             head.addView(a.text(label,16,a.INK,true),a.flex());
             TextView subtotal=a.text(won(group.total),15,a.ACCENT,true);subtotal.setGravity(Gravity.END);head.addView(subtotal);
             results.addView(head,a.lp(MATCH,WRAP));a.gap(results,7);
-            LinearLayout card=a.box(false);card.setBackground(a.round(a.FIELD,21));a.pad(card,9,0);
+            LinearLayout card=a.box(false);card.setBackground(a.surface(21));a.pad(card,9,0);
             for(int n=0;n<group.items.size();n++){
                 Item item=group.items.get(n);
-                if(n>0)a.line(card);
+                if(n>0)((LinearLayout.LayoutParams)a.line(card).getLayoutParams()).leftMargin=a.dp(48);
                 LinearLayout row=a.box(true);row.setMinimumHeight(a.dp(55));a.pad(row,5,7);
                 FrameLayout badge=new FrameLayout(a);badge.setBackground(a.round(a.PALE,12));
-                badge.addView(new Art.Symbol(a,"지출",a.ACCENT),new FrameLayout.LayoutParams(a.dp(20),a.dp(20),Gravity.CENTER));
+                badge.setContentDescription(item.icon().label+" 아이콘");
+                badge.addView(new Art.Symbol(a,item.icon().key,a.ACCENT),new FrameLayout.LayoutParams(a.dp(20),a.dp(20),Gravity.CENTER));
                 row.addView(badge,a.lp(a.dp(34),a.dp(34)));
                 LinearLayout title=a.box(false);title.setGravity(Gravity.START);a.pad(title,9,0);
                 TextView name=a.text(item.displayTitle(),16,a.INK,true);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
                 title.addView(name,a.lp(MATCH,WRAP));
                 if(item.saved){a.gap(title,3);title.addView(a.text("보관됨",12,a.MUTED,false),a.lp(MATCH,WRAP));}
                 row.addView(title,a.flex());
-                TextView price=a.text(won(item.cost),15,a.ACCENT,true);price.setGravity(Gravity.END);
+                TextView price=a.text(won(item.cost),15,a.ACCENT,true);price.setGravity(Gravity.END);price.setMaxWidth(a.dp(155));
                 row.addView(price,a.lp(WRAP,WRAP));
                 card.addView(row,a.lp(MATCH,WRAP));
             }

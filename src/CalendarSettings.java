@@ -58,7 +58,7 @@ final class CalendarSettings {
         if(list.getChildCount()>0)a.line(list);list.addView(row,a.lp(MATCH,WRAP));
     }
     LinearLayout group(){
-        LinearLayout l=a.box(false);l.setBackground(a.round(a.FIELD,21));body.addView(l,a.lp(MATCH,WRAP));return l;
+        LinearLayout l=a.box(false);l.setBackground(a.surface(21));body.addView(l,a.lp(MATCH,WRAP));return l;
     }
     void draw(){
         body.removeAllViews();
