@@ -52,7 +52,7 @@ final class BatchReview {
             day.setTextSize(14);a.pad(day,5,5);
             a.tap(day,()->GlassPrompt.date(a,item.day,d->{item.day=d;day.setText(dayLabel());}));
             header.addView(day);card.addView(header,a.lp(MATCH,WRAP));
-            name=a.field("제목",p.title);name.setSingleLine(true);name.setTextSize(19);
+            name=a.field("제목",p.title);name.setSingleLine(true);name.setTextSize(UiStyle.size(19));
             name.setTypeface(a.labelFont);name.setBackground(null);a.pad(name,5,7);name.setMinHeight(a.dp(44));
             card.addView(name,a.lp(MATCH,WRAP));
             if(p.type==COST){

@@ -77,9 +77,9 @@ public final class FullScreenAlert extends Activity {
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(30));return d;
     }
     private TextView label(float size,int color,boolean bold){
-        TextView t=new TextView(this);t.setTextSize(size);t.setTextColor(color);
+        TextView t=new TextView(this);t.setTextSize(UiStyle.size(size));t.setTextColor(color);
         t.setGravity(Gravity.CENTER);t.setIncludeFontPadding(false);
-        t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));return t;
+        t.setTypeface(AppFont.face(this,UiStyle.weight(size,bold)));return t;
     }
     private void spacer(LinearLayout column,float weight,int minimum){
         Space s=new Space(this);s.setMinimumHeight(dp(minimum));column.addView(s,new LinearLayout.LayoutParams(-1,dp(minimum),weight));
@@ -110,7 +110,7 @@ public final class FullScreenAlert extends Activity {
         heading=label(17,accent,true);column.addView(heading,new LinearLayout.LayoutParams(-1,-2));
         spacer(column,1,28);
         time=label(58,accent,true);time.setSingleLine(true);
-        time.setAutoSizeTextTypeUniformWithConfiguration(28,58,1,TypedValue.COMPLEX_UNIT_SP);
+        time.setAutoSizeTextTypeUniformWithConfiguration(28,56,1,TypedValue.COMPLEX_UNIT_SP);
         column.addView(time,new LinearLayout.LayoutParams(-1,dp(82)));
         title=label(27,ink,true);title.setMaxLines(4);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         column.addView(title,new LinearLayout.LayoutParams(-1,-2));

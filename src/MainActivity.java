@@ -48,16 +48,11 @@ public class MainActivity extends Activity {
     GradientDrawable round(int color,float r){
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(r));return d;
     }
-    Typeface bodyFont,labelFont;
-    Typeface smallFont(int weight){
-        Typeface face=new Typeface.Builder(getAssets(),"PretendardVariable.ttf")
-            .setFontVariationSettings("'wght' "+weight).setWeight(weight).build();
-        return face!=null?face:Typeface.create(weight>=600?"sans-serif-medium":"sans-serif",Typeface.NORMAL);
-    }
+    Typeface bodyFont,labelFont,headingFont;
     TextView text(String s,float size,int color,boolean bold){
-        TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);
-        if(size<20)t.setTypeface(bold?labelFont:bodyFont);
-        else t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));
+        TextView t=new TextView(this);t.setText(s);t.setTextSize(UiStyle.size(size));t.setTextColor(color);
+        int weight=UiStyle.weight(size,bold);
+        t.setTypeface(weight==700?headingFont:weight==625?labelFont:bodyFont);
         t.setLetterSpacing(size<20?-.012f:-.025f);t.setIncludeFontPadding(false);t.setGravity(Gravity.CENTER_VERTICAL);
         return t;
     }
@@ -162,7 +157,7 @@ public class MainActivity extends Activity {
     android.animation.ValueAnimator glide;
     public void onCreate(Bundle state){
         palette();super.onCreate(state);
-        bodyFont=smallFont(460);labelFont=smallFont(625);
+        bodyFont=AppFont.face(this,400);labelFont=AppFont.face(this,625);headingFont=AppFont.face(this,700);
         db=new Records(this);
         draft=getPreferences(0).getString("draft","");
         if(state!=null){tab=state.getInt("tab");selected=LocalDate.parse(state.getString("selected"));draft=state.getString("draft","");}
@@ -567,7 +562,9 @@ public class MainActivity extends Activity {
     }
     void row(LinearLayout parent,Item i,boolean detail,Dialog dialog,String secondary){
         boolean compact=homeFeed!=null&&!detail;
-        LinearLayout l=box(true);l.setMinimumHeight(dp(compact?52:62));pad(l,1,compact?3:8);
+        boolean homeRow=compact&&dialog==null&&(parent==homeFeed||parent.getParent()==homeFeed);
+        LinearLayout l=box(true);l.setMinimumHeight(dp(compact?52:62));
+        l.setPadding(dp(1),dp(compact?3:8),dp(UiStyle.rowRightInset(homeRow)),dp(compact?3:8));
         if(i.type==TASK){
             FrameLayout check=new FrameLayout(this);check.setContentDescription(i.done?"완료 취소":"할 일 완료");
             FrameLayout dot=new FrameLayout(this);GradientDrawable d=round(i.done?FILL:0,14);d.setStroke(dp(2),ACCENT);dot.setBackground(d);
@@ -589,7 +586,7 @@ public class MainActivity extends Activity {
             badge.addView(new Symbol(this,i.type==COST?i.icon().key:i.type==EVENT?"캘린더":labels[i.type],ACCENT),new FrameLayout.LayoutParams(dp(22),dp(22),Gravity.CENTER));
             LinearLayout.LayoutParams p=lp(dp(36),dp(36));p.setMargins(dp(4),0,dp(4),0);l.addView(badge,p);
         }
-        LinearLayout center=box(false);pad(center,9,3);TextView title=text(i.displayTitle(),17,i.done?MUTED:INK,true);
+        LinearLayout center=box(false);pad(center,UiStyle.rowTextInset(homeRow),3);TextView title=text(i.displayTitle(),17,i.done?MUTED:INK,true);
         title.setMaxLines(3);title.setEllipsize(TextUtils.TruncateAt.END);if(i.done)title.setPaintFlags(title.getPaintFlags()|Paint.STRIKE_THRU_TEXT_FLAG);
         center.addView(title,lp(MATCH,WRAP));
         if(detail){
@@ -613,7 +610,7 @@ public class MainActivity extends Activity {
         }
         l.setTag(i.id);
         MultiSelect scope=dialog==null?selection:((MotionSheet)dialog).selection;
-        scope.bindRow(parent,l,i,()->{if(dialog!=null)dialog.dismiss();edit(i,"");});
+        scope.bindRow(parent,l,i,homeRow,()->{if(dialog!=null)dialog.dismiss();edit(i,"");});
     }
     void calendar(){
         LinearLayout bar=box(true),agenda=box(false);
@@ -642,7 +639,6 @@ public class MainActivity extends Activity {
     void showAgenda(LinearLayout agenda,boolean animate){
         selection.reset();agenda.removeAllViews();
         TextView heading=text(selected.format(dateFmt),19,INK,true);pad(heading,9,6);
-        heading.setBackground(round(Palette.alpha(ACCENT,dark?30:15),15));
         agenda.addView(heading,lp(MATCH,WRAP));gap(agenda,4);
         List<Item> items=onDay(selected);
         if(items.isEmpty())empty(agenda,"기록이 없어요.");
@@ -698,7 +694,7 @@ public class MainActivity extends Activity {
         },id==-1L?9000:6000);
     }
     EditText field(String hint,String initial){
-        EditText e=new EditText(this);e.setTypeface(bodyFont);e.setLetterSpacing(-.012f);e.setTextSize(17);e.setTextColor(INK);e.setHintTextColor(MUTED);
+        EditText e=new EditText(this);e.setTypeface(bodyFont);e.setLetterSpacing(-.012f);e.setTextSize(UiStyle.size(17));e.setTextColor(INK);e.setHintTextColor(MUTED);
         e.setBackground(round(FIELD,16));e.setHint(hint);e.setText(initial);pad(e,14,13);e.setSelection(initial.length());return e;
     }
     void keyboard(EditText e){

@@ -90,9 +90,9 @@ final class GlassPrompt {
         LinearLayout value=a.box(false);value.setGravity(Gravity.RIGHT);
         EditText edit=a.field(clock?"HH:mm":"분",initial);
         edit.setBackground(null);edit.setTextSize(20);edit.setTextColor(a.ACCENT);
-        edit.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.BOLD));
         edit.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);edit.setSingleLine(true);a.pad(edit,2,5);
         edit.setInputType(clock?(InputType.TYPE_CLASS_DATETIME|InputType.TYPE_DATETIME_VARIATION_TIME):InputType.TYPE_CLASS_NUMBER);
+        edit.setTypeface(a.headingFont);
         edit.setFilters(new InputFilter[]{new InputFilter.LengthFilter(clock?5:4)});
         edit.setImeOptions(EditorInfo.IME_ACTION_DONE);edit.setSelectAllOnFocus(true);
         edit.setContentDescription(clock?"시간 직접 입력":"분 직접 입력");

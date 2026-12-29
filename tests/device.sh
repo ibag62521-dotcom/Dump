@@ -119,6 +119,26 @@ assert '일정 추가' in actions and '지출 추가' in actions
 assert not any('짜리 먹었어' in (text or '') for text in texts)
 print('Smoke: coffee title and 4,500 won persisted')
 PY
+# Check the requested home spacing against the prior 1.9.1 signed APK.
+# The coordinate comparison is version-specific; future upgrades keep the new insets.
+if [[ -f /tmp/previous.apk ]] && aapt2 dump badging /tmp/previous.apk | grep -q "versionCode='27'"; then
+  python3 - <<'PYUI'
+import re
+from xml.etree import ElementTree as ET
+def bounds(path,label):
+    nodes=[n for n in ET.parse(path).iter() if n.get('text')==label]
+    assert len(nodes)==1,(path,label,len(nodes))
+    return tuple(map(int,re.findall(r'\d+',nodes[0].get('bounds'))))
+old_title=bounds('/tmp/before.xml','커피')
+new_title=bounds('/tmp/after.xml','커피')
+old_value=bounds('/tmp/before.xml','4,500원')
+new_value=bounds('/tmp/after.xml','4,500원')
+# 420 dpi = 2.625 px/dp; allow a little rounding.
+assert 10<=old_title[0]-new_title[0]<=17,(old_title,new_title)
+assert 23<=old_value[2]-new_value[2]<=30,(old_value,new_value)
+print('Smoke: home title moved 5dp toward icon; value moved 10dp inward',old_title,new_title,old_value,new_value)
+PYUI
+fi
 # Verify the automatic icon of an existing entry, an explicit override and both inbox modes.
 grep -q '커피잔 아이콘' /tmp/after.xml
 click_label '커피'
@@ -170,6 +190,33 @@ grep -q 'text="강아지 보러 가기"' /tmp/task-title-saved.xml
 ! grep -q '나 강아지 보러가야해' /tmp/task-title-saved.xml
 adb exec-out screencap -p > task-title-saved.png
 echo 'Smoke: concise task title persisted'
+if [[ -n "${SIGNED_APK:-}" ]]; then
+  python3 - <<'PYUI'
+import re,subprocess
+from xml.etree import ElementTree as ET
+nodes=[n for n in ET.parse('/tmp/task-title-saved.xml').iter() if n.get('text')=='강아지 보러 가기']
+assert len(nodes)==1
+x0,y0,x1,y1=map(int,re.findall(r'\d+',nodes[0].get('bounds')))
+x,y=(x0+x1)//2,(y0+y1)//2
+subprocess.check_call(['adb','shell','input','swipe',str(x),str(y),str(x),str(y),'700'])
+PYUI
+  sleep 1
+  dump_ui /tmp/home-selection-spacing.xml
+  grep -q '1개 선택' /tmp/home-selection-spacing.xml
+  adb exec-out screencap -p > home-selection-spacing.png
+  python3 - <<'PYUI'
+import re
+from xml.etree import ElementTree as ET
+def xy(path,label):
+    n=next(n for n in ET.parse(path).iter() if n.get('text')==label)
+    return tuple(map(int,re.findall(r'\d+',n.get('bounds'))))
+for label in ('강아지 보러 가기','커피','4,500원'):
+    a=xy('/tmp/task-title-saved.xml',label);b=xy('/tmp/home-selection-spacing.xml',label)
+    assert abs(a[0]-b[0])<=2 and abs(a[2]-b[2])<=2,(label,a,b)
+print('Smoke: entering home multi-selection preserves horizontal row anchors')
+PYUI
+  click_label '선택 취소'
+fi
 if [[ -n "${SIGNED_APK:-}" ]]; then
   # The signed-upgrade fixture includes one expense. Check the real overview
   # and its date filter before opening the four-record quick-entry preview.
@@ -318,6 +365,9 @@ PYVOL
   adb shell am start -W -n app.isol.dump/.MainActivity
   sleep 2
   click_label '캘린더'
+  dump_ui /tmp/minimal-calendar.xml
+  grep -Eq '월 [0-9]+일' /tmp/minimal-calendar.xml
+  adb exec-out screencap -p > minimal-calendar.png
   for tries in 1 2 3; do
     dump_ui /tmp/calendar-widget-entry.xml
     if grep -q '홈 화면 위젯' /tmp/calendar-widget-entry.xml; then break; fi

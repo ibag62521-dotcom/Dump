@@ -59,7 +59,7 @@ final class WheelPicker extends View {
             float selected=Math.max(0,1-distance);
             float sp=(word?19f:23f)+(word?4f:5f)*selected;
             paint.setTextSize(sp*getResources().getDisplayMetrics().scaledDensity);
-            paint.setTypeface(selected>.6f?android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.BOLD):a.bodyFont);
+            paint.setTypeface(selected>.6f?a.headingFont:a.bodyFont);
             paint.setColor(distance<.5f?a.INK:a.MUTED);
             paint.setAlpha((int)(255*Math.max(.16f,1-distance*.32f)));
             paint.getTextBounds(text,0,text.length(),bounds);

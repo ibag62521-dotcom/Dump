@@ -30,7 +30,7 @@ final class MultiSelect {
     }
     boolean active(){return toolbar!=null;}
     void reset(){exit();cells.clear();}
-    void bindRow(LinearLayout parent,LinearLayout row,Item item,Runnable open){
+    void bindRow(LinearLayout parent,LinearLayout row,Item item,boolean home,Runnable open){
         Cell c=bind(row,(FrameLayout)row.getChildAt(0),item,false,open);
         // Only connect consecutive rows in the same section, never across a heading.
         int n=parent.getChildCount();
@@ -42,7 +42,7 @@ final class MultiSelect {
         }
         parent.addView(row,a.lp(MATCH,WRAP));
         c.divider=a.line(parent);
-        ((LinearLayout.LayoutParams)c.divider.getLayoutParams()).setMargins(a.dp(54),0,a.dp(5),0);
+        ((LinearLayout.LayoutParams)c.divider.getLayoutParams()).setMargins(a.dp(home?49:54),0,a.dp(home?15:5),0);
         c.divider.setVisibility(View.GONE);
     }
     Cell bind(View row,FrameLayout icon,Item item,boolean hero,Runnable open){
