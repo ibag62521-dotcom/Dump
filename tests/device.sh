@@ -302,12 +302,18 @@ subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
 PYPOP
   sleep 1
   click_label '팝업'
+  adb logcat -c
   click_label '알림 시점'
   dump_ui /tmp/popup-wheel.xml
   grep -q '미리 알림' /tmp/popup-wheel.xml
   grep -q '분 직접 입력' /tmp/popup-wheel.xml
   adb exec-out screencap -p > reminder-wheel.png
+  adb logcat -d -s DumpSheet:I | grep -E 'Wheel opened: hidden=[1-9][0-9]* visible=0'
   enter_minutes 0
+  adb logcat -d -s DumpSheet:I | grep -E 'Wheel closed: restored=[1-9][0-9]*'
+  dump_ui /tmp/restored-alert-settings.xml
+  grep -q '알림 시점' /tmp/restored-alert-settings.xml
+  echo 'Smoke: reminder wheel hides every visible parent and restores alert settings'
   scroll_to_label '테스트 알림 보내기'
   click_label '테스트 알림 보내기'
   sleep 2
@@ -353,13 +359,26 @@ PYDUE
   sleep 3
   dump_ui /tmp/actual-alarm-entry.xml
   grep -q "$scheduled_time" /tmp/actual-alarm-entry.xml
+  adb logcat -c
   click_label "$scheduled_time"
   dump_ui /tmp/clock-wheel.xml
   grep -q '시간 선택' /tmp/clock-wheel.xml
   grep -q '오전/오후' /tmp/clock-wheel.xml
   grep -q '시간 직접 입력' /tmp/clock-wheel.xml
   adb exec-out screencap -p > clock-wheel.png
+  adb logcat -d -s DumpSheet:I | grep -E 'Wheel opened: hidden=[1-9][0-9]* visible=0'
+  click_label '취소'
+  adb logcat -d -s DumpSheet:I | grep -E 'Wheel closed: restored=[1-9][0-9]*'
+  dump_ui /tmp/clock-return.xml
+  grep -q '예약 알림 검증' /tmp/clock-return.xml
+  grep -q "$scheduled_time" /tmp/clock-return.xml
+  adb exec-out screencap -p > clock-parent-restored.png
+  adb logcat -c
+  click_label "$scheduled_time"
+  adb logcat -d -s DumpSheet:I | grep -E 'Wheel opened: hidden=[1-9][0-9]* visible=0'
   click_label '적용'
+  adb logcat -d -s DumpSheet:I | grep -E 'Wheel closed: restored=[1-9][0-9]*'
+  echo 'Smoke: clock wheel hides underlying quick record and restores it on cancel and apply'
   click_label '저장'
   sleep 2
   adb shell input keyevent HOME

@@ -1,4 +1,4 @@
-# Release dispatch: 1.7.6 (approved wheel design and real scheduled notification verification)
+# Release dispatch: 1.7.7 (hide parent panels behind time and interval wheels)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

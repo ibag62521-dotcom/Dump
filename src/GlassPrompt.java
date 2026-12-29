@@ -24,7 +24,7 @@ final class GlassPrompt {
     GlassPrompt(MainActivity host,String symbol,String title,boolean destructive,boolean wheelSheet){
         a=host;danger=destructive;
         stack=a.box(false);
-        dialog=new MotionSheet(a,stack,!wheelSheet);
+        dialog=new MotionSheet(a,stack,!wheelSheet,wheelSheet);
         dialog.setTitle(title);
         if(wheelSheet){
             TextView caption=a.text(title,22,a.INK,true);caption.setGravity(Gravity.CENTER);

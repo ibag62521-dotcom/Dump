@@ -29,14 +29,18 @@ final class MotionSheet extends Dialog {
     private ValueAnimator motion;
     private boolean closing;
     private final boolean center;
+    private final SheetCover<MotionSheet> cover;
     private MotionSheet behind;
     private float touchY,offset;
     private long downTime;
 
     MotionSheet(MainActivity a,LinearLayout content){this(a,content,false);}
-    MotionSheet(MainActivity a,LinearLayout content,boolean centered){
+    MotionSheet(MainActivity a,LinearLayout content,boolean centered){this(a,content,centered,false);}
+    MotionSheet(MainActivity a,LinearLayout content,boolean centered,boolean exclusive){
         super(a,a.dark?android.R.style.Theme_Material_NoActionBar:android.R.style.Theme_Material_Light_NoActionBar);
         host=a;center=centered;
+        cover=exclusive?new SheetCover<>(s->s.panel.getVisibility()==View.VISIBLE,MotionSheet::isShowing,
+            (s,visible)->s.panel.setVisibility(visible?View.VISIBLE:View.INVISIBLE)):null;
         Window w=getWindow();
         w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
@@ -110,7 +114,12 @@ final class MotionSheet extends Dialog {
     }
     protected void onStart(){
         super.onStart();
-        if(center&&!host.dialogs.isEmpty()&&Build.VERSION.SDK_INT>=31){
+        if(cover!=null){
+            // Wheel sheets stay translucent, but never render any underlying dialog's content.
+            // Preserve the laid-out parent panels and their original decor alpha.
+            int hidden=cover.hide(host.dialogs);
+            android.util.Log.i("DumpSheet","Wheel opened: hidden="+hidden+" visible="+cover.visibleCount());
+        }else if(center&&!host.dialogs.isEmpty()&&Build.VERSION.SDK_INT>=31){
             behind=host.dialogs.get(host.dialogs.size()-1);
             behind.panel.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
                 host.dp(5),host.dp(5),android.graphics.Shader.TileMode.CLAMP));
@@ -119,6 +128,10 @@ final class MotionSheet extends Dialog {
     }
     protected void onStop(){
         stopMotion();
+        if(cover!=null){
+            int restored=cover.restore();
+            android.util.Log.i("DumpSheet","Wheel closed: restored="+restored);
+        }
         if(behind!=null&&Build.VERSION.SDK_INT>=31)behind.panel.setRenderEffect(null);
         host.dialogs.remove(this);host.blur(false);super.onStop();
     }
