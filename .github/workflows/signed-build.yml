@@ -1,4 +1,4 @@
-# Candidate build: 1.10.1 (classic translucent glass)
+# Candidate build: 1.10.2 (shared glass and schedule placement)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

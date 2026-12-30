@@ -125,8 +125,10 @@ quick=rect('text','빠른 기록')
 mic=rect('content-desc','마이크')
 assert abs(mic[2]-mic[0]-(mic[3]-mic[1]))<=1 and mic[2]-mic[0]>=126,mic
 assert 22<=mic[0]-quick[2]<=25,(quick,mic)
-assert rect('content-desc','일정 추가')[1]>rect('text','4,500원')[1]
-print('Smoke: separate quick entry and voice controls, empty schedule follows expenses')
+schedule=rect('content-desc','일정 추가')
+assert schedule[1]>rect('text','오늘')[1] and schedule[3]<rect('text','할 일')[1],schedule
+assert schedule[3]<rect('text','4,500원')[1],schedule
+print('Smoke: separate quick entry and voice controls; empty schedule below dates and above all categories')
 assert not any('짜리 먹었어' in (text or '') for text in texts)
 print('Smoke: coffee title and 4,500 won persisted')
 PY

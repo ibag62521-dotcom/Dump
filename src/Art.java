@@ -134,7 +134,10 @@ final class Art {
             if(w<1||h<1)return;
             float r=getResources().getDisplayMetrics().density*(miniature?16:26);
             clip.reset();clip.addRoundRect(0,0,w,h,r,r,Path.Direction.CW);
-            sky=new LinearGradient(0,h,w,0,colors.wave(night),null,Shader.TileMode.CLAMP);
+            int[] shades=colors.wave(night);
+            if(!miniature)for(int i=0;i<shades.length;i++)
+                shades[i]=Palette.alpha(shades[i],Math.round(Color.alpha(shades[i])*.78f));
+            sky=new LinearGradient(0,h,w,0,shades,null,Shader.TileMode.CLAMP);
             for(int i=0;i<4;i++)
                 glass[i]=new LinearGradient(w*.35f,h,w,h*.3f,new int[]{0x22ffffff,colors.tint(0x94ffe4ce),colors.tint(0x22ffb593),colors.tint(0x9bffddd7),0x38ffffff},null,Shader.TileMode.CLAMP);
         }

@@ -552,6 +552,9 @@ public class MainActivity extends Activity {
         homeWaves=new Waves(this,dark,colors,false);
         homeWaves.setCovered(sheets>0);
         FrameLayout card=homeCard=new FrameLayout(this);card.addView(homeWaves,new FrameLayout.LayoutParams(MATCH,MATCH));
+        View heroGlass=new View(this);heroGlass.setBackground(GlassSurface.hero(this,26));
+        heroGlass.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        card.addView(heroGlass,new FrameLayout.LayoutParams(MATCH,MATCH));
         LinearLayout info=box(false);info.setGravity(focus==null?Gravity.TOP:Gravity.CENTER_VERTICAL);pad(info,21,14);
         if(focus!=null){
             String label=current&&next!=null?"다가오는 일정":focus.time.isEmpty()?"일정":homeDay.isBefore(today)||current?"지난 일정":"첫 일정";
@@ -576,7 +579,7 @@ public class MainActivity extends Activity {
         card.addView(add,plus);
         if(focus==null)tap(card,()->edit(null,draft,EVENT));
         else selection.bind(card,add,focus,true,()->edit(focus,""));
-        if(focus!=null)feed.addView(card,lp(MATCH,WRAP));
+        feed.addView(card,lp(MATCH,WRAP));
         for(Item e:events)if(e!=focus)row(feed,e,false,null);
         for(int k:new int[]{TASK,COST,NOTE}){
             List<Item> group=new ArrayList<>();
@@ -604,11 +607,6 @@ public class MainActivity extends Activity {
 
             }
             for(Item i:group)row(section,i,false,null);
-        }
-        // Keep real events prominent. An empty schedule is the final add card.
-        if(focus==null){
-            gap(feed,11);
-            feed.addView(card,lp(MATCH,WRAP));
         }
     }
     void row(LinearLayout parent,Item i,boolean detail,Dialog dialog){
@@ -704,8 +702,9 @@ public class MainActivity extends Activity {
         List<Item> items=onDay(selected);
         if(items.isEmpty())empty(agenda,"기록이 없어요.");
         else{
-            LinearLayout card=group(agenda);
-            for(Item i:items)row(card,i,false,null);
+            LinearLayout records=box(false);pad(records,8,3);
+            agenda.addView(records,lp(MATCH,WRAP));
+            for(Item i:items)row(records,i,false,null);
         }
         if(animate&&android.animation.ValueAnimator.areAnimatorsEnabled())enter(agenda,5);
     }

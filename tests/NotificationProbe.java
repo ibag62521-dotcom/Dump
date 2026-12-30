@@ -40,6 +40,23 @@ public final class NotificationProbe extends Instrumentation {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
         waitForIdleSync();
         runOnMainSync(()->{
+            check(a.homeFeed.getChildAt(0)==a.homeCard,"schedule must be first below the week");
+            check(a.homeCard.getChildAt(1).getBackground() instanceof GlassSurface,"schedule glass overlay");
+            // The actual card material must match the current dock's material at rest.
+            GlassSurface card=a.surface(24),control=new GlassSurface(a,24,false);
+            Bitmap cardImage=Bitmap.createBitmap(240,120,Bitmap.Config.ARGB_8888);
+            Bitmap controlImage=Bitmap.createBitmap(240,120,Bitmap.Config.ARGB_8888);
+            card.setBounds(0,0,240,120);control.setBounds(0,0,240,120);
+            card.draw(new Canvas(cardImage));control.draw(new Canvas(controlImage));
+            check(cardImage.sameAs(controlImage),"record cards must share the dock material");
+            cardImage.recycle();controlImage.recycle();
+            Records.Item sample=new Records.Item();sample.type=Parser.NOTE;
+            sample.day=a.selected;sample.title="CI glass agenda";a.db.store(sample);
+            android.widget.LinearLayout agenda=a.box(false);
+            a.showAgenda(agenda,false);
+            check(agenda.getBackground()==null&&agenda.getChildAt(2).getBackground()==null,
+                "calendar agenda must remain unboxed, including when populated");
+            a.db.remove(sample);a.render(false);
             a.body.removeAllViews();
             for(int color:new int[]{Color.RED,Color.BLUE}){
                 View row=new View(a);row.setBackgroundColor(color);
