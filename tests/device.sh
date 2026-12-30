@@ -139,6 +139,23 @@ assert 23<=old_value[2]-new_value[2]<=30,(old_value,new_value)
 print('Smoke: home title moved 5dp toward icon; value moved 10dp inward',old_title,new_title,old_value,new_value)
 PYUI
 fi
+# Drag the selected lens across a tab boundary and switch back with a tap.
+python3 - <<'PYTABS'
+import re,subprocess
+from xml.etree import ElementTree as ET
+nodes=ET.parse('/tmp/after.xml')
+def tab_center(label):
+    tab=next(n for n in nodes.iter() if n.get('text')==label)
+    l,t,r,b=map(int,re.findall(r'\d+',tab.get('bounds')))
+    return str((l+r)//2),str((t+b)//2)
+subprocess.check_call(['adb','shell','input','swipe',*tab_center('홈'),*tab_center('인박스'),'360'])
+PYTABS
+sleep 1
+dump_ui /tmp/dragged-inbox.xml
+grep -q '카테고리별' /tmp/dragged-inbox.xml
+adb exec-out screencap -p > glass-inbox.png
+click_label '홈'
+echo 'Smoke: selected lens drag and tap return passed'
 # Verify the automatic icon of an existing entry, an explicit override and both inbox modes.
 grep -q '커피잔 아이콘' /tmp/after.xml
 click_label '커피'

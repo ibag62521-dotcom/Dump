@@ -1,6 +1,48 @@
 package app.isol.dump;
 
 final class GlassOpticsTest {
+    static int sample(int x,int y,int w,int h,float l,float t,float r,float b,float depth,float strength){
+        int ray=GlassOptics.ray(x,y,w,h,l,t,r,b,depth,strength,0);
+        int index=ray>>>12;
+        return index+((ray&63)>=32?1:0)+(((ray>>>6)&63)>=32?w:0);
+    }
+    static void layers(){
+        int w=376,h=86;
+        int[] ramp=new int[w*h];
+        for(int i=0;i<ramp.length;i++)ramp[i]=0xff000000|((i%w)%256)<<16|(i/w)<<8|77;
+        int ix=20*w+35;
+        assert GlassOptics.read(ramp,w,(ix<<12)|(31<<6)|32)==0xff24144d;
+        assert GlassOptics.read(ramp,w,(ix<<12)|(32<<6)|31)==0xff23154d;
+        // A moving selection must sample only inside the strip, including at
+        // fractional translations with a stretched width and a compressed height.
+        for(int k=0;k<=120;k++){
+            float width=91+15*Impact.stretch(k/120f);
+            float l=(w-width)*k/120f;
+            for(int y=0;y<42;y++)for(int x=0;x<w;x++){
+                int ray=GlassOptics.ray(x,y,w,h,l,1.25f,l+width,37.5f,5.4f,.98f,.115f);
+                int color=GlassOptics.read(ramp,w,ray);
+                assert (color&0xff0000ff)==0xff00004d;
+                if(x+.5f<l||x+.5f>l+width||y==0||y>=38)assert color==ramp[y*w+x];
+            }
+        }
+        for(int x=0;x<w;x++)for(int y=0;y<h;y++){
+            int ray=GlassOptics.ray(x,y,w,h,0,0,w,h,7.2f,1.08f,0);
+            int pixel=GlassOptics.read(ramp,w,ray);
+            assert (pixel&255)==77;
+            if(y==0&&x==100)assert ((pixel>>8)&255)>=6;
+        }
+        int magnified=GlassOptics.ray(70,18,w,h,0,0,90,37,5.4f,.98f,.115f);
+        assert (magnified>>>12)%w==67;
+        for(int col:new int[]{0xff000000,0xffffffff,0xffee1133,0xff07b36a,0xff1144ff}){
+            int light=GlassOptics.adapt(col,false),dark=GlassOptics.adapt(col,true);
+            for(int shift:new int[]{0,8,16}){
+                int value=(col>>shift)&255;
+                assert ((light>>shift)&255)>=value;
+                assert ((dark>>shift)&255)<=Math.max(21,value);
+            }
+        }
+        System.out.println("Glass: subpixel sampling, moving lens, edge refraction and adaptive tint passed");
+    }
     public static void main(String[] args){
         for(int width=180;width<=1900;width++){
             int span=Math.round(width/4f);
@@ -21,13 +63,14 @@ final class GlassOpticsTest {
                 }
             }
         }
+        layers();
         int count=0;
         for(int w:new int[]{150,196,230,376})for(int h:new int[]{80,98,120}){
             for(int k=0;k<5;k++){
                 float left=k==4?0:3+(w-6)*k*.25f,right=k==4?w:left+(w-6)*.25f;
                 float top=k==4?0:43,bottom=k==4?35:h-4;
                 for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-                    int idx=GlassOptics.sample(x,y,w,h,left,top,right,bottom,6,.68f);
+                    int idx=sample(x,y,w,h,left,top,right,bottom,6,.68f);
                     assert idx>=0&&idx<w*h;
                     int u=idx%w,v=idx/w;
                     if(x+.5f<left||x+.5f>right||y+.5f<top||y+.5f>bottom)assert idx==y*w+x;
@@ -35,9 +78,9 @@ final class GlassOpticsTest {
                     if(u!=x||v!=y)count++;
                 }
                 int cx=(int)((left+right)/2),cy=(int)((top+bottom)/2);
-                assert GlassOptics.sample(cx,cy,w,h,left,top,right,bottom,6,.68f)==cy*w+cx;
-                assert GlassOptics.sample(cx,(int)top,w,h,left,top,right,bottom,6,.68f)/w>top;
-                assert GlassOptics.sample(cx,(int)bottom-1,w,h,left,top,right,bottom,6,.68f)/w<bottom-1;
+                assert sample(cx,cy,w,h,left,top,right,bottom,6,.68f)==cy*w+cx;
+                assert sample(cx,(int)top,w,h,left,top,right,bottom,6,.68f)/w>top;
+                assert sample(cx,(int)bottom-1,w,h,left,top,right,bottom,6,.68f)/w<bottom-1;
             }
         }
         assert count>10000;

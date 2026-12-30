@@ -13,7 +13,7 @@ final class GlassDock extends LinearLayout {
     private final Matrix matrix=new Matrix();
     private Bitmap source,output;
     private Canvas buffer;
-    private int[] color,temp,lookup;
+    private int[] color,temp,lookup,plate;
     private int w,h,previousScroll=Integer.MIN_VALUE;
     private float sx,sy;
     private boolean dirty=true;
@@ -53,7 +53,7 @@ final class GlassDock extends LinearLayout {
     void changed(){dirty=true;invalidate();}
     @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
         super.onLayout(changed,l,t,r,b);
-        if(changed||lookup==null)prepare();
+        prepare();
         dirty=true;
     }
     private void prepare(){
@@ -65,17 +65,17 @@ final class GlassDock extends LinearLayout {
             source=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
             output=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
             buffer=new Canvas(source);
-            color=new int[w*h];temp=new int[w*h];lookup=new int[w*h];
+            color=new int[w*h];temp=new int[w*h];lookup=new int[w*h];plate=new int[w*h];
             paint.setShader(new BitmapShader(output,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP));
         }
         sx=(float)w/getWidth();sy=(float)h/getHeight();
         matrix.setScale(1/sx,1/sy);paint.getShader().setLocalMatrix(matrix);
-        for(int i=0;i<lookup.length;i++)lookup[i]=i;
+        for(int i=0;i<lookup.length;i++)lookup[i]=i<<12;
         for(int n=0;n<getChildCount();n++){
             View v=getChildAt(n);if(v instanceof Space)continue;
             float top=v.getTop()*sy,bottom=v.getBottom()*sy;
             for(int y=(int)top;y<Math.min(h,Math.ceil(bottom));y++)for(int x=0;x<w;x++)
-                lookup[y*w+x]=GlassOptics.sample(x,y,w,h,0,top,w,bottom,6,.68f);
+                lookup[y*w+x]=GlassOptics.ray(x,y,w,h,0,top,w,bottom,7.2f,1.08f,0);
         }
     }
     private void capture(){
@@ -96,16 +96,18 @@ final class GlassDock extends LinearLayout {
         a.body.draw(buffer);
         buffer.restoreToCount(save);
         source.getPixels(color,0,w,0,0,w,h);
-        for(int i=0;i<2;i++){
-            Backdrop.pass(color,temp,w,h,2);
-            Backdrop.pass(temp,color,h,w,2);
-        }
+        Backdrop.pass(color,temp,w,h,2);
+        Backdrop.pass(temp,color,h,w,2);
+        Backdrop.pass(color,temp,w,h,3);
+        Backdrop.pass(temp,color,h,w,3);
+        for(int i=0;i<plate.length;i++)
+            plate[i]=GlassOptics.adapt(GlassOptics.read(color,w,lookup[i]),a.dark);
     }
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);
         if(lookup==null||getWidth()<1||getHeight()<1)return;
         if(dirty||previousScroll!=a.scroll.getScrollY())capture();
-        for(int i=0;i<lookup.length;i++)temp[i]=color[lookup[i]];
+        System.arraycopy(plate,0,temp,0,plate.length);
         // Second, mobile lens. Reuse the blur when only the tab moves.
         View pill=a.indicator;
         float cx=(pill.getX()+pill.getWidth()*.5f)*sx;
@@ -114,7 +116,8 @@ final class GlassDock extends LinearLayout {
         int right=Math.min(w,(int)Math.ceil(cx+rx)),bottom=Math.min(h,(int)Math.ceil(cy+ry));
         for(int y=Math.max(0,(int)(cy-ry));y<bottom;y++)
             for(int x=Math.max(0,(int)(cx-rx));x<right;x++)
-                temp[y*w+x]=color[lookup[GlassOptics.sample(x,y,w,h,cx-rx,cy-ry,cx+rx,cy+ry,4,.62f)]];
+                temp[y*w+x]=GlassOptics.read(plate,w,GlassOptics.ray(x,y,w,h,
+                    cx-rx,cy-ry,cx+rx,cy+ry,5.4f,.98f,.115f));
         output.setPixels(temp,0,w,0,0,w,h);
         for(int i=0;i<getChildCount();i++){
             View v=getChildAt(i);if(v instanceof Space)continue;

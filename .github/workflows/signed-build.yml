@@ -1,4 +1,4 @@
-# Candidate build: 1.9.6 (verify calendar link above floating glass dock)
+# Candidate build: 1.9.7 (adaptive refraction and draggable glass selection)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

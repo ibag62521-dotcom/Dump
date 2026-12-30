@@ -30,7 +30,7 @@ final class Inbox {
         // The moving background must not determine the height of a wrap-content
         // toolbar. A MATCH_PARENT child measures to the full available screen.
         track.addView(lens,new FrameLayout.LayoutParams(1,1));
-        options=a.box(true);
+        options=new LensLabels(a);
         for(int i=0;i<2;i++){
             final boolean byCategory=i==1;
             LinearLayout button=buttons[i]=a.box(true);button.setGravity(Gravity.CENTER);
@@ -72,7 +72,11 @@ final class Inbox {
             size.width=target.getWidth();size.height=options.getHeight();lens.requestLayout();
         }
         if(animate)a.slideLens(lens,options,target.getLeft(),options.getWidth()-target.getWidth());
-        else lens.setTranslationX(target.getLeft());
+        else {
+            if(lens.getTag() instanceof ValueAnimator)((ValueAnimator)lens.getTag()).cancel();
+            lens.setTranslationX(target.getLeft());lens.setScaleX(1);lens.setScaleY(1);
+            ((GlassSurface)lens.getBackground()).tilt(0);options.invalidate();
+        }
     }
     private String date(LocalDate day){
         return day.format(DateTimeFormatter.ofPattern(day.getYear()==a.today.getYear()?"M월 d일":"yyyy년 M월 d일",Locale.KOREAN));
@@ -84,7 +88,7 @@ final class Inbox {
     private void draw(boolean slide){
         for(int i=0;i<2;i++){
             boolean on=i==(category?1:0);
-            int color=on?a.ACCENT:a.MUTED;
+            int color=a.MUTED;
             LinearLayout button=buttons[i];button.removeAllViews();button.setSelected(on);
             button.addView(new Art.Symbol(a,i==0?"캘린더":"분류",color),a.lp(a.dp(19),a.dp(19)));
             TextView label=a.text(i==0?"날짜별":"카테고리별",15,color,true);a.pad(label,6,3);

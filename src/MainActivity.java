@@ -205,11 +205,11 @@ public class MainActivity extends Activity {
         TextView prompt=quickPrompt=text("",17,MUTED,true);pad(prompt,16,8);
         prompt.setSingleLine();prompt.setEllipsize(TextUtils.TruncateAt.END);refreshPrompt();
         quick.addView(prompt,flex());View div=new View(this);div.setBackgroundColor(LINE);quick.addView(div,lp(dp(1),dp(23)));
-        quick.addView(icon("마이크",ACCENT,26,this::voice),lp(dp(53),dp(48)));
+        quick.addView(icon("마이크",dockAccent(),26,this::voice),lp(dp(53),dp(48)));
         tap(quick,()->edit(null,draft));
         quickGlass.addView(quick,new FrameLayout.LayoutParams(MATCH,WRAP));
         dock.addView(quickGlass,lp(MATCH,WRAP));gap(dock,11);
-        nav=new FrameLayout(this);glass(nav,34);nav.setClipToOutline(true);pad(nav,6,6);
+        nav=new GlassTabs(this);glass(nav,34);nav.setClipToOutline(true);pad(nav,6,6);
         nav.setClickable(true);nav.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         dock.addView(nav,lp(MATCH,dp(67)));
         nav.addOnLayoutChangeListener((v,l,t,r,b,a,c,d,e)->{if(r-l!=d-a)moveTab(false);});
@@ -228,7 +228,8 @@ public class MainActivity extends Activity {
         if(last!=null)last.cancel();
         float from=pill.getTranslationX();
         if(Math.abs(target-from)<.5f||!android.animation.ValueAnimator.areAnimatorsEnabled()){
-            pill.setTranslationX(target);pill.setScaleX(1);pill.setScaleY(1);labels.invalidate();return;
+            pill.setTranslationX(target);pill.setScaleX(1);pill.setScaleY(1);
+            tilt(pill,0);labels.invalidate();return;
         }
         android.animation.ValueAnimator motion=android.animation.ValueAnimator.ofFloat(0,1);
         pill.setTag(motion);
@@ -239,9 +240,22 @@ public class MainActivity extends Activity {
             x=Math.max(0,Math.min(limit,x));
             float scale=Impact.lensScale(x,pill.getWidth(),limit,1+.26f*wave);
             pill.setTranslationX(x);pill.setScaleX(scale);
-            pill.setScaleY(Math.min(1,1-.14f*wave));labels.invalidate();
+            pill.setScaleY(Math.min(1,1-.14f*wave));
+            tilt(pill,Math.signum(target-from)*wave*1.6f);labels.invalidate();
         });
         motion.start();
+    }
+    private void tilt(View view,float strength){
+        if(view.getBackground() instanceof GlassSurface)
+            ((GlassSurface)view.getBackground()).tilt(strength);
+    }
+    private float lensLight;
+    void positionTab(float x,float scaleX,float scaleY,float light){
+        lensLight=light;
+        indicator.setTranslationX(x);indicator.setScaleX(scaleX);indicator.setScaleY(scaleY);
+        tilt(indicator,light);tilt(nav,light*.48f);
+        if(nav.getChildCount()>1)nav.getChildAt(1).invalidate();
+        dock.invalidate();
     }
     void moveTab(boolean animate){
         int available=nav.getWidth()-nav.getPaddingLeft()-nav.getPaddingRight();
@@ -250,29 +264,44 @@ public class MainActivity extends Activity {
         if(indicator.getLayoutParams().width!=span){indicator.getLayoutParams().width=span;indicator.requestLayout();}
         if(glide!=null)glide.cancel();
         float from=indicator.getTranslationX(),target=GlassOptics.tabOffset(available,span,tab);
-        if(!animate||Math.abs(from-target)<.5f||!android.animation.ValueAnimator.areAnimatorsEnabled()){indicator.setTranslationX(target);indicator.setScaleX(1);indicator.setScaleY(1);dock.invalidate();return;}
+        float initialX=indicator.getScaleX(),initialY=indicator.getScaleY(),initialLight=lensLight;
+        if(!animate||!android.animation.ValueAnimator.areAnimatorsEnabled()
+                ||(Math.abs(from-target)<.5f&&initialX==1&&initialY==1)){
+            positionTab(target,1,1,0);return;
+        }
         glide=android.animation.ValueAnimator.ofFloat(0,1);
-        glide.setDuration(510);glide.setInterpolator(new android.view.animation.LinearInterpolator());
+        glide.setDuration(Math.abs(target-from)<span*.5f?250:460);glide.setInterpolator(new android.view.animation.LinearInterpolator());
         glide.addUpdateListener(a->{
             float t=(float)a.getAnimatedValue();
             float p=spring.getInterpolation(t);
-            float stretch=Impact.stretch(t);
+            float stretch=Impact.stretch(t)*Math.min(1,Math.abs(target-from)/span);
             float x=Math.max(0,Math.min(limit,from+(target-from)*p));
-            indicator.setTranslationX(x);
-            indicator.setScaleX(Impact.lensScale(x,span,limit,1+.31f*stretch));
-            indicator.setScaleY(Math.min(1,1-.15f*stretch));dock.invalidate();
+            float settle=1-Impact.smooth(t*3);
+            float sx=1+(initialX-1)*settle+.31f*stretch;
+            float sy=1+(initialY-1)*settle-.15f*stretch;
+            positionTab(x,Impact.lensScale(x,span,limit,sx),Math.min(1,sy),
+                initialLight*settle+Math.signum(target-from)*stretch*1.65f);
         });glide.start();
+    }
+    void selectTab(int k){
+        if(tab==k){
+            if(k==0&&!homeDay.equals(today)){selectHomeDay(today);return;}
+            scroll.smoothScrollTo(0,0);return;
+        }
+        tab=k;drawTabs();moveTab(true);render(true);
     }
     void drawTabs(){
         if(nav.getChildCount()>1)nav.removeViewAt(1);
-        LinearLayout l=box(true);nav.addView(l,new FrameLayout.LayoutParams(MATCH,MATCH));
+        LensLabels l=new LensLabels(this);l.accent(dockAccent());nav.addView(l,new FrameLayout.LayoutParams(MATCH,MATCH));
         for(int i=0;i<4;i++){
-            final int k=i;int color=i==tab?ACCENT:INK;
+            final int k=i;
             LinearLayout item=box(false);item.setGravity(Gravity.CENTER);
-            item.addView(new Symbol(this,tabs[i],color),lp(dp(24),dp(24)));
-            gap(item,3);item.addView(text(tabs[i],12,color,i==tab),lp(WRAP,WRAP));
+            Symbol icon=new Symbol(this,tabs[i],INK);
+            if(i==0&&tab==0)icon.p.setStyle(Paint.Style.FILL_AND_STROKE);
+            item.addView(icon,lp(dp(24),dp(24)));
+            gap(item,3);item.addView(text(tabs[i],12,INK,i==tab),lp(WRAP,WRAP));
             item.setSelected(i==tab);
-            tap(item,()->{if(tab==k){if(k==0&&!homeDay.equals(today)){selectHomeDay(today);return;}scroll.smoothScrollTo(0,0);return;}tab=k;drawTabs();moveTab(true);render(true);});
+            tap(item,()->selectTab(k));
             l.addView(item,new LinearLayout.LayoutParams(0,MATCH,1));
         }
     }
@@ -366,11 +395,16 @@ public class MainActivity extends Activity {
     }
     protected void onDestroy(){
         for(MotionSheet d:new ArrayList<>(dialogs))d.closeNow();
+        if(glide!=null)glide.cancel();
         selection.reset();db.close();super.onDestroy();
+    }
+    // Stronger ink for small labels on top of changing, saturated content.
+    private int dockAccent(){
+        return Palette.blend(ACCENT,dark?Color.WHITE:Color.BLACK,dark?.28f:.26f);
     }
     void refreshPrompt(){
         quickPrompt.setText(draft.isEmpty()?"빠른 기록":"이어서 쓰기  ·  "+draft);
-        quickPrompt.setTextColor(draft.isEmpty()?MUTED:ACCENT);
+        quickPrompt.setTextColor(draft.isEmpty()?INK:dockAccent());
     }
     void remember(String s){
         draft=s.trim().isEmpty()||s.equals("일정 ")?"":s;
