@@ -47,7 +47,7 @@ final class Backdrop implements View.OnLayoutChangeListener {
         d.setBounds(0,0,width,height);
         layer=d;root.getOverlay().add(layer);
     }
-    private static void pass(int[] in,int[] out,int w,int h,int radius){
+    static void pass(int[] in,int[] out,int w,int h,int radius){
         int size=2*radius+1,half=size/2;
         for(int y=0;y<h;y++){
             int start=y*w,r=0,g=0,b=0;

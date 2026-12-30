@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     final DateTimeFormatter dateFmt=DateTimeFormatter.ofPattern("M월 d일 EEEE",Locale.KOREAN);
     Records db;
     FrameLayout root,nav;
+    GlassDock dock;
     LinearLayout body,screen;
     ScrollView scroll;
     View indicator;
@@ -103,20 +104,22 @@ public class MainActivity extends Activity {
         super.onConfigurationChanged(c);
         if(theme==0&&dark!=night(0))recreate();
     }
-    GradientDrawable lens(int r,boolean panel){
-        int[] shades=dark?(panel?new int[]{colors.tint(0xf037282e),colors.tint(0xdf1c1519),colors.tint(0xf3322128)}:new int[]{colors.tint(0x9f57464b),colors.tint(0x6528181d),colors.tint(0x984a3439)})
-            :(panel?new int[]{0xf4ffffff,colors.tint(0xe5fff1f1),0xf4ffffff}:new int[]{0xdaffffff,0x65ffffff,colors.tint(0xb3fffafa)});
+    Drawable lens(int r,boolean panel){
+        if(!panel)return new GlassSurface(this,r,false);
+        int[] shades=dark?new int[]{colors.tint(0xf3312a30),colors.tint(0xe51e191e),colors.tint(0xf2292329)}
+            :new int[]{0xf4ffffff,colors.tint(0xeafff3f5),0xf5ffffff};
         GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,shades);
         g.setCornerRadius(dp(r));g.setStroke(Math.max(1,dp(.8f)),dark?colors.tint(0x57ffe1df):0xeaffffff);
         return g;
     }
+    GlassSurface selectedGlass(float radius){return new GlassSurface(this,radius,true);}
     GradientDrawable surface(int radius){
         GradientDrawable g=round(dark?colors.tint(0x54523f46):0xcfffffff,radius);
         g.setStroke(Math.max(1,dp(.7f)),colors.tint(dark?0x31ffdedf:0x237c353d));
         return g;
     }
-    GradientDrawable track(){
-        return round(colors.tint(dark?0x9218090f:0x99f1d5d9),26);
+    Drawable track(){
+        return lens(26,false);
     }
     LinearLayout group(LinearLayout parent){
         LinearLayout card=box(false);card.setBackground(surface(19));pad(card,8,3);
@@ -145,7 +148,7 @@ public class MainActivity extends Activity {
         if(covered==(sheets>0))return;
         if(homeWaves!=null)homeWaves.setCovered(sheets>0);
         if(sheets>0)backdrop=new Backdrop(root,dp(4));
-        else if(backdrop!=null){backdrop.close();backdrop=null;}
+        else if(backdrop!=null){backdrop.close();backdrop=null;dock.changed();}
     }
     void enter(View v,float y){
         v.animate().cancel();v.setAlpha(0);v.setTranslationY(dp(y));
@@ -196,17 +199,22 @@ public class MainActivity extends Activity {
         // The outer layout leaves room for glass shadows. Clip the scrolling content itself.
         scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->v.setClipBounds(new Rect(0,0,r-l,b-t)));
         body=box(false);scroll.addView(body,new ScrollView.LayoutParams(MATCH,WRAP));
-        screen.addView(scroll,new LinearLayout.LayoutParams(MATCH,0,1));
-        gap(screen,8);
-        LinearLayout quick=box(true);glass(quick,30);pad(quick,5,3);
+        dock=new GlassDock(this);dock.mount();
+        FrameLayout quickGlass=new FrameLayout(this);glass(quickGlass,30);
+        LinearLayout quick=box(true);pad(quick,5,3);
         TextView prompt=quickPrompt=text("",17,MUTED,true);pad(prompt,16,8);
         prompt.setSingleLine();prompt.setEllipsize(TextUtils.TruncateAt.END);refreshPrompt();
         quick.addView(prompt,flex());View div=new View(this);div.setBackgroundColor(LINE);quick.addView(div,lp(dp(1),dp(23)));
         quick.addView(icon("마이크",ACCENT,26,this::voice),lp(dp(53),dp(48)));
-        tap(quick,()->edit(null,draft));screen.addView(quick,lp(MATCH,WRAP));gap(screen,12);
-        nav=new FrameLayout(this);glass(nav,33);nav.setClipToOutline(true);pad(nav,5,5);screen.addView(nav,lp(MATCH,dp(67)));
+        tap(quick,()->edit(null,draft));
+        quickGlass.addView(quick,new FrameLayout.LayoutParams(MATCH,WRAP));
+        dock.addView(quickGlass,lp(MATCH,WRAP));gap(dock,11);
+        nav=new FrameLayout(this);glass(nav,34);nav.setClipToOutline(true);pad(nav,6,6);
+        nav.setClickable(true);nav.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        dock.addView(nav,lp(MATCH,dp(67)));
         nav.addOnLayoutChangeListener((v,l,t,r,b,a,c,d,e)->{if(r-l!=d-a)moveTab(false);});
-        indicator=new View(this);GradientDrawable pill=round(PALE,30);pill.setStroke(dp(1),dark?colors.tint(0x72ff9898):0xcaffffff);indicator.setBackground(pill);nav.addView(indicator,new FrameLayout.LayoutParams(1,MATCH));
+        indicator=new View(this);indicator.setBackground(selectedGlass(30));
+        nav.addView(indicator,new FrameLayout.LayoutParams(1,MATCH));
         drawTabs();render(false);
         if(state==null&&Widgets.OPEN.equals(getIntent().getAction()))Widgets.open(this,getIntent());
         else if(state==null&&Alerts.OPEN.equals(getIntent().getAction()))openReminder(getIntent());
@@ -236,29 +244,30 @@ public class MainActivity extends Activity {
         motion.start();
     }
     void moveTab(boolean animate){
-        int span=(nav.getWidth()-dp(10))/4;
+        int available=nav.getWidth()-nav.getPaddingLeft()-nav.getPaddingRight();
+        int span=Math.round(available/4f),limit=available-span;
         if(span<1)return;
         if(indicator.getLayoutParams().width!=span){indicator.getLayoutParams().width=span;indicator.requestLayout();}
         if(glide!=null)glide.cancel();
-        float from=indicator.getTranslationX(),target=tab*span;
-        if(!animate||Math.abs(from-target)<.5f||!android.animation.ValueAnimator.areAnimatorsEnabled()){indicator.setTranslationX(target);indicator.setScaleX(1);indicator.setScaleY(1);return;}
+        float from=indicator.getTranslationX(),target=GlassOptics.tabOffset(available,span,tab);
+        if(!animate||Math.abs(from-target)<.5f||!android.animation.ValueAnimator.areAnimatorsEnabled()){indicator.setTranslationX(target);indicator.setScaleX(1);indicator.setScaleY(1);dock.invalidate();return;}
         glide=android.animation.ValueAnimator.ofFloat(0,1);
         glide.setDuration(510);glide.setInterpolator(new android.view.animation.LinearInterpolator());
         glide.addUpdateListener(a->{
             float t=(float)a.getAnimatedValue();
             float p=spring.getInterpolation(t);
             float stretch=Impact.stretch(t);
-            float x=Math.max(0,Math.min(3*span,from+(target-from)*p));
+            float x=Math.max(0,Math.min(limit,from+(target-from)*p));
             indicator.setTranslationX(x);
-            indicator.setScaleX(Impact.lensScale(x,span,3*span,1+.39f*stretch));
-            indicator.setScaleY(Math.min(1,1-.18f*stretch));
+            indicator.setScaleX(Impact.lensScale(x,span,limit,1+.31f*stretch));
+            indicator.setScaleY(Math.min(1,1-.15f*stretch));dock.invalidate();
         });glide.start();
     }
     void drawTabs(){
         if(nav.getChildCount()>1)nav.removeViewAt(1);
         LinearLayout l=box(true);nav.addView(l,new FrameLayout.LayoutParams(MATCH,MATCH));
         for(int i=0;i<4;i++){
-            final int k=i;int color=i==tab?ACCENT:MUTED;
+            final int k=i;int color=i==tab?ACCENT:INK;
             LinearLayout item=box(false);item.setGravity(Gravity.CENTER);
             item.addView(new Symbol(this,tabs[i],color),lp(dp(24),dp(24)));
             gap(item,3);item.addView(text(tabs[i],12,color,i==tab),lp(WRAP,WRAP));
@@ -388,7 +397,7 @@ public class MainActivity extends Activity {
                 for(Item i:items)row(archive,i,true,null);
             }
         }
-        gap(body,26);if(animate){scroll.scrollTo(0,0);enter(body,10);}
+        dock.changed();if(animate){scroll.scrollTo(0,0);enter(body,10);}
     }
     void empty(LinearLayout l,String s){
         TextView hint=text(s,15,MUTED,false);hint.setTag("empty:"+s);pad(hint,6,16);l.addView(hint,lp(MATCH,WRAP));
@@ -419,7 +428,7 @@ public class MainActivity extends Activity {
         LocalDate monday=today.with(DayOfWeek.MONDAY);
         Set<LocalDate> dates=db.recordedDays(monday,monday.plusDays(7));
         FrameLayout weekTrack=new FrameLayout(this);
-        View lens=weekLens=new View(this);lens.setBackground(round(FILL,23));
+        View lens=weekLens=new View(this);lens.setBackground(selectedGlass(23));
         FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(1,MATCH);
         params.setMargins(dp(3),0,dp(3),0);weekTrack.addView(lens,params);
         LinearLayout strip=new LensLabels(this);
@@ -616,13 +625,19 @@ public class MainActivity extends Activity {
         DayGrid grid=new DayGrid(this,selected,false,days,day->{
             selected=day;showAgenda(agenda,true);
         });
-        bar.addView(action("오늘",ACCENT,()->{
+        TextView todayButton=action("오늘",ACCENT,()->{
             if(YearMonth.from(today).equals(YearMonth.from(selected)))grid.select(today);
             else{selected=today;render(true);}
-        }));
-        for(int step:new int[]{-1,1})bar.addView(icon(step<0?"이전":"다음",INK,22,()->{
-            selected=selected.plusMonths(step);render(true);
-        }),lp(dp(44),dp(48)));
+        });
+        todayButton.setBackground(track());bar.addView(todayButton);
+        for(int step:new int[]{-1,1}){
+            View arrow=icon(step<0?"이전":"다음",INK,22,()->{
+                selected=selected.plusMonths(step);render(true);
+            });
+            arrow.setBackground(lens(24,false));
+            LinearLayout.LayoutParams slot=lp(dp(44),dp(44));slot.leftMargin=dp(5);
+            bar.addView(arrow,slot);
+        }
         body.addView(bar,lp(MATCH,WRAP));gap(body,12);
         body.addView(grid,lp(MATCH,WRAP));gap(body,20);
         body.addView(agenda,lp(MATCH,WRAP));showAgenda(agenda,false);
@@ -679,7 +694,7 @@ public class MainActivity extends Activity {
             RecordMotion.refresh(this,id,false);
         }));
         FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(screen.getWidth()-dp(32),WRAP,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
-        p.bottomMargin=dp(153);
+        p.bottomMargin=dock.getHeight()+dp(15);
         root.addView(bar,p);enter(bar,26);
         bar.announceForAccessibility(message+" 실행 취소");
         bar.postDelayed(()->{
@@ -770,8 +785,8 @@ public class MainActivity extends Activity {
             Runnable paint=()->{
                 for(int k=0;k<2;k++){
                     boolean active=mode[0]==k;
-                    buttons[k].setSelected(active);buttons[k].setTextColor(active?WHITE:MUTED);
-                    buttons[k].setBackground(active?round(FILL,22):null);
+                    buttons[k].setSelected(active);buttons[k].setTextColor(active?ACCENT:MUTED);
+                    buttons[k].setBackground(active?selectedGlass(22):null);
                 }
                 info.setText(mode[0]==1?end+"까지 "+days+"일 동안 하루 두 번":mode[0]==0?end+" 하루만 두 번":end+"까지의 등록 기간을 선택하세요.");
                 confirm.setText(mode[0]<0?"기간 선택 후 저장":"일정 "+(mode[0]==1?2*days:2)+"개 저장");
@@ -808,8 +823,8 @@ public class MainActivity extends Activity {
                 clock.setText(ready[n]?times[n]:t.format(DateTimeFormatter.ofPattern("h시"+(t.getMinute()==0?"":" mm분"),Locale.KOREAN)));
                 for(int k=0;k<2;k++){
                     boolean selected=ready[n]&&t.getHour()/12==k;
-                    period[k].setTextColor(selected?WHITE:MUTED);
-                    period[k].setBackground(round(selected?FILL:0,21));
+                    period[k].setTextColor(selected?ACCENT:MUTED);
+                    period[k].setBackground(selected?selectedGlass(21):null);
                 }
             };
             for(int j=0;j<2;j++){
@@ -880,10 +895,10 @@ public class MainActivity extends Activity {
         organizedText.setBackground(round(FIELD,16));pad(organizedText,14,13);
         organizedText.setVisibility(View.GONE);panel.addView(organizedText,lp(MATCH,WRAP));gap(panel,12);
         FrameLayout segments=new FrameLayout(this);
-        segments.setBackground(round(dark?colors.tint(0x7718090f):colors.tint(0x80f1d5d9),23));
+        segments.setBackground(track());
         pad(segments,3,3);segments.setClipToOutline(true);
         View selectedChip=new View(this);
-        selectedChip.setBackground(round(FILL,20));
+        selectedChip.setBackground(selectedGlass(20));
         segments.addView(selectedChip,new FrameLayout.LayoutParams(1,MATCH));
         segments.addView(choice,new FrameLayout.LayoutParams(MATCH,WRAP));
         LinearLayout batchPanel=box(false);

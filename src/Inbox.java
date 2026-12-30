@@ -26,7 +26,7 @@ final class Inbox {
         a=host;items=records;category=a.getPreferences(0).getBoolean(PREF,false);
         track=new FrameLayout(a);track.setBackground(a.lens(26,false));a.pad(track,5,5);
         lens=new View(a);
-        lens.setBackground(a.round(Palette.alpha(a.ACCENT,a.dark?45:27),22));
+        lens.setBackground(a.selectedGlass(22));
         // The moving background must not determine the height of a wrap-content
         // toolbar. A MATCH_PARENT child measures to the full available screen.
         track.addView(lens,new FrameLayout.LayoutParams(1,1));

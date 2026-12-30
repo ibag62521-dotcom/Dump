@@ -3,6 +3,8 @@ package app.isol.dump;
 import android.app.*;
 import android.content.*;
 import android.os.*;
+import android.graphics.*;
+import android.view.View;
 import android.service.notification.StatusBarNotification;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
@@ -31,10 +33,46 @@ public final class NotificationProbe extends Instrumentation {
         db.store(i);check(i.fire>System.currentTimeMillis(),"not scheduled");
         Alerts.arm(db);return i;
     }
+    // Only the disposable emulator gets these two solid sample rows.
+    private void glass(Context context){
+        MainActivity a=(MainActivity)startActivitySync(new Intent(context,MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        waitForIdleSync();
+        runOnMainSync(()->{
+            a.body.removeAllViews();
+            for(int color:new int[]{Color.RED,Color.BLUE}){
+                View row=new View(a);row.setBackgroundColor(color);
+                a.body.addView(row,a.lp(-1,a.scroll.getHeight()));
+            }
+        });
+        waitForIdleSync();
+        runOnMainSync(()->{
+            GlassDock dock=a.dock;
+            int w=dock.getWidth(),h=dock.getHeight(),viewport=a.scroll.getHeight();
+            check(w>0&&h>0&&dock.getBottom()==viewport,"dock must overlay the scroll area");
+            check(a.indicator.getBackground() instanceof GlassSurface,"missing selection lens");
+            check(a.indicator.getWidth()>0&&a.nav.getPaddingLeft()==a.dp(6),"tab inset");
+            Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+            Canvas c=new Canvas(b);
+            for(int i=0;i<2;i++){
+                a.scroll.scrollTo(0,viewport*i);
+                dock.draw(c);
+                for(int y:new int[]{dock.getChildAt(0).getHeight()/2,a.nav.getTop()+a.nav.getHeight()/2}){
+                    int pixel=b.getPixel(w/2,y);
+                    int difference=Color.red(pixel)-Color.blue(pixel);
+                    check(i==0?difference>25:difference< -25,"backdrop failed to follow scroll");
+                }
+            }
+            a.scroll.scrollTo(0,a.body.getHeight());
+            check(a.body.getChildAt(1).getBottom()-a.scroll.getScrollY()<dock.getTop(),"last row covered");
+            a.finish();
+        });
+    }
     public void onStart(){
         Context c=getTargetContext();Bundle result=new Bundle();
         try(Records db=new Records(c)){
-            if("blocked".equals(scenario)){
+            if("glass".equals(scenario)){glass(c);}
+            else if("blocked".equals(scenario)){
                 check(!Alerts.allowed(c),"expected denied permission");
                 Records.Item i=fixture(db,1,0);
                 SystemClock.sleep(6200);

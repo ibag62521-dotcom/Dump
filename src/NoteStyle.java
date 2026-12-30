@@ -35,8 +35,8 @@ final class NoteStyle {
         FrameLayout target=new FrameLayout(a);
         target.setSelected(on);
         LinearLayout chip=a.box(true);
-        int fg=on?WHITE:a.ACCENT;
-        chip.setBackground(a.round(on?a.FILL:Palette.alpha(a.ACCENT,a.dark?39:20),24));
+        int fg=on?a.ACCENT:a.MUTED;
+        chip.setBackground(on?a.selectedGlass(24):a.track());
         a.pad(chip,12,7);chip.setMinimumHeight(a.dp(37));
         chip.addView(new Art.Symbol(a,"자동 정리",fg),a.lp(a.dp(19),a.dp(19)));
         chip.addView(new Space(a),a.lp(a.dp(5),1));

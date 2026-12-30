@@ -17,16 +17,15 @@ final class DayGrid extends ViewGroup {
     private final Consumer<LocalDate> onPick;
     private final int head,row;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF bounds=new RectF();
     private final DateTimeFormatter full=DateTimeFormatter.ofPattern("yyyy년 M월 d일 EEEE",Locale.KOREAN);
     private final TextView[] numbers=new TextView[32];
     private int offset,count,rows;
     private LocalDate value;
     private float cx,cy,stretch,opacity=1;
     private ValueAnimator travel;
-    private Shader glass;
+    private final GlassSurface glass;
     DayGrid(MainActivity host,LocalDate day,boolean small,Set<LocalDate> markedDays,Consumer<LocalDate> listener){
-        super(host);a=host;compact=small;marked=markedDays;onPick=listener;
+        super(host);a=host;glass=a.selectedGlass(24);compact=small;marked=markedDays;onPick=listener;
         head=a.dp(small?26:28);row=a.dp(small?38:44);
         setWillNotDraw(false);
         month(day);
@@ -48,7 +47,7 @@ final class DayGrid extends ViewGroup {
         for(int n=1;n<=count;n++){
             LocalDate d=value.withDayOfMonth(n);
             boolean active=d.equals(value);
-            TextView v=numbers[n]=a.text(""+n,compact?15:16,active?MainActivity.WHITE:color(n),active||d.equals(a.today));
+            TextView v=numbers[n]=a.text(""+n,compact?15:16,active?a.ACCENT:color(n),active||d.equals(a.today));
             v.setGravity(Gravity.CENTER);v.setSelected(active);
             v.setContentDescription(d.format(full)+(marked.contains(d)?", 기록 있음":""));
             v.setOnClickListener(view->select(d));
@@ -73,9 +72,7 @@ final class DayGrid extends ViewGroup {
         if(changed||travel==null){
             stop();
             TextView selected=numbers[value.getDayOfMonth()];
-            cx=x(selected);cy=y(selected);selected.setTextColor(MainActivity.WHITE);
-            glass=new LinearGradient(0,-row*.48f,0,row*.48f,
-                Palette.blend(a.FILL,MainActivity.WHITE,.065f),a.FILL,Shader.TileMode.CLAMP);
+            cx=x(selected);cy=y(selected);selected.setTextColor(a.ACCENT);
         }
     }
     private static float x(View v){return (v.getLeft()+v.getRight())*.5f;}
@@ -84,7 +81,7 @@ final class DayGrid extends ViewGroup {
         if(travel!=null){travel.removeAllListeners();travel.cancel();travel=null;}
         stretch=0;opacity=1;
         if(value!=null)for(int n=1;n<=count;n++)
-            if(numbers[n]!=null)numbers[n].setTextColor(n==value.getDayOfMonth()?MainActivity.WHITE:color(n));
+            if(numbers[n]!=null)numbers[n].setTextColor(n==value.getDayOfMonth()?a.ACCENT:color(n));
     }
     protected void onDetachedFromWindow(){stop();super.onDetachedFromWindow();}
     void select(LocalDate target){
@@ -108,7 +105,7 @@ final class DayGrid extends ViewGroup {
         float x0=cx,y0=cy,x1=x(cell),y1=y(cell);
         float distance=(float)Math.hypot(x1-x0,y1-y0);
         if(!ValueAnimator.areAnimatorsEnabled()||distance<1||getWidth()==0){
-            cx=x1;cy=y1;cell.setTextColor(MainActivity.WHITE);invalidate();return;
+            cx=x1;cy=y1;cell.setTextColor(a.ACCENT);invalidate();return;
         }
         // For larger jumps fade through the intervening days instead of sweeping over their text.
         boolean far=distance>row*1.85f;
@@ -127,36 +124,31 @@ final class DayGrid extends ViewGroup {
             stretch=(far?-.18f*arc:.045f*arc)+.19f*Impact.stretch(t);
             opacity=far?1-.88f*arc:1;
             boolean covered=opacity>.56f&&Math.hypot(cx-x1,cy-y1)<margin*.88f;
-            cell.setTextColor(covered?MainActivity.WHITE:idle);
+            cell.setTextColor(covered?a.ACCENT:idle);
             boolean leaving=opacity>.56f&&Math.hypot(cx-x(numbers[old]),cy-y(numbers[old]))<margin*.88f;
-            numbers[old].setTextColor(leaving?MainActivity.WHITE:color(old));
+            numbers[old].setTextColor(leaving?a.ACCENT:color(old));
             invalidate();
         });
         travel.addListener(new AnimatorListenerAdapter(){
-            public void onAnimationEnd(Animator anim){travel=null;numbers[old].setTextColor(color(old));cell.setTextColor(MainActivity.WHITE);}
+            public void onAnimationEnd(Animator anim){travel=null;numbers[old].setTextColor(color(old));cell.setTextColor(a.ACCENT);}
         });
         travel.start();
     }
     protected void onDraw(Canvas canvas){
         super.onDraw(canvas);
         float radius=Math.min(row*.465f,getWidth()/15f);
-        float corner=radius*.82f;
         float border=Math.max(1,a.dp(.7f))*.5f;
         float extent=radius+border;
         float sx=Math.min(1+stretch,Math.min(cx,getWidth()-cx)/extent);
         float sy=Math.min(1-Math.abs(stretch)*.55f,Math.min(cy-head,getHeight()-cy)/extent);
         canvas.save();canvas.translate(cx,cy);canvas.scale(Math.max(0,sx),Math.max(0,sy));
-        bounds.set(-radius,-radius,radius,radius);
-        paint.setStyle(Paint.Style.FILL);paint.setShader(glass);paint.setAlpha((int)(255*opacity));
-        canvas.drawRoundRect(bounds,corner,corner,paint);
-        paint.setShader(null);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1,a.dp(.7f)));
-        paint.setColor(0x4cffffff);paint.setAlpha((int)(76*opacity));
-        canvas.drawRoundRect(bounds,corner,corner,paint);canvas.restore();
-        paint.setStyle(Paint.Style.FILL);
+        int size=Math.round(radius);
+        glass.setBounds(-size,-size,size,size);glass.setAlpha(Math.round(opacity*255));
+        glass.draw(canvas);canvas.restore();
+        paint.setColor(a.ACCENT);
         for(LocalDate d:marked){
             TextView v=numbers[d.getDayOfMonth()];
             if(v==null)continue;
-            paint.setColor(d.equals(value)&&Math.abs(cx-x(v))<radius*.6f&&Math.abs(cy-y(v))<radius*.6f?MainActivity.WHITE:a.ACCENT);
             canvas.drawCircle(x(v),y(v)+Math.min(a.dp(14),radius*.76f),a.dp(2),paint);
         }
     }

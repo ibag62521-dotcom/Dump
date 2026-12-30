@@ -2,7 +2,6 @@ package app.isol.dump;
 
 import android.animation.*;
 import android.graphics.*;
-import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 import android.widget.*;
 import java.util.function.*;
@@ -47,19 +46,16 @@ final class AlertControls {
     }
 
     static void modes(MainActivity a,LinearLayout parent,int selected,IntConsumer change){
-        LinearLayout tiles=a.box(true);
+        LinearLayout tiles=a.box(true);tiles.setBackground(a.lens(24,false));a.pad(tiles,4,4);
         tiles.setContentDescription("알림 표시 방식");
         String[] icons={"조용히","알림 설정","팝업","전체 화면"};
         for(int n=0;n<4;n++){
             final int mode=n;
             boolean on=selected==mode;
-            if(n!=0)tiles.addView(new Space(a),a.lp(a.dp(8),1));
+            if(n!=0)tiles.addView(new Space(a),a.lp(a.dp(2),1));
             LinearLayout tile=a.box(false);tile.setGravity(Gravity.CENTER);
             tile.setMinimumHeight(a.dp(80));a.pad(tile,2,8);
-            GradientDrawable bg=a.round(on?Palette.alpha(a.ACCENT,a.dark?53:29):
-                a.dark?0x14ffffff:0xb8ffffff,19);
-            if(on)bg.setStroke(a.dp(1),Palette.alpha(a.ACCENT,111));
-            tile.setBackground(bg);tile.setSelected(on);
+            tile.setBackground(on?a.selectedGlass(21):null);tile.setSelected(on);
             int color=on?a.ACCENT:a.INK;
             tile.addView(new Art.Symbol(a,icons[n],color),a.lp(a.dp(30),a.dp(30)));
             a.gap(tile,7);

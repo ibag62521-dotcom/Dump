@@ -80,7 +80,7 @@ final class BatchReview {
                 clock=a.action(p.displayTime(),a.ACCENT,()->GlassPrompt.time(a,LocalTime.parse(item.time),this::setTime));
                 clock.setGravity(Gravity.CENTER_VERTICAL);a.pad(clock,5,6);
                 line.addView(clock,a.flex());
-                LinearLayout track=a.box(true);a.pad(track,3,3);track.setBackground(a.round(a.PALE,24));
+                LinearLayout track=a.box(true);a.pad(track,3,3);track.setBackground(a.track());
                 for(int half=0;half<2;half++){
                     int h=half;
                     periods[h]=a.action(h==0?"오전":"오후",a.MUTED,()->{
@@ -107,8 +107,8 @@ final class BatchReview {
             if(!ambiguous)clock.setText(item.time);
             for(int i=0;i<2;i++){
                 boolean on=!ambiguous&&i==half;
-                periods[i].setSelected(on);periods[i].setTextColor(on?WHITE:a.MUTED);
-                periods[i].setBackground(a.round(on?a.FILL:0,22));
+                periods[i].setSelected(on);periods[i].setTextColor(on?a.ACCENT:a.MUTED);
+                periods[i].setBackground(on?a.selectedGlass(22):null);
             }
             alarm.setText("알림  ·  "+Alerts.rule(a,item.rule).summary());
         }

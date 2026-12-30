@@ -88,7 +88,7 @@ final class MultiSelect {
                 int inset=a.dp(3);
                 int left=row.getPaddingLeft(),top=row.getPaddingTop();
                 int right=row.getPaddingRight(),bottom=row.getPaddingBottom();
-                highlight=new InsetDrawable(a.round(Palette.alpha(a.ACCENT,23),16),0,inset,0,inset);
+                highlight=new InsetDrawable(a.selectedGlass(16),0,inset,0,inset);
                 highlight.setAlpha(0);
                 row.setBackground(highlight);
                 // InsetDrawable supplies padding of its own. Keep the text and touch target fixed.
@@ -112,7 +112,7 @@ final class MultiSelect {
             slot.getChildAt(0).setVisibility(View.INVISIBLE);slot.setBackground(null);
             slot.setContentDescription(null);slot.setClickable(false);slot.setLongClickable(false);
             marker=new FrameLayout(a);
-            marker.addView(new Art.Symbol(a,"완료",hero?a.FILL:WHITE),new FrameLayout.LayoutParams(a.dp(18),a.dp(18),Gravity.CENTER));
+            marker.addView(new Art.Symbol(a,"완료",hero?a.FILL:a.ACCENT),new FrameLayout.LayoutParams(a.dp(18),a.dp(18),Gravity.CENTER));
             int size=a.dp(hero?30:25);
             slot.addView(marker,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
             paint(false);
@@ -126,7 +126,7 @@ final class MultiSelect {
             int fg=hero?WHITE:a.ACCENT;
             GradientDrawable circle=a.round(on?(hero?WHITE:a.FILL):(hero?0x44000000:0),20);
             if(!on)circle.setStroke(a.dp(1.6f),fg);
-            marker.setBackground(circle);
+            marker.setBackground(on&&!hero?a.selectedGlass(20):circle);
             marker.getChildAt(0).setVisibility(on?View.VISIBLE:View.INVISIBLE);
             row.setSelected(on);
             highlight(on,animate);

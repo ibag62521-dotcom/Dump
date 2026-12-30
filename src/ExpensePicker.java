@@ -1,7 +1,6 @@
 package app.isol.dump;
 
 import android.animation.ValueAnimator;
-import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
@@ -96,14 +95,12 @@ final class ExpensePicker {
         if(preview.isLaidOut()&&ValueAnimator.areAnimatorsEnabled())a.enter(glyph,4);
         for(TextView t:new TextView[]{auto,manual}){
             boolean on=(t==auto)==automatic;
-            t.setSelected(on);t.setTextColor(on?WHITE:a.MUTED);t.setBackground(on?a.round(a.FILL,22):null);
+            t.setSelected(on);t.setTextColor(on?a.ACCENT:a.MUTED);t.setBackground(on?a.selectedGlass(22):null);
         }
         for(Map.Entry<ExpenseIcons,FrameLayout> e:tiles.entrySet()){
             FrameLayout tile=e.getValue();boolean on=e.getKey()==icon;
             tile.setSelected(on);tile.getChildAt(1).setVisibility(on?View.VISIBLE:View.INVISIBLE);
-            GradientDrawable bg=a.round(on?a.PALE:a.FIELD,15);
-            if(on)bg.setStroke(a.dp(1),a.ACCENT);
-            tile.setBackground(bg);
+            tile.setBackground(on?a.selectedGlass(15):a.round(a.FIELD,15));
         }
     }
 }

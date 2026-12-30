@@ -85,7 +85,8 @@ final class Appearance {
     private void refresh(boolean animate){
         boolean night=a.night(mode);
         int fill=color.solid(night);
-        pill.setBackground(a.round(fill,24));
+        pill.setBackground(new GlassSurface(a,24,true,color));
+        ((LensLabels)options).accent(color.accent(a.dark));
         for(int i=0;i<modes.length;i++){
             modes[i].setSelected(i==mode);
         }

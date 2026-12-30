@@ -32,6 +32,7 @@ probe blocked
 adb shell pm grant app.isol.dump android.permission.POST_NOTIFICATIONS
 probe restore
 probe modes
+probe glass
 adb shell input keyevent HOME
 probe locked
 adb shell input keyevent KEYCODE_SLEEP

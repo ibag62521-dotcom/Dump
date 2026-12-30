@@ -26,7 +26,7 @@ final class SpendSheet {
         LinearLayout top=a.box(true);
         top.addView(a.text("지출 모아보기",23,a.INK,true),a.flex());
         content.addView(top,a.lp(MATCH,WRAP));a.gap(content,12);
-        LinearLayout track=a.box(true);a.pad(track,3,3);track.setBackground(a.round(a.PALE,25));
+        LinearLayout track=a.box(true);a.pad(track,3,3);track.setBackground(a.track());
         for(int i=0;i<4;i++){
             final int index=i;
             TextView filter=filters[i]=a.action(PERIODS[i],a.MUTED,()->{period=index;render();});
@@ -48,8 +48,8 @@ final class SpendSheet {
         for(int i=0;i<filters.length;i++){
             boolean active=period==i;
             filters[i].setSelected(active);
-            filters[i].setTextColor(active?WHITE:a.MUTED);
-            filters[i].setBackground(active?a.round(a.FILL,22):null);
+            filters[i].setTextColor(active?a.ACCENT:a.MUTED);
+            filters[i].setBackground(active?a.selectedGlass(22):null);
         }
         LocalDate now=LocalDate.now();
         List<Item> expenses=a.db.read("type=?","day DESC,id DESC",Integer.toString(COST));

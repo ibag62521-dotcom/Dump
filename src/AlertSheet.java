@@ -59,7 +59,7 @@ final class AlertSheet {
         test.addView(new Art.Symbol(a,"알림 설정",a.ACCENT),a.lp(a.dp(22),a.dp(22)));
         test.addView(new Space(a),a.lp(a.dp(9),1));
         test.addView(a.text("테스트 알림 보내기",16,a.INK,true));
-        a.tap(test,this::preview);
+        test.setBackground(a.track());a.tap(test,this::preview);
         footer.addView(test,a.lp(MATCH,WRAP));
         testResult=a.text("",13,a.MUTED,false);testResult.setGravity(Gravity.CENTER);
         testResult.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -154,9 +154,9 @@ final class AlertSheet {
     void choices(String[] labels,int selected,IntConsumer fn){
         LinearLayout line=new LensLabels(a);
         FrameLayout base=new FrameLayout(a);
-        base.setBackground(a.round(a.dark?a.colors.tint(0x8c1f1015):a.colors.tint(0x94faddde),23));
+        base.setBackground(a.track());
         a.pad(base,3,3);base.setClipToOutline(true);
-        View pill=new View(a);pill.setBackground(a.round(a.FILL,21));
+        View pill=new View(a);pill.setBackground(a.selectedGlass(21));
         base.addView(pill,new FrameLayout.LayoutParams(1,1));
         base.addView(line,new FrameLayout.LayoutParams(MATCH,WRAP));
         boolean animate=labels[0].equals(moving);
@@ -213,7 +213,7 @@ final class AlertSheet {
                 r.repeat=option;picker.dialog.dismiss();draw();
             });
             name.setSelected(k==r.repeat);
-            if(k==r.repeat)name.setBackground(a.round(Palette.alpha(a.ACCENT,34),15));
+            if(k==r.repeat)name.setBackground(a.selectedGlass(15));
             group.addView(name,a.lp(MATCH,WRAP));
         }
         picker.dialog.show();

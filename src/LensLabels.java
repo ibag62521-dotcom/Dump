@@ -6,15 +6,16 @@ import android.view.*;
 import android.widget.LinearLayout;
 
 /** The content layer above a sliding selection. Only text actually covered by
- * the moving pill is white, even during interrupted cross-track transitions. */
+ * the moving pill uses the accent, even during interrupted cross-track transitions. */
 final class LensLabels extends LinearLayout {
     private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
     private View pill;
     private final OnLayoutChangeListener resized=(v,l,t,r,b,ol,ot,or,ob)->invalidate();
     LensLabels(MainActivity a){
         super(a);setOrientation(HORIZONTAL);setGravity(Gravity.CENTER_VERTICAL);
-        ink.setColor(Color.WHITE);ink.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
+        ink.setColor(a.ACCENT);ink.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
     }
+    void accent(int color){ink.setColor(color);invalidate();}
     protected void onAttachedToWindow(){
         super.onAttachedToWindow();
         pill=((ViewGroup)getParent()).getChildAt(0);pill.addOnLayoutChangeListener(resized);

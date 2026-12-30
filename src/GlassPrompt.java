@@ -75,7 +75,7 @@ final class GlassPrompt {
         }
         base.addView(labels,a.lp(MATCH,WRAP));
         FrameLayout track=new FrameLayout(a);
-        View band=new View(a);band.setBackground(a.round(a.PALE,13));
+        View band=new View(a);band.setBackground(a.selectedGlass(16));
         track.addView(band,new FrameLayout.LayoutParams(MATCH,a.dp(48),Gravity.CENTER));
         LinearLayout row=a.box(true);
         for(WheelPicker wheel:columns)row.addView(wheel,new LinearLayout.LayoutParams(0,MATCH,1));

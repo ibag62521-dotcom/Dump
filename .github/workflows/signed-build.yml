@@ -1,4 +1,4 @@
-# Candidate build: 1.9.5 (screen-aware reminder delivery)
+# Candidate build: 1.9.6 (live glass dock and shared selection lenses)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:
