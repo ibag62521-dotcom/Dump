@@ -50,6 +50,18 @@ final class GlassOpticsTest {
         }
         System.out.println("Glass: clear rim, diffused label area, dark and light passed");
     }
+    static void classicTransparency(){
+        int[][] original={{161,112,154},{183,144,179},{203,151,141},{205,149,165}};
+        for(int i=0;i<original.length;i++)for(int j=0;j<3;j++){
+            int alpha=GlassOptics.classicAlpha((i&1)!=0,i>=2,j);
+            assert alpha==Math.round(original[i][j]*.88f);
+        }
+        for(boolean night:new boolean[]{false,true}){
+            int input=0xff90705c,output=GlassOptics.adapt(input,night);
+            for(int shift:new int[]{0,8,16})assert Math.abs(((input>>shift)&255)-((output>>shift)&255))<=32;
+        }
+        System.out.println("Glass: 1.9.6 gradient with 12% less opacity and a restrained backdrop tint passed");
+    }
     static void liftedLens(){
         int w=210,h=82;
         int[] ramp=new int[w*h];
@@ -72,7 +84,9 @@ final class GlassOpticsTest {
         }
         int rest=GlassOptics.selectionRay(10,20,w,h,0,0,60,40);
         int held=GlassOptics.selectionRay(10,20,w,h,0,0,60,40,1);
-        assert (held>>>12)>(rest>>>12);
+        // Compare horizontal subpixel positions, not packed row-major indices.
+        // A small vertical change across the pixel boundary can lower the latter.
+        assert ((held>>>12)%w)*64+(held&63)>((rest>>>12)%w)*64+(rest&63);
         assert GlassOptics.selectionRay(10,20,w,h,0,0,60,40,Impact.contact(1,false,1))==rest;
         System.out.println("Glass: magnification, blend endpoints and exact restoration passed");
     }
@@ -133,6 +147,7 @@ final class GlassOpticsTest {
                 }
             }
         }
+        classicTransparency();
         splitGlass();
         diffusion();
         liftedLens();

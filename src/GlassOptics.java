@@ -5,7 +5,7 @@ final class GlassOptics {
     private GlassOptics(){}
 
     static int outerRay(int x,int y,int w,int h,float left,float top,float right,float bottom){
-        return ray(x,y,w,h,left,top,right,bottom,6.25f,.92f,0);
+        return ray(x,y,w,h,left,top,right,bottom,6f,.68f,0);
     }
     static int selectionRay(int x,int y,int w,int h,float left,float top,float right,float bottom){
         return selectionRay(x,y,w,h,left,top,right,bottom,0);
@@ -13,7 +13,7 @@ final class GlassOptics {
     static int selectionRay(int x,int y,int w,int h,float left,float top,float right,float bottom,float lift){
         // Resting tint is almost flat. On contact the shoulder widens and
         // the center magnifies, without sampling icons or text drawn above it.
-        return ray(x,y,w,h,left,top,right,bottom,2.5f+4*lift,.32f+.72f*lift,.018f+.127f*lift);
+        return ray(x,y,w,h,left,top,right,bottom,4f+.5f*lift,.62f+.10f*lift,.008f+.065f*lift);
     }
     static int reveal(int soft,int clear,float lift){
         return blend(soft,clear,Math.round(64*lift));
@@ -76,8 +76,14 @@ final class GlassOptics {
     // Preserve nearby colors while compressing local luminance under the ink.
     static int adapt(int rgb,boolean night){
         int luma=(54*((rgb>>16)&255)+183*((rgb>>8)&255)+19*(rgb&255))>>8;
-        if(night)return blend(rgb,0xff100e15,Math.min(49,3+luma*46/255));
-        return blend(rgb,0xffffffff,Math.min(40,1+(255-luma)*41/255));
+        if(night)return blend(rgb,0xff100e15,Math.min(12,1+luma*11/255));
+        return blend(rgb,0xffffffff,Math.min(10,1+(255-luma)*9/255));
+    }
+    // The 1.9.6 stops, with only the opacity reduced by twelve percent.
+    static int classicAlpha(boolean night,boolean selected,int stop){
+        int alpha=selected?(night?new int[]{205,149,165}[stop]:new int[]{203,151,141}[stop])
+            :(night?new int[]{183,144,179}[stop]:new int[]{161,112,154}[stop]);
+        return Math.round(alpha*.88f);
     }
     static int tabOffset(int width,int span,int index){
         return Math.round((width-span)*index/3f);

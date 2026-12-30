@@ -9,7 +9,7 @@ import android.view.animation.LinearInterpolator;
 /** Content stays matte. A single outer shell carries the resting tint.
  * Pressing a control raises a temporary lens, with ink drawn above it. */
 final class GlassSurface extends Drawable {
-    private enum Kind { CONTROL, SELECTION, PREVIEW, SHEET, CARD, TINT }
+    private enum Kind { CONTROL, SELECTION, DATE, PREVIEW, SHEET, CARD, TINT }
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.DITHER_FLAG);
     private final RectF rect=new RectF();
     private final Matrix light=new Matrix();
@@ -17,7 +17,7 @@ final class GlassSurface extends Drawable {
     private final boolean night;
     private final float corner,edge;
     private final int top,middle,bottom;
-    private int opacity=255;
+    private int opacity=255,classicTint;
     private Shader body,rim,reflection,glint;
     private float shift,arc,pressure,focus;
     private boolean pressed;
@@ -29,14 +29,20 @@ final class GlassSurface extends Drawable {
     }
     GlassSurface(MainActivity a,float radius,boolean selected,Palette palette){
         this(a,radius,a.dark,selected?Kind.SELECTION:Kind.CONTROL,
-            selected?(a.dark?0x24ffffff:0x1a161220):(a.dark?0x58282730:0x4cffffff),
-            selected?Palette.alpha(Palette.blend(a.dark?Color.WHITE:0xff17151d,palette.accent(a.dark),.08f),a.dark?36:28):(a.dark?0x301c1a22:0x24ffffff),
-            selected?(a.dark?0x26ffffff:0x1f19131f):(a.dark?0x481d1b22:0x3dffffff));
+            classicColor(a.dark,selected,palette,0),
+            classicColor(a.dark,selected,palette,1),
+            classicColor(a.dark,selected,palette,2));
+        classicTint=a.dark?palette.dark:palette.bright;
+    }
+    private static int classicColor(boolean night,boolean selected,Palette palette,int stop){
+        int base=night?0xff201f26:Color.WHITE,tint=night?palette.dark:palette.bright;
+        int mix=Palette.blend(base,tint,selected?(night?.19f:.22f):.035f);
+        return Palette.alpha(mix,GlassOptics.classicAlpha(night,selected,stop));
     }
     private GlassSurface(Context host,float radius,boolean dark,Kind role,int start,int mid,int end){
         float density=host.getResources().getDisplayMetrics().density;
         corner=radius*density;
-        edge=Math.max(1,density*(role==Kind.TINT?.75f:1.05f));
+        edge=Math.max(1,density*(role==Kind.SELECTION?.88f:role==Kind.CONTROL?.66f:role==Kind.TINT?.75f:1.05f));
         kind=role;night=dark;top=start;middle=mid;bottom=end;
     }
     static GlassSurface preview(MainActivity a){
@@ -44,7 +50,7 @@ final class GlassSurface extends Drawable {
     }
     static GlassSurface date(MainActivity a){
         int tint=Palette.alpha(a.ACCENT,a.dark?43:24);
-        return new GlassSurface(a,24,a.dark,Kind.SELECTION,tint,tint,tint);
+        return new GlassSurface(a,24,a.dark,Kind.DATE,tint,tint,tint);
     }
     static GlassSurface sheet(MainActivity a,float radius){
         return new GlassSurface(a,radius,a.dark,Kind.SHEET,
@@ -53,7 +59,7 @@ final class GlassSurface extends Drawable {
             a.colors.tint(a.dark?0xda211f25:0xdbfffdfd));
     }
     static GlassSurface card(MainActivity a,float radius){
-        int color=a.dark?a.colors.tint(0xff2b252c):Color.WHITE;
+        int color=a.dark?a.colors.tint(0x4a523f46):0xb6ffffff;
         return new GlassSurface(a,radius,a.dark,Kind.CARD,color,color,color);
     }
     static GlassSurface tinted(Context host,float radius,boolean dark,int color){
@@ -62,12 +68,26 @@ final class GlassSurface extends Drawable {
         int end=Palette.alpha(Palette.blend(color,Color.BLACK,.016f),alpha);
         return new GlassSurface(host,radius,dark,Kind.TINT,start,color,end);
     }
-    private boolean lens(){return kind==Kind.SELECTION||kind==Kind.PREVIEW;}
+    private boolean lens(){return kind==Kind.SELECTION||kind==Kind.DATE||kind==Kind.PREVIEW;}
+    private boolean classic(){return kind==Kind.SELECTION||kind==Kind.CONTROL;}
     @Override protected void onBoundsChange(Rect b){
         if(b.isEmpty())return;
         arc=Math.min(corner,Math.min(b.width(),b.height())*.5f);
         if(kind==Kind.CARD)return;
         body=new LinearGradient(0,b.top,0,b.bottom,new int[]{top,middle,bottom},null,Shader.TileMode.CLAMP);
+        if(classic()){
+            boolean active=kind==Kind.SELECTION;
+            int bright=night?(active?0xbcffffff:0x62ffffff):0xfcffffff;
+            int dim=night?0x2affffff:0x59695760;
+            rim=new LinearGradient(b.left,b.top,b.right,b.bottom,
+                new int[]{bright,night?0x32ffffff:0x94ffffff,dim,bright},
+                new float[]{0,.33f,.71f,1},Shader.TileMode.CLAMP);
+            int tint=classicTint;
+            reflection=new LinearGradient(0,b.top,0,b.bottom,
+                new int[]{bright,0x00ffffff,0x00ffffff,Palette.alpha(tint,active?168:73)},
+                new float[]{0,.22f,.75f,1},Shader.TileMode.CLAMP);
+            positionLight();return;
+        }
         int bright=night?0xaeffffff:0xffffffff;
         int shade=night?0x14ffffff:0x29191122;
         int soft=night?0x42ffffff:0x98ffffff;
@@ -148,10 +168,24 @@ final class GlassSurface extends Drawable {
         if(getBounds().isEmpty()||opacity==0)return;
         rect.set(getBounds());
         if(kind==Kind.CARD){
-            paint.setColor(Palette.alpha(middle,opacity));
+            paint.setStyle(Paint.Style.FILL);paint.setShader(null);
+            paint.setColor(Palette.alpha(middle,Math.round(Color.alpha(middle)*opacity/255f)));
             c.drawRoundRect(rect,arc,arc,paint);return;
         }
         float depth=lift();
+        if(classic()){
+            // Reuse the old glass skin rather than the high-swelling 1.10.0 lens.
+            boolean active=kind==Kind.SELECTION;
+            rect.inset(edge*.5f,edge*.5f);
+            fill(c,body,1-depth*.08f);
+            paint.setStyle(Paint.Style.STROKE);paint.setShader(rim);paint.setStrokeWidth(edge);
+            paint.setAlpha(opacity);c.drawRoundRect(rect,arc,arc,paint);
+            rect.inset(edge,edge);
+            paint.setStrokeWidth(edge*1.28f);paint.setShader(reflection);
+            paint.setAlpha(opacity*(active?83:48)/100);
+            c.drawRoundRect(rect,Math.max(0,arc-edge),Math.max(0,arc-edge),paint);
+            return;
+        }
         if(kind==Kind.PREVIEW&&depth==0)return;
         float thinning=lens()?.86f:kind==Kind.CONTROL?.42f:kind==Kind.SHEET?.10f:.18f;
         fill(c,body,1-depth*thinning);

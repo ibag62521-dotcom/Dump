@@ -1,4 +1,4 @@
-# Candidate build: 1.10.0 (adaptive controls and touch lenses)
+# Candidate build: 1.10.1 (classic translucent glass)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

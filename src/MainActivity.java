@@ -264,9 +264,9 @@ public class MainActivity extends Activity {
         int width=indicator.getWidth(),height=indicator.getHeight();
         int inset=nav.getPaddingLeft(),end=nav.getWidth()-width-2*inset;
         float x=indicator.getTranslationX();
-        float sx=baseScaleX+Impact.swell(width,inset,lift,.12f)-1;
+        float sx=baseScaleX+Impact.swell(width,inset,lift,.035f)-1;
         indicator.setScaleX(Impact.lensScale(x+inset,width,end+2*inset,sx));
-        indicator.setScaleY(baseScaleY+Impact.swell(height,nav.getPaddingTop(),lift,.155f)-1);
+        indicator.setScaleY(baseScaleY+Impact.swell(height,nav.getPaddingTop(),lift,.045f)-1);
         if(nav.getChildCount()>1)nav.getChildAt(1).invalidate();
         dock.invalidate();
     }

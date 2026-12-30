@@ -140,8 +140,8 @@ final class GlassDock extends LinearLayout {
         source.getPixels(color,0,w,0,0,w,h);
         Backdrop.pass(color,temp,w,h,1);
         Backdrop.pass(temp,sharp,h,w,1);
-        Backdrop.pass(sharp,temp,w,h,5);
-        Backdrop.pass(temp,color,h,w,4);
+        Backdrop.pass(sharp,temp,w,h,2);
+        Backdrop.pass(temp,color,h,w,2);
         for(int i=0;i<plate.length;i++)
             plate[i]=GlassOptics.sample(color,sharp,w,lookup[i],detail[i],a.dark);
         clearReady=false;
