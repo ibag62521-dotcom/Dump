@@ -1,4 +1,4 @@
-# Candidate build: 1.9.9 (adaptive glass and independent microphone)
+# Candidate build: 1.10.0 (adaptive controls and touch lenses)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

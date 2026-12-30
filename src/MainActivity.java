@@ -26,7 +26,8 @@ public class MainActivity extends Activity {
     static final Interpolator spring=Impact::spring;
     final DateTimeFormatter dateFmt=DateTimeFormatter.ofPattern("M월 d일 EEEE",Locale.KOREAN);
     Records db;
-    FrameLayout root,nav;
+    FrameLayout root;
+    GlassTabs nav;
     GlassDock dock;
     LinearLayout body,screen;
     ScrollView scroll;
@@ -65,8 +66,13 @@ public class MainActivity extends Activity {
             if(!a.isClickable()&&!a.isLongClickable())return false;
             int k=e.getActionMasked();
             if(k==0||k==1||k==3){
-                float f=k==0?.952f:1f;
-                a.animate().scaleX(f).scaleY(k==0?.922f:1f).setStartDelay(0).setDuration(k==0?84:390).setInterpolator(k==0?ease:spring).start();
+                if(a.getParent() instanceof LensLabels)return false;
+                boolean glass=a.getBackground() instanceof GlassSurface;
+                boolean dockControl=dock!=null&&dock.isEntryControl(a);
+                float sx=dockControl?1.025f:glass?1.008f:.952f;
+                float sy=dockControl?1.025f:glass?1.04f:.922f;
+                a.animate().scaleX(k==0?sx:1).scaleY(k==0?sy:1).setStartDelay(0)
+                    .setDuration(k==0?100:340).setInterpolator(k==0?ease:spring).start();
             }
             return false;
         });
@@ -120,6 +126,7 @@ public class MainActivity extends Activity {
     }
     LinearLayout group(LinearLayout parent){
         LinearLayout card=box(false);card.setBackground(surface(21));pad(card,8,3);
+        card.setElevation(dp(1));
         parent.addView(card,lp(MATCH,WRAP));return card;
     }
     void glass(View v,int r){
@@ -202,11 +209,12 @@ public class MainActivity extends Activity {
         quickPrompt.setSingleLine();quickPrompt.setEllipsize(TextUtils.TruncateAt.END);refreshPrompt();
         tap(quickPrompt,()->edit(null,draft));
         dock.addEntry(quickPrompt,icon("마이크",dockAccent(),28,this::voice));
-        nav=new GlassTabs(this);glass(nav,34);nav.setClipToOutline(true);pad(nav,6,6);
+        nav=new GlassTabs(this);glass(nav,34);nav.setClipToOutline(true);nav.setClipToPadding(false);pad(nav,6,6);
         nav.setClickable(true);nav.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         dock.addView(nav,lp(MATCH,dp(67)));
         nav.addOnLayoutChangeListener((v,l,t,r,b,a,c,d,e)->{if(r-l!=d-a)moveTab(false);});
         indicator=new View(this);indicator.setBackground(selectedGlass(30));
+        ((GlassSurface)indicator.getBackground()).onLift(this::shapeTab);
         nav.addView(indicator,new FrameLayout.LayoutParams(1,MATCH));
         drawTabs();render(false);
         if(state==null&&Widgets.OPEN.equals(getIntent().getAction()))Widgets.open(this,getIntent());
@@ -242,11 +250,23 @@ public class MainActivity extends Activity {
         if(view.getBackground() instanceof GlassSurface)
             ((GlassSurface)view.getBackground()).tilt(strength);
     }
-    private float lensLight;
+    private float lensLight,baseScaleX=1,baseScaleY=1;
     void positionTab(float x,float scaleX,float scaleY,float light){
         lensLight=light;
-        indicator.setTranslationX(x);indicator.setScaleX(scaleX);indicator.setScaleY(scaleY);
+        indicator.setTranslationX(x);baseScaleX=scaleX;baseScaleY=scaleY;
         tilt(indicator,light);tilt(nav,light*.48f);
+        shapeTab();
+    }
+    // Stretch for motion and growth from finger contact are independent. Keep
+    // the enlarged edges inside the bar even at the first and last stops.
+    private void shapeTab(){
+        float lift=((GlassSurface)indicator.getBackground()).lift();
+        int width=indicator.getWidth(),height=indicator.getHeight();
+        int inset=nav.getPaddingLeft(),end=nav.getWidth()-width-2*inset;
+        float x=indicator.getTranslationX();
+        float sx=baseScaleX+Impact.swell(width,inset,lift,.12f)-1;
+        indicator.setScaleX(Impact.lensScale(x+inset,width,end+2*inset,sx));
+        indicator.setScaleY(baseScaleY+Impact.swell(height,nav.getPaddingTop(),lift,.155f)-1);
         if(nav.getChildCount()>1)nav.getChildAt(1).invalidate();
         dock.invalidate();
     }
@@ -257,7 +277,7 @@ public class MainActivity extends Activity {
         if(indicator.getLayoutParams().width!=span){indicator.getLayoutParams().width=span;indicator.requestLayout();}
         if(glide!=null)glide.cancel();
         float from=indicator.getTranslationX(),target=GlassOptics.tabOffset(available,span,tab);
-        float initialX=indicator.getScaleX(),initialY=indicator.getScaleY(),initialLight=lensLight;
+        float initialX=baseScaleX,initialY=baseScaleY,initialLight=lensLight;
         if(!animate||!android.animation.ValueAnimator.areAnimatorsEnabled()
                 ||(Math.abs(from-target)<.5f&&initialX==1&&initialY==1)){
             positionTab(target,1,1,0);return;
@@ -293,7 +313,8 @@ public class MainActivity extends Activity {
             item.addView(icon,lp(dp(26),dp(26)));
             gap(item,2);item.addView(text(tabs[i],13,INK,true),lp(WRAP,WRAP));
             item.setSelected(i==tab);
-            tap(item,()->selectTab(k));
+            if(i!=tab)item.setBackground(GlassSurface.preview(this));
+            item.setOnClickListener(v->selectTab(k));
             l.addView(item,new LinearLayout.LayoutParams(0,MATCH,1));
         }
     }
@@ -454,7 +475,7 @@ public class MainActivity extends Activity {
         LocalDate monday=today.with(DayOfWeek.MONDAY);
         Set<LocalDate> dates=db.recordedDays(monday,monday.plusDays(7));
         FrameLayout weekTrack=new FrameLayout(this);
-        View lens=weekLens=new View(this);lens.setBackground(selectedGlass(23));
+        View lens=weekLens=new View(this);lens.setBackground(GlassSurface.date(this));
         FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(1,MATCH);
         params.setMargins(dp(3),0,dp(3),0);weekTrack.addView(lens,params);
         LinearLayout strip=new LensLabels(this);

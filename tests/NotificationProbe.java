@@ -5,6 +5,7 @@ import android.content.*;
 import android.os.*;
 import android.graphics.*;
 import android.view.View;
+import android.view.MotionEvent;
 import android.service.notification.StatusBarNotification;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
@@ -52,6 +53,23 @@ public final class NotificationProbe extends Instrumentation {
             check(w>0&&h>0&&dock.getBottom()==viewport,"dock must overlay the scroll area");
             check(a.indicator.getBackground() instanceof GlassSurface,"missing selection lens");
             check(a.indicator.getWidth()>0&&a.nav.getPaddingLeft()==a.dp(6),"tab inset");
+            // Finish only the material animator here to avoid timing assumptions
+            // about the emulator or the user animation scale.
+            GlassSurface lens=(GlassSurface)a.indicator.getBackground();
+            long now=SystemClock.uptimeMillis();
+            float tx=a.indicator.getX()+a.indicator.getWidth()*.5f,ty=a.nav.getHeight()*.5f;
+            for(int action:new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_CANCEL}){
+                MotionEvent event=MotionEvent.obtain(now,now,action,tx,ty,0);
+                a.nav.dispatchTouchEvent(event);event.recycle();
+                lens.jumpToCurrentState();
+                if(action==MotionEvent.ACTION_DOWN){
+                    check(lens.lift()==1&&a.indicator.getScaleY()>1,"no contact lift");
+                    float over=(a.indicator.getScaleX()-1)*a.indicator.getWidth()*.5f;
+                    check(a.indicator.getX()>=over,"lens crossed navigation edge");
+                }else{
+                    check(lens.lift()==0&&a.indicator.getScaleY()==1&&a.indicator.getScaleX()==1,"cancel did not restore lens");
+                }
+            }
             android.view.ViewGroup entry=(android.view.ViewGroup)dock.getChildAt(0);
             View field=entry.getChildAt(0),mic=entry.getChildAt(2);
             check(field.getBackground() instanceof GlassSurface&&mic.getBackground() instanceof GlassSurface,"split glass controls");

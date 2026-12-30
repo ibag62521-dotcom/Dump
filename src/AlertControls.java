@@ -19,7 +19,7 @@ final class AlertControls {
         private ValueAnimator slide;
 
         Toggle(MainActivity a,String label,boolean initial,Consumer<Boolean> change){
-            super(a);host=a;thumb=GlassSurface.tinted(a,15,false,WHITE);
+            super(a);host=a;thumb=GlassSurface.tinted(a,15,false,WHITE);thumb.onLift(this::invalidate);
             setWillNotDraw(false);setButtonDrawable(null);setBackground(null);setPadding(0,0,0,0);
             setContentDescription(label);setFocusable(true);setClickable(true);
             setChecked(initial);position=initial?1:0;
@@ -35,6 +35,10 @@ final class AlertControls {
                 change.accept(on);
             });
         }
+        @Override protected void drawableStateChanged(){
+            super.drawableStateChanged();
+            if(thumb!=null)thumb.contact(isPressed());
+        }
         @Override public CharSequence getAccessibilityClassName(){return Switch.class.getName();}
         @Override protected void onDraw(Canvas canvas){
             float x=getWidth()*.5f,y=getHeight()*.5f,w=host.dp(23),h=host.dp(13);
@@ -43,7 +47,7 @@ final class AlertControls {
             canvas.drawRoundRect(x-w,y-h,x+w,y+h,h,h,paint);
             int radius=Math.round(h)-host.dp(2);
             int center=Math.round(x+(position*2-1)*(w-h));
-            int extend=Math.round(host.dp(2)*(isPressed()?1:4*position*(1-position)));
+            int extend=Math.round(host.dp(2)*Math.max(thumb.lift(),4*position*(1-position)));
             int left=Math.max(Math.round(x-w)+host.dp(2),center-radius-extend);
             int right=Math.min(Math.round(x+w)-host.dp(2),center+radius+extend);
             int top=Math.round(y)-radius,bottom=top+2*radius;

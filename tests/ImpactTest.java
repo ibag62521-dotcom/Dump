@@ -1,6 +1,38 @@
 package app.isol.dump;
 final class ImpactTest {
+    static void pressure(){
+        for(int step=0;step<=100;step++){
+            float start=step/100f;
+            for(boolean down:new boolean[]{false,true}){
+                assert Impact.contact(start,down,0)==start;
+                assert Impact.contact(start,down,1)==(down?1:0);
+                float peak=0;
+                for(int i=0;i<=200;i++){
+                    float v=Impact.contact(start,down,i/200f);
+                    assert v>=0&&v<=1;
+                    peak=Math.max(v,peak);
+                }
+                assert peak>.47f;
+            }
+        }
+        for(int width:new int[]{148,240,288,324,376,588})for(int inset:new int[]{3,6,10}){
+            float span=Math.round((width-2*inset)/4f),end=width-span-2*inset;
+            for(int i=0;i<=100;i++)for(int k=0;k<=100;k++){
+                float x=end*i/100f,lift=k/100f;
+                float base=Impact.lensScale(x,span,end,1+.105f*lift);
+                float desired=base+Impact.swell(span,inset,lift,.12f)-1;
+                float sx=Impact.lensScale(x+inset,span,end+2*inset,desired);
+                float edge=span*(sx-1)*.5f;
+                assert edge<=x+inset+.001f&&edge<=end-x+inset+.001f;
+                assert Impact.swell(55,inset,lift,.155f)*55<=55+2*inset;
+                if(k==0)assert sx==1;
+                if(k==100)assert sx>1;
+            }
+        }
+        System.out.println("Touch: quick taps, interrupted holds, release and edge limits passed");
+    }
     public static void main(String[] args){
+        pressure();
         assert Impact.dismissDrag(0,431,573,310,79,2231);
         assert !Impact.dismissDrag(0,110,420,310,79,2231);
         assert !Impact.dismissDrag(0,0,0,310,79,2231);

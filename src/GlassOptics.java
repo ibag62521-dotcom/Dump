@@ -8,8 +8,15 @@ final class GlassOptics {
         return ray(x,y,w,h,left,top,right,bottom,6.25f,.92f,0);
     }
     static int selectionRay(int x,int y,int w,int h,float left,float top,float right,float bottom){
-        // A shallow lens preserves continuity through the neutral selected area.
-        return ray(x,y,w,h,left,top,right,bottom,3.7f,.49f,.047f);
+        return selectionRay(x,y,w,h,left,top,right,bottom,0);
+    }
+    static int selectionRay(int x,int y,int w,int h,float left,float top,float right,float bottom,float lift){
+        // Resting tint is almost flat. On contact the shoulder widens and
+        // the center magnifies, without sampling icons or text drawn above it.
+        return ray(x,y,w,h,left,top,right,bottom,2.5f+4*lift,.32f+.72f*lift,.018f+.127f*lift);
+    }
+    static int reveal(int soft,int clear,float lift){
+        return blend(soft,clear,Math.round(64*lift));
     }
 
     // The lip preserves fine detail, while the center diffuses the scene

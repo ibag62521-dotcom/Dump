@@ -50,6 +50,32 @@ final class GlassOpticsTest {
         }
         System.out.println("Glass: clear rim, diffused label area, dark and light passed");
     }
+    static void liftedLens(){
+        int w=210,h=82;
+        int[] ramp=new int[w*h];
+        for(int i=0;i<ramp.length;i++)ramp[i]=0xff000000|((i%w)<<16)|((i/w)<<8);
+        int soft=0xffac74c0,clear=0xff332510;
+        assert GlassOptics.reveal(soft,clear,0)==soft;
+        assert GlassOptics.reveal(soft,clear,1)==clear;
+        for(int k=0;k<=50;k++){
+            float lift=k/50f;
+            int mixed=GlassOptics.reveal(soft,clear,lift);
+            assert (mixed&255)>=16&&(mixed&255)<=192;
+            float width=55+lift*8;
+            float left=(w-width)*lift;
+            for(int y=40;y<h;y++)for(int x=0;x<w;x++){
+                int ray=GlassOptics.selectionRay(x,y,w,h,left,41,left+width,82,lift);
+                int pixel=GlassOptics.read(ramp,w,ray);
+                if(x+.5f<left||x+.5f>left+width||y==40)assert pixel==ramp[y*w+x];
+                assert (pixel&0xff0000ff)==0xff000000;
+            }
+        }
+        int rest=GlassOptics.selectionRay(10,20,w,h,0,0,60,40);
+        int held=GlassOptics.selectionRay(10,20,w,h,0,0,60,40,1);
+        assert (held>>>12)>(rest>>>12);
+        assert GlassOptics.selectionRay(10,20,w,h,0,0,60,40,Impact.contact(1,false,1))==rest;
+        System.out.println("Glass: magnification, blend endpoints and exact restoration passed");
+    }
     static void layers(){
         int w=376,h=86;
         int[] ramp=new int[w*h];
@@ -109,6 +135,7 @@ final class GlassOpticsTest {
         }
         splitGlass();
         diffusion();
+        liftedLens();
         layers();
         int count=0;
         for(int w:new int[]{150,196,230,376})for(int h:new int[]{80,98,120}){

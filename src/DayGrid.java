@@ -25,7 +25,7 @@ final class DayGrid extends ViewGroup {
     private ValueAnimator travel;
     private final GlassSurface glass;
     DayGrid(MainActivity host,LocalDate day,boolean small,Set<LocalDate> markedDays,Consumer<LocalDate> listener){
-        super(host);a=host;glass=a.selectedGlass(24);compact=small;marked=markedDays;onPick=listener;
+        super(host);a=host;glass=GlassSurface.date(a);glass.onLift(this::invalidate);compact=small;marked=markedDays;onPick=listener;
         head=a.dp(small?26:28);row=a.dp(small?38:44);
         setWillNotDraw(false);
         month(day);
@@ -83,7 +83,18 @@ final class DayGrid extends ViewGroup {
         if(value!=null)for(int n=1;n<=count;n++)
             if(numbers[n]!=null)numbers[n].setTextColor(n==value.getDayOfMonth()?a.ACCENT:color(n));
     }
-    protected void onDetachedFromWindow(){stop();super.onDetachedFromWindow();}
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        int action=e.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN&&Math.hypot(cx-e.getX(),cy-e.getY())<row*.5f)
+            glass.contact(true);
+        boolean handled=super.dispatchTouchEvent(e);
+        if(!handled||action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_UP
+                ||action==MotionEvent.ACTION_POINTER_DOWN)glass.contact(false);
+        return handled;
+    }
+    protected void onDetachedFromWindow(){
+        glass.contact(false);glass.jumpToCurrentState();stop();super.onDetachedFromWindow();
+    }
     void select(LocalDate target){
         if(target.equals(value))return;
         if(!YearMonth.from(value).equals(YearMonth.from(target))){
@@ -144,6 +155,7 @@ final class DayGrid extends ViewGroup {
         canvas.save();canvas.translate(cx,cy);canvas.scale(Math.max(0,sx),Math.max(0,sy));
         int size=Math.round(radius);
         glass.setBounds(-size,-size,size,size);glass.setAlpha(Math.round(opacity*255));
+        glass.tilt(stretch*3);
         glass.draw(canvas);canvas.restore();
         paint.setColor(a.ACCENT);
         for(LocalDate d:marked){

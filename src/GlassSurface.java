@@ -1,13 +1,15 @@
 package app.isol.dump;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.*;
 import android.graphics.drawable.Drawable;
+import android.view.animation.LinearInterpolator;
 
-/** The outer shell catches light. The selected region shares that shell and
- * has only a moving tint. Text and icons always sit above the material. */
+/** Content stays matte. A single outer shell carries the resting tint.
+ * Pressing a control raises a temporary lens, with ink drawn above it. */
 final class GlassSurface extends Drawable {
-    private enum Kind { CONTROL, SELECTION, SHEET, CARD, TINT }
+    private enum Kind { CONTROL, SELECTION, PREVIEW, SHEET, CARD, TINT }
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.DITHER_FLAG);
     private final RectF rect=new RectF();
     private final Matrix light=new Matrix();
@@ -16,74 +18,109 @@ final class GlassSurface extends Drawable {
     private final float corner,edge;
     private final int top,middle,bottom;
     private int opacity=255;
-    private Shader body,rim,reflection;
-    private float shift,arc;
+    private Shader body,rim,reflection,glint;
+    private float shift,arc,pressure,focus;
     private boolean pressed;
+    private ValueAnimator anim;
+    private Runnable onLift;
 
     GlassSurface(MainActivity a,float radius,boolean selected){
         this(a,radius,selected,a.colors);
     }
     GlassSurface(MainActivity a,float radius,boolean selected,Palette palette){
         this(a,radius,a.dark,selected?Kind.SELECTION:Kind.CONTROL,
-            selected?(a.dark?0x30ffffff:0x15161220):(a.dark?0x66282730:0x68ffffff),
-            selected?Palette.alpha(Palette.blend(a.dark?Color.WHITE:0xff17151d,palette.accent(a.dark),.10f),a.dark?33:29):(a.dark?0x361c1a22:0x28ffffff),
-            selected?(a.dark?0x26ffffff:0x2319131f):(a.dark?0x531d1b22:0x42ffffff));
+            selected?(a.dark?0x24ffffff:0x1a161220):(a.dark?0x58282730:0x4cffffff),
+            selected?Palette.alpha(Palette.blend(a.dark?Color.WHITE:0xff17151d,palette.accent(a.dark),.08f),a.dark?36:28):(a.dark?0x301c1a22:0x24ffffff),
+            selected?(a.dark?0x26ffffff:0x1f19131f):(a.dark?0x481d1b22:0x3dffffff));
     }
     private GlassSurface(Context host,float radius,boolean dark,Kind role,int start,int mid,int end){
         float density=host.getResources().getDisplayMetrics().density;
         corner=radius*density;
-        edge=Math.max(1,density*(role==Kind.CARD?.58f:role==Kind.TINT?.72f:1.03f));
+        edge=Math.max(1,density*(role==Kind.TINT?.75f:1.05f));
         kind=role;night=dark;top=start;middle=mid;bottom=end;
+    }
+    static GlassSurface preview(MainActivity a){
+        return new GlassSurface(a,30,a.dark,Kind.PREVIEW,0,0,0);
+    }
+    static GlassSurface date(MainActivity a){
+        int tint=Palette.alpha(a.ACCENT,a.dark?43:24);
+        return new GlassSurface(a,24,a.dark,Kind.SELECTION,tint,tint,tint);
     }
     static GlassSurface sheet(MainActivity a,float radius){
         return new GlassSurface(a,radius,a.dark,Kind.SHEET,
             a.colors.tint(a.dark?0xe739343d:0xecfffdfd),
-            a.colors.tint(a.dark?0xd427242b:0xcefffafb),
+            a.colors.tint(a.dark?0xcf27242b:0xc9fffafa),
             a.colors.tint(a.dark?0xda211f25:0xdbfffdfd));
     }
     static GlassSurface card(MainActivity a,float radius){
-        return new GlassSurface(a,radius,a.dark,Kind.CARD,
-            a.dark?a.colors.tint(0x734f444b):0xcaffffff,
-            a.dark?a.colors.tint(0x61483e46):0x96ffffff,
-            a.dark?a.colors.tint(0x66443840):0xafffffff);
+        int color=a.dark?a.colors.tint(0xff2b252c):Color.WHITE;
+        return new GlassSurface(a,radius,a.dark,Kind.CARD,color,color,color);
     }
     static GlassSurface tinted(Context host,float radius,boolean dark,int color){
         int alpha=Color.alpha(color);
-        int start=Palette.alpha(Palette.blend(color,Color.WHITE,alpha==255?.085f:.055f),alpha);
-        int end=Palette.alpha(Palette.blend(color,Color.BLACK,.026f),alpha);
+        int start=Palette.alpha(Palette.blend(color,Color.WHITE,alpha==255?.055f:.025f),alpha);
+        int end=Palette.alpha(Palette.blend(color,Color.BLACK,.016f),alpha);
         return new GlassSurface(host,radius,dark,Kind.TINT,start,color,end);
     }
+    private boolean lens(){return kind==Kind.SELECTION||kind==Kind.PREVIEW;}
     @Override protected void onBoundsChange(Rect b){
         if(b.isEmpty())return;
         arc=Math.min(corner,Math.min(b.width(),b.height())*.5f);
+        if(kind==Kind.CARD)return;
         body=new LinearGradient(0,b.top,0,b.bottom,new int[]{top,middle,bottom},null,Shader.TileMode.CLAMP);
-        if(kind!=Kind.SELECTION){
-            // A broad bright arc faces the light, with a shorter return on
-            // the opposite corner. Leave the sides of long bars quieter.
-            int bright=night?0x89ffffff:0xfcffffff;
-            int shade=night?0x14ffffff:0x31191122;
-            int soft=night?0x42ffffff:0xb4ffffff;
-            rim=new LinearGradient(b.left,b.top,b.right,b.bottom,
-                new int[]{bright,soft,shade,soft,bright},
-                new float[]{0,.24f,.63f,.90f,1},Shader.TileMode.CLAMP);
-        }
-        if(kind!=Kind.CARD){
-            int shine=night?0x39ffffff:0x88ffffff;
-            if(kind==Kind.TINT)shine=0x30ffffff;
-            if(kind==Kind.SELECTION)shine=night?0x19ffffff:0x28ffffff;
-            float band=Math.min(.32f,Math.max(.012f,arc*.46f/b.height()));
-            reflection=new LinearGradient(0,b.top,0,b.bottom,
-                new int[]{shine,0x00ffffff,0x00ffffff,Palette.alpha(shine,Color.alpha(shine)/2)},
-                new float[]{0,band,1-band*.62f,1},Shader.TileMode.CLAMP);
-        }
+        int bright=night?0xaeffffff:0xffffffff;
+        int shade=night?0x14ffffff:0x29191122;
+        int soft=night?0x42ffffff:0x98ffffff;
+        rim=new LinearGradient(b.left,b.top,b.right,b.bottom,
+            new int[]{bright,soft,shade,soft,bright},new float[]{0,.24f,.60f,.86f,1},Shader.TileMode.CLAMP);
+        int shine=night?0x44ffffff:0xafffffff;
+        float band=Math.min(.32f,Math.max(.012f,arc*.44f/b.height()));
+        reflection=new LinearGradient(0,b.top,0,b.bottom,
+            new int[]{shine,0x00ffffff,0x00ffffff,Palette.alpha(shine,Color.alpha(shine)*2/3)},
+            new float[]{0,band,1-band*.7f,1},Shader.TileMode.CLAMP);
+        glint=null;
         positionLight();
     }
-    @Override public boolean isStateful(){return true;}
+    void onLift(Runnable callback){onLift=callback;}
+    float lift(){return Math.max(pressure,lens()?Math.abs(shift):0);}
+    void contact(boolean down){
+        if(pressed==down||kind==Kind.CARD)return;
+        pressed=down;
+        if(anim!=null)anim.cancel();
+        if(!ValueAnimator.areAnimatorsEnabled()){setPressure(down?1:0);return;}
+        float start=pressure;
+        anim=ValueAnimator.ofFloat(0,1);
+        anim.setDuration(down?120:245);
+        anim.setInterpolator(new LinearInterpolator());
+        anim.addUpdateListener(v->setPressure(Impact.contact(start,down,v.getAnimatedFraction())));
+        anim.start();
+    }
+    private void setPressure(float amount){
+        amount=Math.max(0,Math.min(1,amount));
+        if(pressure==amount)return;
+        pressure=amount;
+        if(onLift!=null)onLift.run();
+        invalidateSelf();
+    }
+    @Override public void jumpToCurrentState(){
+        if(anim!=null)anim.cancel();
+        setPressure(pressed?1:0);
+    }
+    @Override public boolean isStateful(){return kind!=Kind.CARD;}
     @Override protected boolean onStateChange(int[] states){
         boolean down=false;
         for(int state:states)if(state==android.R.attr.state_pressed){down=true;break;}
         if(down==pressed)return false;
-        pressed=down;invalidateSelf();return true;
+        contact(down);return true;
+    }
+    @Override public void setHotspot(float x,float y){
+        Rect b=getBounds();
+        if(!b.isEmpty())focus((x-b.exactCenterX())*2/b.width());
+    }
+    void focus(float x){
+        x=Math.max(-1,Math.min(1,x));
+        if(x==focus)return;
+        focus=x;if(pressure>0)invalidateSelf();
     }
     void tilt(float value){
         value=Math.max(-1,Math.min(1,value));
@@ -93,41 +130,51 @@ final class GlassSurface extends Drawable {
         invalidateSelf();
     }
     private void positionLight(){
-        light.setTranslate(0,arc*.30f*shift);
+        light.setTranslate(0,arc*.18f*shift);
         body.setLocalMatrix(light);
-        if(rim!=null){
-            light.setTranslate(getBounds().width()*.15f*shift,0);
-            rim.setLocalMatrix(light);
-        }
-        if(reflection!=null){
-            Rect b=getBounds();
-            light.setSkew(0,arc*.42f*shift/b.width(),b.exactCenterX(),b.exactCenterY());
-            reflection.setLocalMatrix(light);
-        }
+        Rect b=getBounds();
+        light.setTranslate(b.width()*.15f*shift,0);
+        rim.setLocalMatrix(light);
+        light.setSkew(0,arc*.35f*shift/b.width(),b.exactCenterX(),b.exactCenterY());
+        reflection.setLocalMatrix(light);
+    }
+    private void fill(Canvas c,Shader shader,float alpha){
+        if(alpha<=0)return;
+        paint.setStyle(Paint.Style.FILL);paint.setShader(shader);
+        paint.setAlpha(Math.round(opacity*alpha));
+        c.drawRoundRect(rect,arc,arc,paint);
     }
     @Override public void draw(Canvas c){
         if(getBounds().isEmpty()||opacity==0)return;
         rect.set(getBounds());
-        paint.setAlpha(opacity);paint.setStyle(Paint.Style.FILL);paint.setShader(body);
-        c.drawRoundRect(rect,arc,arc,paint);
-        if(reflection!=null){
-            paint.setShader(reflection);
-            c.drawRoundRect(rect,arc,arc,paint);
+        if(kind==Kind.CARD){
+            paint.setColor(Palette.alpha(middle,opacity));
+            c.drawRoundRect(rect,arc,arc,paint);return;
         }
-        if(pressed||kind==Kind.SELECTION&&shift!=0){
-            paint.setShader(null);
-            paint.setColor(Palette.alpha(Color.WHITE,Math.round(opacity*(pressed?.14f:.12f*Math.abs(shift)))));
-            c.drawRoundRect(rect,arc,arc,paint);
+        float depth=lift();
+        if(kind==Kind.PREVIEW&&depth==0)return;
+        float thinning=lens()?.86f:kind==Kind.CONTROL?.42f:kind==Kind.SHEET?.10f:.18f;
+        fill(c,body,1-depth*thinning);
+        if(depth>0){
+            if(glint==null)glint=new RadialGradient(0,0,Math.max(1,arc*1.75f),
+                night?0x70ffffff:0xc0ffffff,0x00ffffff,Shader.TileMode.CLAMP);
+            light.setTranslate(rect.centerX()+rect.width()*.41f*(pressure>0?focus:shift),rect.top);
+            glint.setLocalMatrix(light);
+            fill(c,glint,depth*(lens()?.95f:.55f));
         }
-        if(rim==null)return;
-        rect.inset(edge*.5f,edge*.5f);
-        float r=Math.max(0,arc-edge*.5f);
-        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(edge);paint.setShader(rim);
-        paint.setAlpha(Math.round(opacity*(kind==Kind.CARD?.39f:kind==Kind.TINT?.48f:1f)));
+        float sheen=lens()?depth:kind==Kind.TINT?.12f+.44f*depth:.62f+.38f*depth;
+        fill(c,reflection,sheen);
+        float strength=lens()?depth:kind==Kind.TINT?.26f+.56f*depth:1;
+        if(strength==0)return;
+        float width=edge*(1+depth*.50f);
+        rect.inset(width*.5f,width*.5f);
+        float r=Math.max(0,arc-width*.5f);
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(width);paint.setShader(rim);
+        paint.setAlpha(Math.round(opacity*strength));
         c.drawRoundRect(rect,r,r,paint);
     }
     @Override public void getOutline(Outline outline){
-        outline.setRoundRect(getBounds(),arc);outline.setAlpha(kind==Kind.SELECTION?0:.55f);
+        outline.setRoundRect(getBounds(),arc);outline.setAlpha(lens()?.45f:.55f);
     }
     @Override public void setAlpha(int alpha){if(opacity!=alpha){opacity=alpha;invalidateSelf();}}
     @Override public int getAlpha(){return opacity;}

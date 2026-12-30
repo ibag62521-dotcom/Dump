@@ -15,6 +15,26 @@ final class GlassTabs extends FrameLayout {
         super(host);a=host;
         slop=ViewConfiguration.get(host).getScaledTouchSlop();
     }
+    private GlassSurface lens(){return (GlassSurface)a.indicator.getBackground();}
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        int action=e.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN){
+            float x=e.getX()-a.indicator.getX();
+            if(x>=0&&x<=a.indicator.getWidth()){
+                lens().focus(2*x/Math.max(1,a.indicator.getWidth())-1);
+                lens().contact(true);
+            }
+        }
+        boolean handled=super.dispatchTouchEvent(e);
+        // Parent interception cancels the child. Retain pressure until the
+        // actual pointer is released, including cancelled or multi-touch drags.
+        if(!handled||action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL
+                ||action==MotionEvent.ACTION_POINTER_DOWN)lens().contact(false);
+        return handled;
+    }
+    @Override protected void onDetachedFromWindow(){
+        lens().contact(false);lens().jumpToCurrentState();super.onDetachedFromWindow();
+    }
     @Override public boolean onInterceptTouchEvent(MotionEvent e){
         switch(e.getActionMasked()){
             case MotionEvent.ACTION_DOWN:
@@ -26,7 +46,7 @@ final class GlassTabs extends FrameLayout {
             case MotionEvent.ACTION_MOVE:
                 if(!armed)break;
                 float dx=Math.abs(e.getX()-downX),dy=Math.abs(e.getY()-downY);
-                if(dy>slop&&dy>dx)armed=false;
+                if(dy>slop&&dy>dx){armed=false;lens().contact(false);}
                 else if(dx>slop&&dx>dy){
                     dragging=true;armed=false;
                     preview(e.getX());return true;
@@ -43,8 +63,10 @@ final class GlassTabs extends FrameLayout {
         int width=a.indicator.getWidth(),end=limit();
         float x=Math.max(0,Math.min(end,start+finger-downX));
         float strain=Math.min(1,Math.abs(x-start)/Math.max(1,width));
-        a.positionTab(x,Impact.lensScale(x,width,end,1+.13f*strain),
-            1-.06f*strain,Math.signum(x-start)*strain);
+        float direction=Math.signum(x-start);
+        lens().focus(2*(finger-getPaddingLeft()-x)/Math.max(1,width)-1+direction*strain*.36f);
+        a.positionTab(x,Impact.lensScale(x,width,end,1+.105f*strain),
+            1-.045f*strain,direction*strain*.55f);
         return x;
     }
     @Override public boolean onTouchEvent(MotionEvent e){

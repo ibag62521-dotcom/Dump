@@ -15,11 +15,11 @@ final class GlassDock extends LinearLayout {
     private final Matrix matrix=new Matrix();
     private Bitmap source,output;
     private Canvas buffer;
-    private int[] color,temp,lookup,plate,sharp;
+    private int[] color,temp,lookup,plate,sharp,clear;
     private byte[] detail;
     private int w,h,previousScroll=Integer.MIN_VALUE;
     private float sx,sy;
-    private boolean dirty=true;
+    private boolean dirty=true,clearReady;
     private final Rect waveBounds=new Rect();
     private long lastWaveFrame;
 
@@ -34,6 +34,10 @@ final class GlassDock extends LinearLayout {
         typing=new FrameLayout(a);voice=new FrameLayout(a);
         a.glass(typing,100);a.glass(voice,27);
         typing.setAddStatesFromChildren(true);voice.setAddStatesFromChildren(true);
+        // A press only changes the material mix. Keep the two backdrops
+        // independent so the empty gap always reveals the actual scroll view.
+        ((GlassSurface)typing.getBackground()).onLift(this::invalidate);
+        ((GlassSurface)voice.getBackground()).onLift(this::invalidate);
         prompt.setMinHeight(a.dp(54));
         typing.addView(prompt,new FrameLayout.LayoutParams(-1,-2));
         voice.addView(mic,new FrameLayout.LayoutParams(-1,-1));
@@ -41,6 +45,10 @@ final class GlassDock extends LinearLayout {
         entry.addView(new Space(a),a.lp(a.dp(9),1));
         entry.addView(voice,a.lp(a.dp(54),a.dp(54)));
         addView(entry,a.lp(-1,-2));a.gap(this,11);
+    }
+
+    boolean isEntryControl(View view){
+        return view.getParent()==typing||view.getParent()==voice;
     }
 
     void mount(){
@@ -90,7 +98,7 @@ final class GlassDock extends LinearLayout {
             output=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
             buffer=new Canvas(source);
             color=new int[w*h];temp=new int[w*h];lookup=new int[w*h];plate=new int[w*h];
-            sharp=new int[w*h];detail=new byte[w*h];
+            sharp=new int[w*h];clear=new int[w*h];detail=new byte[w*h];
             paint.setShader(new BitmapShader(output,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP));
         }
         sx=(float)w/getWidth();sy=(float)h/getHeight();
@@ -136,22 +144,51 @@ final class GlassDock extends LinearLayout {
         Backdrop.pass(temp,color,h,w,4);
         for(int i=0;i<plate.length;i++)
             plate[i]=GlassOptics.sample(color,sharp,w,lookup[i],detail[i],a.dark);
+        clearReady=false;
+    }
+    // Defer the clearer layer until contact. Ordinary scrolling never needs it.
+    private void prepareClear(){
+        if(clearReady)return;
+        for(int i=0;i<plate.length;i++)
+            clear[i]=GlassOptics.sample(color,sharp,w,lookup[i],42+detail[i]/3,a.dark);
+        clearReady=true;
+    }
+    private void reveal(View control,RectF pane){
+        float lift=((GlassSurface)control.getBackground()).lift();
+        if(lift<=0)return;
+        prepareClear();
+        int left=Math.max(0,(int)(pane.left*sx)),top=Math.max(0,(int)(pane.top*sy));
+        int right=Math.min(w,(int)Math.ceil(pane.right*sx)),bottom=Math.min(h,(int)Math.ceil(pane.bottom*sy));
+        for(int y=top;y<bottom;y++)for(int x=left;x<right;x++){
+            int i=y*w+x;
+            temp[i]=GlassOptics.reveal(plate[i],clear[i],lift);
+        }
     }
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);
         if(lookup==null||getWidth()<1||getHeight()<1)return;
         if(dirty||previousScroll!=a.scroll.getScrollY())capture();
         System.arraycopy(plate,0,temp,0,plate.length);
+        reveal(typing,panes[0]);reveal(voice,panes[1]);
         // Second, mobile lens. Reuse the blur when only the tab moves.
         View pill=a.indicator;
+        float lift=((GlassSurface)pill.getBackground()).lift();
+        if(lift>0)prepareClear();
         float cx=(pill.getX()+pill.getWidth()*.5f)*sx;
         float cy=(a.nav.getTop()+pill.getY()+pill.getHeight()*.5f)*sy;
         float rx=pill.getWidth()*pill.getScaleX()*.5f*sx,ry=pill.getHeight()*pill.getScaleY()*.5f*sy;
+        float lensRadius=Math.min(rx,ry);
         int right=Math.min(w,(int)Math.ceil(cx+rx)),bottom=Math.min(h,(int)Math.ceil(cy+ry));
         for(int y=Math.max(0,(int)(cy-ry));y<bottom;y++)
-            for(int x=Math.max(0,(int)(cx-rx));x<right;x++)
-                temp[y*w+x]=GlassOptics.read(plate,w,GlassOptics.selectionRay(x,y,w,h,
-                    cx-rx,cy-ry,cx+rx,cy+ry));
+            for(int x=Math.max(0,(int)(cx-rx));x<right;x++){
+                int i=y*w+x;
+                float dx=Math.max(0,Math.abs(x+.5f-cx)-rx+lensRadius);
+                float dy=Math.max(0,Math.abs(y+.5f-cy)-ry+lensRadius);
+                if(dx*dx+dy*dy>=lensRadius*lensRadius)continue;
+                int ray=GlassOptics.selectionRay(x,y,w,h,cx-rx,cy-ry,cx+rx,cy+ry,lift);
+                int base=GlassOptics.read(plate,w,ray);
+                temp[i]=lift==0?base:GlassOptics.reveal(base,GlassOptics.read(clear,w,ray),lift);
+            }
         output.setPixels(temp,0,w,0,0,w,h);
         for(RectF pane:panes){
             float radius=Math.min(pane.width(),pane.height())*.5f;

@@ -182,6 +182,7 @@ final class MotionSheet extends Dialog {
         if(closing)return true;
         switch(e.getActionMasked()){
             case MotionEvent.ACTION_DOWN:
+                ((GlassSurface)panel.getBackground()).contact(true);
                 stopMotion();touchY=e.getRawY();offset=panel.getTranslationY();downTime=e.getEventTime();break;
             case MotionEvent.ACTION_MOVE:
                 float y=e.getRawY()-touchY+offset;
@@ -191,6 +192,7 @@ final class MotionSheet extends Dialog {
                 panel.setScaleY(1-.022f*Math.min(1,f));
                 panel.setAlpha(1);shade.setAlpha(1-Math.min(1,f));break;
             case MotionEvent.ACTION_UP:
+                ((GlassSurface)panel.getBackground()).contact(false);
                 float distance=e.getRawY()-touchY;
                 // MOVE events may be batched while the glass is rendering. The UP
                 // position includes the final segment, even when it was never drawn.
@@ -199,7 +201,9 @@ final class MotionSheet extends Dialog {
                     cancel();break;
                 }
                 settle(panel.getTranslationY(),false);break;
-            case MotionEvent.ACTION_CANCEL:settle(panel.getTranslationY(),false);break;
+            case MotionEvent.ACTION_CANCEL:
+                ((GlassSurface)panel.getBackground()).contact(false);
+                settle(panel.getTranslationY(),false);break;
         }
         return true;
     }
