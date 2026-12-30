@@ -46,7 +46,7 @@ final class BulkEditor {
     void field(LinearLayout card,String symbol,String title,String value,String hint,Runnable open){
         LinearLayout line=a.box(true);a.pad(line,5,6);line.setMinimumHeight(a.dp(53));
         FrameLayout badge=new FrameLayout(a);
-        badge.setBackground(a.round(Palette.alpha(a.ACCENT,a.dark?41:22),11));
+        badge.setBackground(a.tintedGlass(Palette.alpha(a.ACCENT,a.dark?41:22),11));
         badge.addView(new Art.Symbol(a,symbol,a.ACCENT),new FrameLayout.LayoutParams(a.dp(19),a.dp(19),Gravity.CENTER));
         line.addView(badge,a.lp(a.dp(33),a.dp(33)));
         TextView name=a.text(title,16,a.INK,true);a.pad(name,9,1);

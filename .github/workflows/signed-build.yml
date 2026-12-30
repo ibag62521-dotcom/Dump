@@ -1,4 +1,4 @@
-# Candidate build: 1.9.8 (split voice control and shared translucent surfaces)
+# Candidate build: 1.9.9 (adaptive glass and independent microphone)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

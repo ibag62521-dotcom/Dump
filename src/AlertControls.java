@@ -14,11 +14,12 @@ final class AlertControls {
     static final class Toggle extends CompoundButton {
         private final MainActivity host;
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final GlassSurface thumb;
         private float position;
         private ValueAnimator slide;
 
         Toggle(MainActivity a,String label,boolean initial,Consumer<Boolean> change){
-            super(a);host=a;
+            super(a);host=a;thumb=GlassSurface.tinted(a,15,false,WHITE);
             setWillNotDraw(false);setButtonDrawable(null);setBackground(null);setPadding(0,0,0,0);
             setContentDescription(label);setFocusable(true);setClickable(true);
             setChecked(initial);position=initial?1:0;
@@ -40,8 +41,15 @@ final class AlertControls {
             int off=Palette.alpha(host.MUTED,90),on=host.dark?host.ACCENT:host.FILL;
             paint.setColor(Palette.alpha(Palette.blend(off,on,position),90+Math.round(165*position)));
             canvas.drawRoundRect(x-w,y-h,x+w,y+h,h,h,paint);
-            paint.setColor(WHITE);
-            canvas.drawCircle(x+(position*2-1)*(w-h),y,h-host.dp(2.5f),paint);
+            int radius=Math.round(h)-host.dp(2);
+            int center=Math.round(x+(position*2-1)*(w-h));
+            int extend=Math.round(host.dp(2)*(isPressed()?1:4*position*(1-position)));
+            int left=Math.max(Math.round(x-w)+host.dp(2),center-radius-extend);
+            int right=Math.min(Math.round(x+w)-host.dp(2),center+radius+extend);
+            int top=Math.round(y)-radius,bottom=top+2*radius;
+            paint.setColor(0x26000000);
+            canvas.drawRoundRect(left,top+host.dp(1),right,bottom+host.dp(1),radius,radius,paint);
+            thumb.setBounds(left,top,right,bottom);thumb.draw(canvas);
         }
     }
 

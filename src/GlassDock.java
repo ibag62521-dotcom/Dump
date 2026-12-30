@@ -15,7 +15,8 @@ final class GlassDock extends LinearLayout {
     private final Matrix matrix=new Matrix();
     private Bitmap source,output;
     private Canvas buffer;
-    private int[] color,temp,lookup,plate;
+    private int[] color,temp,lookup,plate,sharp;
+    private byte[] detail;
     private int w,h,previousScroll=Integer.MIN_VALUE;
     private float sx,sy;
     private boolean dirty=true;
@@ -32,6 +33,7 @@ final class GlassDock extends LinearLayout {
         entry=a.box(true);entry.setClipChildren(false);
         typing=new FrameLayout(a);voice=new FrameLayout(a);
         a.glass(typing,100);a.glass(voice,27);
+        typing.setAddStatesFromChildren(true);voice.setAddStatesFromChildren(true);
         prompt.setMinHeight(a.dp(54));
         typing.addView(prompt,new FrameLayout.LayoutParams(-1,-2));
         voice.addView(mic,new FrameLayout.LayoutParams(-1,-1));
@@ -88,11 +90,12 @@ final class GlassDock extends LinearLayout {
             output=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
             buffer=new Canvas(source);
             color=new int[w*h];temp=new int[w*h];lookup=new int[w*h];plate=new int[w*h];
+            sharp=new int[w*h];detail=new byte[w*h];
             paint.setShader(new BitmapShader(output,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP));
         }
         sx=(float)w/getWidth();sy=(float)h/getHeight();
         matrix.setScale(1/sx,1/sy);paint.getShader().setLocalMatrix(matrix);
-        for(int i=0;i<lookup.length;i++)lookup[i]=i<<12;
+        for(int i=0;i<lookup.length;i++){lookup[i]=i<<12;detail[i]=0;}
         // Refraction, clipping and the visible outline share exactly the same
         // bounds. The space between the two top controls is never painted.
         panes[0].set(typing.getLeft(),typing.getTop(),typing.getRight(),typing.getBottom());
@@ -103,8 +106,10 @@ final class GlassDock extends LinearLayout {
         for(RectF pane:panes){
             float left=pane.left*sx,top=pane.top*sy,right=pane.right*sx,bottom=pane.bottom*sy;
             for(int y=Math.max(0,(int)top);y<h&&y<bottom;y++)
-                for(int x=Math.max(0,(int)left);x<w&&x<right;x++)
+                for(int x=Math.max(0,(int)left);x<w&&x<right;x++){
                     lookup[y*w+x]=GlassOptics.outerRay(x,y,w,h,left,top,right,bottom);
+                    detail[y*w+x]=(byte)GlassOptics.detail(x,y,left,top,right,bottom);
+                }
         }
     }
     private void capture(){
@@ -125,12 +130,12 @@ final class GlassDock extends LinearLayout {
         a.body.draw(buffer);
         buffer.restoreToCount(save);
         source.getPixels(color,0,w,0,0,w,h);
-        Backdrop.pass(color,temp,w,h,2);
-        Backdrop.pass(temp,color,h,w,2);
-        Backdrop.pass(color,temp,w,h,3);
-        Backdrop.pass(temp,color,h,w,3);
+        Backdrop.pass(color,temp,w,h,1);
+        Backdrop.pass(temp,sharp,h,w,1);
+        Backdrop.pass(sharp,temp,w,h,5);
+        Backdrop.pass(temp,color,h,w,4);
         for(int i=0;i<plate.length;i++)
-            plate[i]=GlassOptics.adapt(GlassOptics.read(color,w,lookup[i]),a.dark);
+            plate[i]=GlassOptics.sample(color,sharp,w,lookup[i],detail[i],a.dark);
     }
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);

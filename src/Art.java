@@ -66,11 +66,21 @@ final class Art {
     static class Symbol extends View {
         final Paint p=new Paint(3);
         final Path path;
-        Symbol(Context c,String name,int color){
+        Symbol(Context c,String name,int color){this(c,name,color,false);}
+        Symbol(Context c,String name,int color,boolean filled){
             super(c);
-            path=parse(paths.get(name));
+            String data=paths.get(name);
+            // Filled tab variants keep the inner cutouts visible.
+            if(filled)switch(name){
+                case "홈":data="M2 10 Q2 9 3 8.5 L10.5 2.6 Q12 1.5 13.5 2.6 L21 8.5 Q22 9 22 10 V20 Q22 22 20 22 H15 V15 Q15 14 14 14 H10 Q9 14 9 15 V22 H4 Q2 22 2 20 Z";break;
+                case "인박스":data="M1 14 L4.5 5 Q5 3 7 3 H17 Q19 3 19.5 5 L23 14 V19 Q23 22 20 22 H4 Q1 22 1 19 Z M3.5 13 H8 Q9 13 9.5 14 Q12 18 14.5 14 Q15 13 16 13 H20.5 L17.5 5 H6.5 Z";break;
+                case "보관함":data="M1 6 Q1 3 4 3 H8.5 Q10 3 11 4 L13 6 H20 Q23 6 23 9 V18 Q23 21 20 21 H4 Q1 21 1 18 Z M3 8 H21 V9.5 H3 Z";break;
+                case "캘린더":data="M3 4 H6 V2 H8 V4 H16 V2 H18 V4 H20 Q22 4 22 6 V20 Q22 22 20 22 H4 Q2 22 2 20 V6 Q2 4 3 4 Z M4 10 H20 V20 H4 Z M6 12 H9 V14 H6 Z M11 12 H14 V14 H11 Z M6 16 H9 V18 H6 Z M11 16 H14 V18 H11 Z M16 12 H18 V14 H16 Z";break;
+            }
+            path=filled?new Path(parse(data)):parse(data);
+            if(filled)path.setFillType(Path.FillType.EVEN_ODD);
             p.setColor(color);p.setStrokeWidth(1.85f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
-            p.setStyle(name.equals("홈")&&c instanceof MainActivity&&color==((MainActivity)c).ACCENT?Paint.Style.FILL_AND_STROKE:Paint.Style.STROKE);
+            p.setStyle(filled?Paint.Style.FILL:name.equals("홈")&&c instanceof MainActivity&&color==((MainActivity)c).ACCENT?Paint.Style.FILL_AND_STROKE:Paint.Style.STROKE);
         }
         protected void onDraw(Canvas c){
             float size=Math.min(getWidth(),getHeight())*.92f;
@@ -87,9 +97,9 @@ final class Art {
         protected void onBoundsChange(Rect b){
             float w=b.width(),h=b.height(); if(w<=0||h<=0)return;
             sky=new LinearGradient(0,0,w,h,night?colors.tint(0xff130d11):colors.tint(0xfffffdfc),night?colors.tint(0xff100f13):colors.tint(0xfffff7f6),Shader.TileMode.CLAMP);
-            glow=new RadialGradient(w*.05f,h*.91f,w*.65f,night?colors.tint(0x8884162c):colors.tint(0x7affafb7),0,Shader.TileMode.CLAMP);
-            ice=new RadialGradient(w*.93f,h*.8f,w*.7f,night?colors.tint(0x529c3f37):colors.tint(0x77ffd0bc),0,Shader.TileMode.CLAMP);
-            halo=new RadialGradient(w*.81f,h*.1f,w*.79f,night?colors.tint(0x449f182f):colors.tint(0x49ffa6ae),0,Shader.TileMode.CLAMP);
+            glow=new RadialGradient(w*.05f,h*.91f,w*.65f,night?colors.tint(0x5a84162c):colors.tint(0x54ffafb7),0,Shader.TileMode.CLAMP);
+            ice=new RadialGradient(w*.93f,h*.8f,w*.7f,night?colors.tint(0x529c3f37):colors.tint(0x52ffd0bc),0,Shader.TileMode.CLAMP);
+            halo=new RadialGradient(w*.81f,h*.1f,w*.79f,night?colors.tint(0x329f182f):colors.tint(0x30ffa6ae),0,Shader.TileMode.CLAMP);
         }
         public void draw(Canvas c){for(Shader s:new Shader[]{sky,glow,ice,halo}){p.setShader(s);c.drawRect(getBounds(),p);}}
         public int getOpacity(){return PixelFormat.OPAQUE;}

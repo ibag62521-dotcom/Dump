@@ -32,6 +32,24 @@ final class GlassOpticsTest {
         }
         System.out.println("Glass: 40 density and width combinations, clear gap and separate mic passed");
     }
+    static void diffusion(){
+        int[] sharp={0xffff0000,0xffff0000},soft={0xff0000ff,0xff0000ff};
+        for(boolean night:new boolean[]{false,true}){
+            int last=64;
+            for(int y=0;y<16;y++){
+                int d=GlassOptics.detail(30,y,0,0,64,32);
+                assert d>=0&&d<=last;
+                assert d==GlassOptics.detail(30,31-y,0,0,64,32);
+                assert d==GlassOptics.detail(y,15,0,0,64,32);
+                int color=GlassOptics.sample(soft,sharp,2,0,d,night);
+                if(y==0)assert ((color>>16)&255)>(color&255);
+                if(y>=7)assert d==0&&color==GlassOptics.adapt(soft[0],night);
+                last=d;
+            }
+            assert GlassOptics.detail(0,0,0,0,64,32)==0;
+        }
+        System.out.println("Glass: clear rim, diffused label area, dark and light passed");
+    }
     static void layers(){
         int w=376,h=86;
         int[] ramp=new int[w*h];
@@ -90,6 +108,7 @@ final class GlassOpticsTest {
             }
         }
         splitGlass();
+        diffusion();
         layers();
         int count=0;
         for(int w:new int[]{150,196,230,376})for(int h:new int[]{80,98,120}){

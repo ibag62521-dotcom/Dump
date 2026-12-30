@@ -94,10 +94,10 @@ public class MainActivity extends Activity {
         if(dark)setTheme(android.R.style.Theme_Material_NoActionBar);
         INK=colors.tint(dark?0xfffff8f7:0xff21191c);
         MUTED=colors.tint(dark?0xffd7c4c6:0xff695c60);
-        LINE=colors.tint(dark?0x42ffd8da:0x327a414b);
-        FIELD=colors.tint(dark?0x805c484e:0xd9ffffff);
+        LINE=colors.tint(dark?0x2fffd8da:0x2460444b);
+        FIELD=colors.tint(dark?0x76574d54:0xbfffffff);
         ACCENT=colors.accent(dark);FILL=colors.solid(dark);
-        PALE=colors==Palette.ALL[0]?(dark?0x52d54551:0xb3ffd9dc):
+        PALE=colors==Palette.ALL[0]?(dark?0x48d54551:0x99ffd9dc):
             Palette.alpha(dark?colors.mid:colors.bright,dark?78:44);
     }
     public void onConfigurationChanged(android.content.res.Configuration c){
@@ -106,24 +106,24 @@ public class MainActivity extends Activity {
     }
     Drawable lens(int r,boolean panel){
         if(!panel)return new GlassSurface(this,r,false);
-        return tintedGlass(colors.tint(dark?0xe42a262d:0xe5fffafa),r);
+        return GlassSurface.sheet(this,r);
     }
     GlassSurface selectedGlass(float radius){return new GlassSurface(this,radius,true);}
     GlassSurface tintedGlass(int color,float radius){
         return GlassSurface.tinted(this,radius,dark,color);
     }
     GlassSurface surface(int radius){
-        return tintedGlass(dark?colors.tint(0x69483b43):0xd6ffffff,radius);
+        return GlassSurface.card(this,radius);
     }
     Drawable track(){
         return lens(26,false);
     }
     LinearLayout group(LinearLayout parent){
-        LinearLayout card=box(false);card.setBackground(surface(19));pad(card,8,3);
+        LinearLayout card=box(false);card.setBackground(surface(21));pad(card,8,3);
         parent.addView(card,lp(MATCH,WRAP));return card;
     }
     void glass(View v,int r){
-        v.setBackground(lens(r,false));v.setElevation(dp(4));
+        v.setBackground(lens(r,false));v.setElevation(dp(6));
         if(android.os.Build.VERSION.SDK_INT>=28){
             v.setOutlineAmbientShadowColor(dark?colors.tint(0xff120307):colors.tint(0xff69636b));
             v.setOutlineSpotShadowColor(dark?colors.tint(0xff0c0204):colors.tint(0xff837b83));
@@ -186,9 +186,9 @@ public class MainActivity extends Activity {
         pageName=text("",30,INK,true);pageDetail=text("",15,MUTED,false);
         titles.addView(pageName,lp(MATCH,WRAP));gap(titles,3);titles.addView(pageDetail,lp(MATCH,WRAP));
         header.addView(titles,flex());
-        LinearLayout tools=box(true);tools.setBackground(lens(25,false));pad(tools,3,0);
+        LinearLayout tools=box(true);glass(tools,25);tools.setAddStatesFromChildren(true);pad(tools,3,0);
         tools.addView(icon("알림 설정",INK,22,this::defaults),lp(dp(46),dp(48)));
-        tools.addView(icon("화면 설정",ACCENT,23,()->new Appearance(this)),lp(dp(46),dp(48)));
+        tools.addView(icon("화면 설정",INK,23,()->new Appearance(this)),lp(dp(46),dp(48)));
         tools.addView(icon("검색",INK,23,this::search),lp(dp(46),dp(48)));
         header.addView(tools,lp(WRAP,WRAP));
         screen.addView(header,lp(MATCH,WRAP));
@@ -198,10 +198,10 @@ public class MainActivity extends Activity {
         scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->v.setClipBounds(new Rect(0,0,r-l,b-t)));
         body=box(false);scroll.addView(body,new ScrollView.LayoutParams(MATCH,WRAP));
         dock=new GlassDock(this);dock.mount();
-        quickPrompt=text("",17,INK,true);pad(quickPrompt,20,8);
+        quickPrompt=text("",18,INK,true);pad(quickPrompt,20,8);
         quickPrompt.setSingleLine();quickPrompt.setEllipsize(TextUtils.TruncateAt.END);refreshPrompt();
         tap(quickPrompt,()->edit(null,draft));
-        dock.addEntry(quickPrompt,icon("마이크",dockAccent(),25,this::voice));
+        dock.addEntry(quickPrompt,icon("마이크",dockAccent(),28,this::voice));
         nav=new GlassTabs(this);glass(nav,34);nav.setClipToOutline(true);pad(nav,6,6);
         nav.setClickable(true);nav.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         dock.addView(nav,lp(MATCH,dp(67)));
@@ -289,10 +289,9 @@ public class MainActivity extends Activity {
         for(int i=0;i<4;i++){
             final int k=i;
             LinearLayout item=box(false);item.setGravity(Gravity.CENTER);
-            Symbol icon=new Symbol(this,tabs[i],INK);
-            if(i==0&&tab==0)icon.p.setStyle(Paint.Style.FILL_AND_STROKE);
-            item.addView(icon,lp(dp(24),dp(24)));
-            gap(item,3);item.addView(text(tabs[i],12,INK,i==tab),lp(WRAP,WRAP));
+            Symbol icon=new Symbol(this,tabs[i],INK,i==tab);
+            item.addView(icon,lp(dp(26),dp(26)));
+            gap(item,2);item.addView(text(tabs[i],13,INK,true),lp(WRAP,WRAP));
             item.setSelected(i==tab);
             tap(item,()->selectTab(k));
             l.addView(item,new LinearLayout.LayoutParams(0,MATCH,1));
@@ -393,7 +392,7 @@ public class MainActivity extends Activity {
     }
     // Stronger ink for small labels on top of changing, saturated content.
     private int dockAccent(){
-        return Palette.blend(ACCENT,dark?Color.WHITE:Color.BLACK,dark?.28f:.26f);
+        return Palette.blend(ACCENT,dark?Color.WHITE:Color.BLACK,dark?.19f:.12f);
     }
     void refreshPrompt(){
         quickPrompt.setText(draft.isEmpty()?"빠른 기록":"이어서 쓰기  ·  "+draft);
@@ -736,7 +735,7 @@ public class MainActivity extends Activity {
     }
     EditText field(String hint,String initial){
         EditText e=new EditText(this);e.setTypeface(bodyFont);e.setLetterSpacing(-.012f);e.setTextSize(UiStyle.size(17));e.setTextColor(INK);e.setHintTextColor(MUTED);
-        e.setBackground(tintedGlass(FIELD,16));e.setHint(hint);e.setText(initial);pad(e,14,13);e.setSelection(initial.length());return e;
+        e.setBackground(tintedGlass(FIELD,18));e.setHint(hint);e.setText(initial);pad(e,14,13);e.setSelection(initial.length());return e;
     }
     void keyboard(EditText e){
         // Wait for the dialog's first focused frame instead of racing the window manager.
@@ -922,7 +921,7 @@ public class MainActivity extends Activity {
         // Keep the actual editor (and therefore the draft) unchanged while showing the summary.
         TextView organizedText=text("",17,ACCENT,true);
         organizedText.setGravity(Gravity.START|Gravity.TOP);organizedText.setMinLines(2);
-        organizedText.setBackground(tintedGlass(FIELD,16));pad(organizedText,14,13);
+        organizedText.setBackground(tintedGlass(FIELD,18));pad(organizedText,14,13);
         organizedText.setVisibility(View.GONE);panel.addView(organizedText,lp(MATCH,WRAP));gap(panel,12);
         FrameLayout segments=new FrameLayout(this);
         segments.setBackground(track());

@@ -37,7 +37,7 @@ final class Backdrop implements View.OnLayoutChangeListener {
         frame.getPixels(pixels,0,w,0,0,w,h);
         // Three separable box passes approximate a broad Gaussian. Each pass
         // transposes to make both directions contiguous and extends the edges.
-        for(int radius:new int[]{12,13,14}){
+        for(int radius:new int[]{7,8,9}){
             pass(pixels,temp,w,h,radius);
             pass(temp,pixels,h,w,radius);
         }

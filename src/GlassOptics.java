@@ -5,11 +5,28 @@ final class GlassOptics {
     private GlassOptics(){}
 
     static int outerRay(int x,int y,int w,int h,float left,float top,float right,float bottom){
-        return ray(x,y,w,h,left,top,right,bottom,4.5f,.86f,0);
+        return ray(x,y,w,h,left,top,right,bottom,6.25f,.92f,0);
     }
     static int selectionRay(int x,int y,int w,int h,float left,float top,float right,float bottom){
         // A shallow lens preserves continuity through the neutral selected area.
-        return ray(x,y,w,h,left,top,right,bottom,2.6f,.38f,.035f);
+        return ray(x,y,w,h,left,top,right,bottom,3.7f,.49f,.047f);
+    }
+
+    // The lip preserves fine detail, while the center diffuses the scene
+    // behind the labels. Compute the mixing weights only during layout.
+    static int detail(int x,int y,float left,float top,float right,float bottom){
+        float r=Math.min(right-left,bottom-top)*.5f;
+        float px=x+.5f,py=y+.5f;
+        float dx=px-Math.max(left+r,Math.min(right-r,px));
+        float dy=py-Math.max(top+r,Math.min(bottom-r,py));
+        float depth=r-(float)Math.sqrt(dx*dx+dy*dy);
+        if(depth<0||depth>=7)return 0;
+        return Math.round(54*Impact.smooth(1-depth/7));
+    }
+    static int sample(int[] soft,int[] sharp,int width,int ray,int detail,boolean night){
+        int color=read(soft,width,ray);
+        if(detail>0)color=blend(color,read(sharp,width,ray),detail);
+        return adapt(color,night);
     }
 
     // 20 bits of pixel index, then two six-bit subpixel fractions. The dock
@@ -52,8 +69,8 @@ final class GlassOptics {
     // Preserve nearby colors while compressing local luminance under the ink.
     static int adapt(int rgb,boolean night){
         int luma=(54*((rgb>>16)&255)+183*((rgb>>8)&255)+19*(rgb&255))>>8;
-        if(night)return blend(rgb,0xff100e15,Math.min(53,5+luma*48/255));
-        return blend(rgb,0xffffffff,Math.min(38,2+(255-luma)*39/255));
+        if(night)return blend(rgb,0xff100e15,Math.min(49,3+luma*46/255));
+        return blend(rgb,0xffffffff,Math.min(40,1+(255-luma)*41/255));
     }
     static int tabOffset(int width,int span,int index){
         return Math.round((width-span)*index/3f);

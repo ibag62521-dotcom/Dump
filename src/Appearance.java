@@ -53,7 +53,7 @@ final class Appearance {
                 FrameLayout swatch=new FrameLayout(a);
                 samples[i]=swatch;
                 FrameLayout selected=new FrameLayout(a);
-                selected.setBackground(a.round(0x26000000,18));
+                selected.setBackground(a.tintedGlass(0x26000000,18));
                 selected.addView(new Art.Symbol(a,"완료",WHITE),new FrameLayout.LayoutParams(a.dp(18),a.dp(18),Gravity.CENTER));
                 swatch.addView(selected,new FrameLayout.LayoutParams(a.dp(29),a.dp(29),Gravity.CENTER));
                 marks[i]=selected;
