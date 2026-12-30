@@ -231,7 +231,7 @@ final class MultiSelect {
         if(committing||checked.isEmpty())return;
         List<Long> ids=new ArrayList<>(checked);
         GlassPrompt p=new GlassPrompt(a,"삭제","기록 "+ids.size()+"개를 삭제할까요?",true);
-        LinearLayout summary=a.box(false);summary.setBackground(a.round(a.FIELD,18));a.pad(summary,14,10);
+        LinearLayout summary=a.box(false);summary.setBackground(a.tintedGlass(a.FIELD,18));a.pad(summary,14,10);
         for(int n=0;n<Math.min(ids.size(),3);n++){
             Item i=cells.get(ids.get(n)).item;
             TextView label=a.text(i.displayTitle(),16,a.INK,true);label.setSingleLine();label.setEllipsize(TextUtils.TruncateAt.END);

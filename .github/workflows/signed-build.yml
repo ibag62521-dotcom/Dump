@@ -1,4 +1,4 @@
-# Candidate build: 1.9.7 (adaptive refraction and draggable glass selection)
+# Candidate build: 1.9.8 (split voice control and shared translucent surfaces)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

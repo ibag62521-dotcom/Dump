@@ -43,7 +43,7 @@ final class CalendarSettings {
     }
     void button(String text,boolean primary,Runnable run){
         a.gap(body,9);TextView t=a.action(text,primary?WHITE:a.ACCENT,run);
-        t.setBackground(a.round(primary?a.FILL:a.FIELD,26));body.addView(t,a.lp(MATCH,WRAP));
+        t.setBackground(a.tintedGlass(primary?a.FILL:a.FIELD,26));body.addView(t,a.lp(MATCH,WRAP));
     }
     void option(LinearLayout list,String name,String value,boolean on,Runnable click){
         LinearLayout row=a.box(true);a.pad(row,14,10);row.setMinimumHeight(a.dp(54));

@@ -116,6 +116,17 @@ assert 'Dump' not in texts and texts.count('4,500원')==1
 assert all(day in texts for day in '월화수목금토일')
 actions=[n.get("content-desc") for n in ET.parse('/tmp/after.xml').iter()]
 assert '일정 추가' in actions and '지출 추가' in actions
+# The emulator runs at 420 dpi. Check the real tap bounds after installation.
+import re
+def rect(key,label):
+    node=next(n for n in ET.parse('/tmp/after.xml').iter() if n.get(key)==label)
+    return tuple(map(int,re.findall(r'\d+',node.get('bounds'))))
+quick=rect('text','빠른 기록')
+mic=rect('content-desc','마이크')
+assert abs(mic[2]-mic[0]-(mic[3]-mic[1]))<=1 and mic[2]-mic[0]>=126,mic
+assert 22<=mic[0]-quick[2]<=25,(quick,mic)
+assert rect('content-desc','일정 추가')[1]>rect('text','4,500원')[1]
+print('Smoke: separate quick entry and voice controls, empty schedule follows expenses')
 assert not any('짜리 먹었어' in (text or '') for text in texts)
 print('Smoke: coffee title and 4,500 won persisted')
 PY

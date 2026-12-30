@@ -58,7 +58,7 @@ final class RecordMotion {
         }
         // The large home card and the compact rows below it have different
         // heights. Animate the card in its own slot when the next event moves up.
-        View oldCard=a.homeFeed==null?null:a.homeFeed.getChildAt(0);
+        View oldCard=a.homeCard;
         boolean removingCard=leaving&&oldCard!=null&&before.get(id)==oldCard;
         if(leaving)remove(a,before.get(id));
         a.render(false);
@@ -68,7 +68,7 @@ final class RecordMotion {
                 a.body.getViewTreeObserver().removeOnPreDrawListener(this);
                 if(a.renderGeneration!=generation)return true;
                 Map<Object,View> after=new HashMap<>();collect(a.body,after);
-                View newCard=a.homeFeed==null?null:a.homeFeed.getChildAt(0);
+                View newCard=a.homeCard;
                 for(Map.Entry<Object,View> entry:after.entrySet()){
                     View row=entry.getValue();
                     if(!row.getLocalVisibleRect(new Rect()))continue;

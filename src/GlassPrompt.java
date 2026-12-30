@@ -1,7 +1,5 @@
 package app.isol.dump;
 
-import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
 import android.text.*;
 import android.text.InputFilter;
 import android.view.*;
@@ -33,7 +31,7 @@ final class GlassPrompt {
         LinearLayout heading=a.box(true);
         FrameLayout badge=new FrameLayout(a);
         int tint=danger?(a.dark?0xffff96a0:0xffc3233c):a.ACCENT;
-        badge.setBackground(a.round(danger?(a.dark?0x50ce4059:0x20ef405a):a.PALE,15));
+        badge.setBackground(a.tintedGlass(danger?(a.dark?0x50ce4059:0x20ef405a):a.PALE,15));
         badge.addView(new Art.Symbol(a,symbol,tint),new FrameLayout.LayoutParams(a.dp(23),a.dp(23),Gravity.CENTER));
         heading.addView(badge,a.lp(a.dp(40),a.dp(40)));
         TextView caption=a.text(title,20,a.INK,true);a.pad(caption,10,2);
@@ -45,16 +43,16 @@ final class GlassPrompt {
         a.gap(stack,18);
         LinearLayout row=a.box(true);
         TextView no=a.action("취소",a.INK,dialog::dismiss);
-        no.setBackground(a.round(a.FIELD,25));row.addView(no,a.flex());
+        no.setBackground(a.tintedGlass(a.FIELD,25));row.addView(no,a.flex());
         row.addView(new Space(a),a.lp(a.dp(10),1));
         TextView yes=a.action(label,WHITE,accept);
-        yes.setBackground(a.round(danger?0xffce314a:a.FILL,25));row.addView(yes,a.flex());
+        yes.setBackground(a.tintedGlass(danger?0xffce314a:a.FILL,25));row.addView(yes,a.flex());
         stack.addView(row,a.lp(MATCH,WRAP));
     }
     static void delete(MainActivity a,Records.Item item,Runnable confirm){
         GlassPrompt p=new GlassPrompt(a,"삭제","기록을 삭제할까요?",true);
         LinearLayout target=a.box(false);
-        target.setBackground(a.round(a.FIELD,18));a.pad(target,15,13);
+        target.setBackground(a.tintedGlass(a.FIELD,18));a.pad(target,15,13);
         TextView title=a.text(item.displayTitle(),17,a.INK,true);
         title.setMaxLines(3);title.setEllipsize(TextUtils.TruncateAt.END);
         target.addView(title,a.lp(MATCH,WRAP));a.gap(target,5);
@@ -66,7 +64,7 @@ final class GlassPrompt {
     // All time and interval choices use the same optical-centred bottom sheet.
     void wheelRow(WheelPicker... columns){
         LinearLayout base=a.box(false);
-        base.setBackground(a.round(a.dark?a.colors.tint(0xa823171c):a.colors.tint(0x72f3dbdf),24));
+        base.setBackground(a.track());
         a.pad(base,10,12);
         LinearLayout labels=a.box(true);
         for(WheelPicker wheel:columns){
@@ -85,7 +83,7 @@ final class GlassPrompt {
     }
     EditText direct(String initial,boolean clock){
         a.gap(stack,17);
-        LinearLayout row=a.box(true);row.setBackground(a.round(a.FIELD,17));a.pad(row,13,4);
+        LinearLayout row=a.box(true);row.setBackground(a.tintedGlass(a.FIELD,17));a.pad(row,13,4);
         TextView title=a.text("직접 입력",16,a.INK,true);row.addView(title,a.flex());
         LinearLayout value=a.box(false);value.setGravity(Gravity.RIGHT);
         EditText edit=a.field(clock?"HH:mm":"분",initial);
@@ -165,7 +163,7 @@ final class GlassPrompt {
     static void date(MainActivity a,LocalDate initial,Consumer<LocalDate> accept){
         GlassPrompt p=new GlassPrompt(a,"캘린더","날짜 선택",false);
         LinearLayout calendar=a.box(false);
-        calendar.setBackground(a.round(a.FIELD,20));a.pad(calendar,7,6);
+        calendar.setBackground(a.tintedGlass(a.FIELD,20));a.pad(calendar,7,6);
         p.stack.addView(calendar,a.lp(MATCH,WRAP));
         LocalDate[] chosen={initial};
         LinearLayout nav=a.box(true);

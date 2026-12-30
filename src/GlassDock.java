@@ -9,7 +9,9 @@ import android.widget.*;
 final class GlassDock extends LinearLayout {
     private final MainActivity a;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-    private final RectF capsule=new RectF();
+    private final RectF[] panes={new RectF(),new RectF(),new RectF()};
+    private LinearLayout entry;
+    private FrameLayout typing,voice;
     private final Matrix matrix=new Matrix();
     private Bitmap source,output;
     private Canvas buffer;
@@ -18,10 +20,25 @@ final class GlassDock extends LinearLayout {
     private float sx,sy;
     private boolean dirty=true;
     private final Rect waveBounds=new Rect();
+    private long lastWaveFrame;
 
     GlassDock(MainActivity host){
         super(host);a=host;
         setOrientation(VERTICAL);setWillNotDraw(false);setClipChildren(false);
+    }
+
+    // Keep the glass stationary when the label or icon scales on press.
+    void addEntry(TextView prompt,View mic){
+        entry=a.box(true);entry.setClipChildren(false);
+        typing=new FrameLayout(a);voice=new FrameLayout(a);
+        a.glass(typing,100);a.glass(voice,27);
+        prompt.setMinHeight(a.dp(54));
+        typing.addView(prompt,new FrameLayout.LayoutParams(-1,-2));
+        voice.addView(mic,new FrameLayout.LayoutParams(-1,-1));
+        entry.addView(typing,a.flex());
+        entry.addView(new Space(a),a.lp(a.dp(9),1));
+        entry.addView(voice,a.lp(a.dp(54),a.dp(54)));
+        addView(entry,a.lp(-1,-2));a.gap(this,11);
     }
 
     void mount(){
@@ -29,11 +46,16 @@ final class GlassDock extends LinearLayout {
             @Override public void onDescendantInvalidated(View child,View target){
                 super.onDescendantInvalidated(child,target);
                 if(child!=a.scroll||a.sheets>0)return;
-                // The home wave animation usually runs well above the glass.
+                // The empty schedule may sit behind the dock. Only the slow
+                // ambient wave is rate limited, never input, scrolling or tabs.
                 if(target instanceof Art.Waves&&target==a.homeWaves&&target.isLaidOut()){
                     waveBounds.set(0,0,target.getWidth(),target.getHeight());
                     offsetDescendantRectToMyCoords(target,waveBounds);
-                    if(waveBounds.bottom<GlassDock.this.getTop()-a.dp(12))return;
+                    if(waveBounds.bottom<GlassDock.this.getTop()-a.dp(12)
+                            ||waveBounds.top>=GlassDock.this.getBottom())return;
+                    long now=android.os.SystemClock.uptimeMillis();
+                    if(now-lastWaveFrame<32)return;
+                    lastWaveFrame=now;
                 }
                 changed();
             }
@@ -71,11 +93,18 @@ final class GlassDock extends LinearLayout {
         sx=(float)w/getWidth();sy=(float)h/getHeight();
         matrix.setScale(1/sx,1/sy);paint.getShader().setLocalMatrix(matrix);
         for(int i=0;i<lookup.length;i++)lookup[i]=i<<12;
-        for(int n=0;n<getChildCount();n++){
-            View v=getChildAt(n);if(v instanceof Space)continue;
-            float top=v.getTop()*sy,bottom=v.getBottom()*sy;
-            for(int y=(int)top;y<Math.min(h,Math.ceil(bottom));y++)for(int x=0;x<w;x++)
-                lookup[y*w+x]=GlassOptics.ray(x,y,w,h,0,top,w,bottom,7.2f,1.08f,0);
+        // Refraction, clipping and the visible outline share exactly the same
+        // bounds. The space between the two top controls is never painted.
+        panes[0].set(typing.getLeft(),typing.getTop(),typing.getRight(),typing.getBottom());
+        panes[1].set(voice.getLeft(),voice.getTop(),voice.getRight(),voice.getBottom());
+        panes[0].offset(entry.getLeft(),entry.getTop());
+        panes[1].offset(entry.getLeft(),entry.getTop());
+        panes[2].set(a.nav.getLeft(),a.nav.getTop(),a.nav.getRight(),a.nav.getBottom());
+        for(RectF pane:panes){
+            float left=pane.left*sx,top=pane.top*sy,right=pane.right*sx,bottom=pane.bottom*sy;
+            for(int y=Math.max(0,(int)top);y<h&&y<bottom;y++)
+                for(int x=Math.max(0,(int)left);x<w&&x<right;x++)
+                    lookup[y*w+x]=GlassOptics.outerRay(x,y,w,h,left,top,right,bottom);
         }
     }
     private void capture(){
@@ -116,14 +145,12 @@ final class GlassDock extends LinearLayout {
         int right=Math.min(w,(int)Math.ceil(cx+rx)),bottom=Math.min(h,(int)Math.ceil(cy+ry));
         for(int y=Math.max(0,(int)(cy-ry));y<bottom;y++)
             for(int x=Math.max(0,(int)(cx-rx));x<right;x++)
-                temp[y*w+x]=GlassOptics.read(plate,w,GlassOptics.ray(x,y,w,h,
-                    cx-rx,cy-ry,cx+rx,cy+ry,5.4f,.98f,.115f));
+                temp[y*w+x]=GlassOptics.read(plate,w,GlassOptics.selectionRay(x,y,w,h,
+                    cx-rx,cy-ry,cx+rx,cy+ry));
         output.setPixels(temp,0,w,0,0,w,h);
-        for(int i=0;i<getChildCount();i++){
-            View v=getChildAt(i);if(v instanceof Space)continue;
-            capsule.set(v.getLeft(),v.getTop(),v.getRight(),v.getBottom());
-            float radius=capsule.height()*.5f;
-            canvas.drawRoundRect(capsule,radius,radius,paint);
+        for(RectF pane:panes){
+            float radius=Math.min(pane.width(),pane.height())*.5f;
+            canvas.drawRoundRect(pane,radius,radius,paint);
         }
     }
 }

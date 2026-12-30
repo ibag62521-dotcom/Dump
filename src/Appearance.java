@@ -105,7 +105,7 @@ final class Appearance {
             labels[i].setTextColor(on?color.accent(a.dark):a.MUTED);
             if(animate&&changed)a.enter(check,3);
         }
-        apply.setBackground(a.round(fill,26));
+        apply.setBackground(a.tintedGlass(fill,26));
     }
     private void save(){
         if(color!=a.colors||mode!=a.theme){

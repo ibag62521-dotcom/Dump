@@ -4,6 +4,14 @@ package app.isol.dump;
 final class GlassOptics {
     private GlassOptics(){}
 
+    static int outerRay(int x,int y,int w,int h,float left,float top,float right,float bottom){
+        return ray(x,y,w,h,left,top,right,bottom,4.5f,.86f,0);
+    }
+    static int selectionRay(int x,int y,int w,int h,float left,float top,float right,float bottom){
+        // A shallow lens preserves continuity through the neutral selected area.
+        return ray(x,y,w,h,left,top,right,bottom,2.6f,.38f,.035f);
+    }
+
     // 20 bits of pixel index, then two six-bit subpixel fractions. The dock
     // stays under 620 dp wide. Subpixel sampling avoids steps on a moving rim.
     static int ray(int x,int y,int w,int h,float left,float top,float right,float bottom,

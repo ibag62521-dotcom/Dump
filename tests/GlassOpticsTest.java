@@ -6,6 +6,32 @@ final class GlassOpticsTest {
         int index=ray>>>12;
         return index+((ray&63)>=32?1:0)+(((ray>>>6)&63)>=32?w:0);
     }
+    static void splitGlass(){
+        for(int width:new int[]{180,240,280,320,360,412,480,588}){
+            for(float density:new float[]{1,1.5f,2.625f,3,4}){
+                float scale=1/(density*1.65f);
+                int w=Math.round(Math.round(width*density)*scale);
+                int h=Math.round(Math.round(132*density)*scale);
+                float size=Math.round(54*density)*scale,gap=Math.round(9*density)*scale;
+                float split=w-size-gap;
+                int turned=0;
+                for(int y=0;y<size;y++)for(int x=0;x<w;x++){
+                    int type=GlassOptics.outerRay(x,y,w,h,0,0,split,size);
+                    int mic=GlassOptics.outerRay(x,y,w,h,w-size,0,w,size);
+                    int source=(y*w+x)<<12;
+                    if(x+.5f>=split&&x+.5f<=w-size)assert type==source&&mic==source;
+                    if(type!=source)assert mic==source;
+                    if(mic!=source){
+                        assert type==source;
+                        assert (mic>>>12)%w>=Math.floor(w-size);
+                        turned++;
+                    }
+                }
+                assert turned>100;
+            }
+        }
+        System.out.println("Glass: 40 density and width combinations, clear gap and separate mic passed");
+    }
     static void layers(){
         int w=376,h=86;
         int[] ramp=new int[w*h];
@@ -19,7 +45,7 @@ final class GlassOpticsTest {
             float width=91+15*Impact.stretch(k/120f);
             float l=(w-width)*k/120f;
             for(int y=0;y<42;y++)for(int x=0;x<w;x++){
-                int ray=GlassOptics.ray(x,y,w,h,l,1.25f,l+width,37.5f,5.4f,.98f,.115f);
+                int ray=GlassOptics.selectionRay(x,y,w,h,l,1.25f,l+width,37.5f);
                 int color=GlassOptics.read(ramp,w,ray);
                 assert (color&0xff0000ff)==0xff00004d;
                 if(x+.5f<l||x+.5f>l+width||y==0||y>=38)assert color==ramp[y*w+x];
@@ -63,6 +89,7 @@ final class GlassOpticsTest {
                 }
             }
         }
+        splitGlass();
         layers();
         int count=0;
         for(int w:new int[]{150,196,230,376})for(int h:new int[]{80,98,120}){

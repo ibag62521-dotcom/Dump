@@ -31,7 +31,7 @@ final class BatchReview {
         for(Batch.Part p:parts)entries.add(new Entry(p,rule));
         a.gap(content,4);
         TextView save=a.action("기록 "+entries.size()+"개 저장",WHITE,this::save);
-        save.setBackground(a.round(a.FILL,26));content.addView(save,a.lp(MATCH,a.dp(52)));
+        save.setBackground(a.tintedGlass(a.FILL,26));content.addView(save,a.lp(MATCH,a.dp(52)));
     }
     final class Entry {
         final Item item=new Item();
@@ -46,7 +46,7 @@ final class BatchReview {
             item.rule=timed?rule:"";
             LinearLayout card=a.box(false),header=a.box(true);
             card.setBackground(a.surface(22));a.pad(card,14,8);
-            TextView badge=a.text(labels[p.type],14,a.ACCENT,true);a.pad(badge,11,5);badge.setBackground(a.round(a.PALE,16));
+            TextView badge=a.text(labels[p.type],14,a.ACCENT,true);a.pad(badge,11,5);badge.setBackground(a.tintedGlass(a.PALE,16));
             header.addView(badge);header.addView(new Space(a),a.flex());
             TextView day=a.action(dayLabel(),a.MUTED,()->{});
             day.setTextSize(14);a.pad(day,5,5);

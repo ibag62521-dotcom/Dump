@@ -52,11 +52,22 @@ public final class NotificationProbe extends Instrumentation {
             check(w>0&&h>0&&dock.getBottom()==viewport,"dock must overlay the scroll area");
             check(a.indicator.getBackground() instanceof GlassSurface,"missing selection lens");
             check(a.indicator.getWidth()>0&&a.nav.getPaddingLeft()==a.dp(6),"tab inset");
+            android.view.ViewGroup entry=(android.view.ViewGroup)dock.getChildAt(0);
+            View field=entry.getChildAt(0),mic=entry.getChildAt(2);
+            check(field.getBackground() instanceof GlassSurface&&mic.getBackground() instanceof GlassSurface,"split glass controls");
+            check(mic.getWidth()==mic.getHeight()&&mic.getWidth()>=a.dp(48),"round mic target");
+            check(mic.getLeft()-field.getRight()==a.dp(9),"mic gap");
+            int gap=(mic.getLeft()+field.getRight())/2,mid=entry.getHeight()/2;
             Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
             Canvas c=new Canvas(b);
             for(int i=0;i<2;i++){
                 a.scroll.scrollTo(0,viewport*i);
+                b.eraseColor(Color.TRANSPARENT);
                 dock.draw(c);
+                check(Color.alpha(b.getPixel(gap,mid))==0,"gap must expose the scrolling surface");
+                int micSample=b.getPixel(mic.getLeft()+a.dp(8),mid);
+                check(i==0?Color.red(micSample)>Color.blue(micSample)+25:
+                    Color.blue(micSample)>Color.red(micSample)+25,"mic must sample its own background");
                 for(int y:new int[]{dock.getChildAt(0).getHeight()/2,a.nav.getTop()+a.nav.getHeight()/2}){
                     int pixel=b.getPixel(w/2,y);
                     int difference=Color.red(pixel)-Color.blue(pixel);

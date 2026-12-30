@@ -4,7 +4,6 @@ import android.animation.ValueAnimator;
 import android.app.*;
 import android.content.*;
 import android.graphics.*;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -73,9 +72,6 @@ public final class FullScreenAlert extends Activity {
         pale=Palette.blend(dark?0xff262332:0xfff2f5fc,dark?palette.mid:palette.bright,dark?.30f:.26f);
         buildScreen();
     }
-    private GradientDrawable round(int color){
-        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(30));return d;
-    }
     private TextView label(float size,int color,boolean bold){
         TextView t=new TextView(this);t.setTextSize(UiStyle.size(size));t.setTextColor(color);
         t.setGravity(Gravity.CENTER);t.setIncludeFontPadding(false);
@@ -85,7 +81,7 @@ public final class FullScreenAlert extends Activity {
         Space s=new Space(this);s.setMinimumHeight(dp(minimum));column.addView(s,new LinearLayout.LayoutParams(-1,dp(minimum),weight));
     }
     private TextView button(String name,int bg,int color,Runnable action){
-        TextView t=label(18,color,true);t.setText(name);t.setBackground(round(bg));t.setMinHeight(dp(56));
+        TextView t=label(18,color,true);t.setText(name);t.setBackground(GlassSurface.tinted(this,30,dark,bg));t.setMinHeight(dp(56));
         t.setPadding(dp(12),dp(8),dp(12),dp(8));t.setOnClickListener(v->action.run());return t;
     }
     private void buildScreen(){

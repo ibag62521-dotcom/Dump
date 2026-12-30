@@ -67,7 +67,7 @@ final class AlertSheet {
         TextView done=a.action(global?"저장":"적용",WHITE,()->{
             save.accept(r.encode());dialog.dismiss();
         });
-        done.setBackground(a.round(a.FILL,26));done.setMinHeight(a.dp(52));
+        done.setBackground(a.tintedGlass(a.FILL,26));done.setMinHeight(a.dp(52));
         footer.addView(done,a.lp(MATCH,WRAP));dialog.footer(footer);
         draw();
     }
@@ -99,17 +99,17 @@ final class AlertSheet {
         exact=a.action("",a.ACCENT,()->{
             if(Build.VERSION.SDK_INT>=31)launch(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+a.getPackageName())));
         });
-        allow.setBackground(a.round(a.FIELD,17));exact.setBackground(a.round(a.FIELD,17));
+        allow.setBackground(a.tintedGlass(a.FIELD,17));exact.setBackground(a.tintedGlass(a.FIELD,17));
         p.stack.addView(allow,a.lp(MATCH,WRAP));a.gap(p.stack,7);
         p.stack.addView(exact,a.lp(MATCH,WRAP));a.gap(p.stack,7);
         if(r.fullScreen()){
-            fullAccess=a.action("",a.ACCENT,this::fullPermission);fullAccess.setBackground(a.round(a.FIELD,17));
+            fullAccess=a.action("",a.ACCENT,this::fullPermission);fullAccess.setBackground(a.tintedGlass(a.FIELD,17));
             p.stack.addView(fullAccess,a.lp(MATCH,WRAP));a.gap(p.stack,7);
         }
         String state=!Alerts.channelEnabled(a,r)?" · 꺼짐":r.style>=2&&!Alerts.popupEnabled(a,r)?" · 팝업 꺼짐":"";
         TextView channel=a.action("소리와 배너"+state,a.ACCENT,()->launch(new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE,a.getPackageName()).putExtra(Settings.EXTRA_CHANNEL_ID,Alerts.channel(a,r))));
-        channel.setBackground(a.round(a.FIELD,17));p.stack.addView(channel,a.lp(MATCH,WRAP));
+        channel.setBackground(a.tintedGlass(a.FIELD,17));p.stack.addView(channel,a.lp(MATCH,WRAP));
         p.dialog.setOnDismissListener(d->{allow=null;exact=null;fullAccess=null;status();});
         status();p.dialog.show();
     }

@@ -106,17 +106,14 @@ public class MainActivity extends Activity {
     }
     Drawable lens(int r,boolean panel){
         if(!panel)return new GlassSurface(this,r,false);
-        int[] shades=dark?new int[]{colors.tint(0xf3312a30),colors.tint(0xe51e191e),colors.tint(0xf2292329)}
-            :new int[]{0xf4ffffff,colors.tint(0xeafff3f5),0xf5ffffff};
-        GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TL_BR,shades);
-        g.setCornerRadius(dp(r));g.setStroke(Math.max(1,dp(.8f)),dark?colors.tint(0x57ffe1df):0xeaffffff);
-        return g;
+        return tintedGlass(colors.tint(dark?0xe42a262d:0xe5fffafa),r);
     }
     GlassSurface selectedGlass(float radius){return new GlassSurface(this,radius,true);}
-    GradientDrawable surface(int radius){
-        GradientDrawable g=round(dark?colors.tint(0x54523f46):0xcfffffff,radius);
-        g.setStroke(Math.max(1,dp(.7f)),colors.tint(dark?0x31ffdedf:0x237c353d));
-        return g;
+    GlassSurface tintedGlass(int color,float radius){
+        return GlassSurface.tinted(this,radius,dark,color);
+    }
+    GlassSurface surface(int radius){
+        return tintedGlass(dark?colors.tint(0x69483b43):0xd6ffffff,radius);
     }
     Drawable track(){
         return lens(26,false);
@@ -126,10 +123,10 @@ public class MainActivity extends Activity {
         parent.addView(card,lp(MATCH,WRAP));return card;
     }
     void glass(View v,int r){
-        v.setBackground(lens(r,false));v.setElevation(dp(5));
+        v.setBackground(lens(r,false));v.setElevation(dp(4));
         if(android.os.Build.VERSION.SDK_INT>=28){
-            v.setOutlineAmbientShadowColor(dark?colors.tint(0xff120307):colors.tint(0xffb5727d));
-            v.setOutlineSpotShadowColor(dark?colors.tint(0xff0c0204):colors.tint(0xffd68c93));
+            v.setOutlineAmbientShadowColor(dark?colors.tint(0xff120307):colors.tint(0xff69636b));
+            v.setOutlineSpotShadowColor(dark?colors.tint(0xff0c0204):colors.tint(0xff837b83));
         }
     }
     MultiSelect selection;
@@ -140,6 +137,7 @@ public class MainActivity extends Activity {
     }
     int sheets;
     Waves homeWaves;
+    FrameLayout homeCard;
     Backdrop backdrop;
     void blur(boolean open){
         boolean covered=sheets>0;
@@ -200,15 +198,10 @@ public class MainActivity extends Activity {
         scroll.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->v.setClipBounds(new Rect(0,0,r-l,b-t)));
         body=box(false);scroll.addView(body,new ScrollView.LayoutParams(MATCH,WRAP));
         dock=new GlassDock(this);dock.mount();
-        FrameLayout quickGlass=new FrameLayout(this);glass(quickGlass,30);
-        LinearLayout quick=box(true);pad(quick,5,3);
-        TextView prompt=quickPrompt=text("",17,MUTED,true);pad(prompt,16,8);
-        prompt.setSingleLine();prompt.setEllipsize(TextUtils.TruncateAt.END);refreshPrompt();
-        quick.addView(prompt,flex());View div=new View(this);div.setBackgroundColor(LINE);quick.addView(div,lp(dp(1),dp(23)));
-        quick.addView(icon("마이크",dockAccent(),26,this::voice),lp(dp(53),dp(48)));
-        tap(quick,()->edit(null,draft));
-        quickGlass.addView(quick,new FrameLayout.LayoutParams(MATCH,WRAP));
-        dock.addView(quickGlass,lp(MATCH,WRAP));gap(dock,11);
+        quickPrompt=text("",17,INK,true);pad(quickPrompt,20,8);
+        quickPrompt.setSingleLine();quickPrompt.setEllipsize(TextUtils.TruncateAt.END);refreshPrompt();
+        tap(quickPrompt,()->edit(null,draft));
+        dock.addEntry(quickPrompt,icon("마이크",dockAccent(),25,this::voice));
         nav=new GlassTabs(this);glass(nav,34);nav.setClipToOutline(true);pad(nav,6,6);
         nav.setClickable(true);nav.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         dock.addView(nav,lp(MATCH,dp(67)));
@@ -418,7 +411,7 @@ public class MainActivity extends Activity {
     final Set<String> foldedCategories=new HashSet<>();
     void render(boolean animate){
         selection.reset();renderGeneration++;body.removeAllViews();gap(body,tab==0?10:16);
-        homeFeed=null;homeWaves=null;inbox=null;
+        homeFeed=null;homeWaves=null;homeCard=null;inbox=null;
         if(tab==0)home();
         else if(tab==3){page(tabs[tab],"");calendar();}
         else{
@@ -509,9 +502,7 @@ public class MainActivity extends Activity {
         FrameLayout button=new FrameLayout(this);
         if(independent)button.setContentDescription(labels[type]+" 추가");
         FrameLayout circle=new FrameLayout(this);
-        GradientDrawable bg=round(onCard?colors.tint(0x552e0207):PALE,24);
-        if(onCard)bg.setStroke(Math.max(1,dp(.7f)),0x80ffffff);
-        circle.setBackground(bg);
+        circle.setBackground(tintedGlass(onCard?0x28ffffff:PALE,24));
         circle.addView(new Symbol(this,"추가",onCard?WHITE:ACCENT),new FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER));
         int size=dp(onCard?36:29);
         button.addView(circle,new FrameLayout.LayoutParams(size,size,Gravity.CENTER));
@@ -540,8 +531,8 @@ public class MainActivity extends Activity {
         Item focus=next!=null?next:events.isEmpty()?null:events.get(events.size()-1);
         homeWaves=new Waves(this,dark,colors,false);
         homeWaves.setCovered(sheets>0);
-        FrameLayout card=new FrameLayout(this);card.addView(homeWaves,new FrameLayout.LayoutParams(MATCH,MATCH));
-        LinearLayout info=box(false);info.setGravity(Gravity.CENTER_VERTICAL);pad(info,21,14);
+        FrameLayout card=homeCard=new FrameLayout(this);card.addView(homeWaves,new FrameLayout.LayoutParams(MATCH,MATCH));
+        LinearLayout info=box(false);info.setGravity(focus==null?Gravity.TOP:Gravity.CENTER_VERTICAL);pad(info,21,14);
         if(focus!=null){
             String label=current&&next!=null?"다가오는 일정":focus.time.isEmpty()?"일정":homeDay.isBefore(today)||current?"지난 일정":"첫 일정";
             info.addView(text(label,14,0xeaffffff,true));gap(info,3);
@@ -565,12 +556,12 @@ public class MainActivity extends Activity {
         card.addView(add,plus);
         if(focus==null)tap(card,()->edit(null,draft,EVENT));
         else selection.bind(card,add,focus,true,()->edit(focus,""));
-        feed.addView(card,lp(MATCH,WRAP));
+        if(focus!=null)feed.addView(card,lp(MATCH,WRAP));
         for(Item e:events)if(e!=focus)row(feed,e,false,null);
         for(int k:new int[]{TASK,COST,NOTE}){
             List<Item> group=new ArrayList<>();
             for(Item i:items)if(i.type==k)group.add(i);
-            gap(feed,11);
+            if(feed.getChildCount()>0)gap(feed,11);
             LinearLayout section=group(feed);
             LinearLayout h=box(true);h.setPadding(dp(4),0,0,0);
             h.setTag("section:"+labels[k]);
@@ -593,6 +584,11 @@ public class MainActivity extends Activity {
 
             }
             for(Item i:group)row(section,i,false,null);
+        }
+        // Keep real events prominent. An empty schedule is the final add card.
+        if(focus==null){
+            gap(feed,11);
+            feed.addView(card,lp(MATCH,WRAP));
         }
     }
     void row(LinearLayout parent,Item i,boolean detail,Dialog dialog){
@@ -619,7 +615,7 @@ public class MainActivity extends Activity {
             });
             l.addView(check,lp(dp(44),dp(46)));
         }else{
-            FrameLayout badge=new FrameLayout(this);badge.setBackground(round(PALE,12));
+            FrameLayout badge=new FrameLayout(this);badge.setBackground(tintedGlass(PALE,12));
             if(i.type==COST)badge.setContentDescription(i.icon().label+" 아이콘");
             badge.addView(new Symbol(this,i.type==COST?i.icon().key:i.type==EVENT?"캘린더":labels[i.type],ACCENT),new FrameLayout.LayoutParams(dp(22),dp(22),Gravity.CENTER));
             LinearLayout.LayoutParams p=lp(dp(36),dp(36));p.setMargins(dp(4),0,dp(4),0);l.addView(badge,p);
@@ -710,7 +706,7 @@ public class MainActivity extends Activity {
     void offerUndo(String message,long id,Runnable restore){
         if(undoBar!=null){undoBar.animate().cancel();root.removeView(undoBar);}
         LinearLayout bar=box(true);undoBar=bar;
-        bar.setBackground(round(dark?colors.tint(0xffffe6e8):colors.tint(0xff2d191f),23));bar.setElevation(dp(12));
+        bar.setBackground(tintedGlass(dark?colors.tint(0xffffe6e8):colors.tint(0xff2d191f),23));bar.setElevation(dp(12));
         bar.setPadding(dp(16),dp(2),dp(6),dp(2));
         TextView note=text(message,15,dark?colors.tint(0xff2d191f):WHITE,true);
         note.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -740,7 +736,7 @@ public class MainActivity extends Activity {
     }
     EditText field(String hint,String initial){
         EditText e=new EditText(this);e.setTypeface(bodyFont);e.setLetterSpacing(-.012f);e.setTextSize(UiStyle.size(17));e.setTextColor(INK);e.setHintTextColor(MUTED);
-        e.setBackground(round(FIELD,16));e.setHint(hint);e.setText(initial);pad(e,14,13);e.setSelection(initial.length());return e;
+        e.setBackground(tintedGlass(FIELD,16));e.setHint(hint);e.setText(initial);pad(e,14,13);e.setSelection(initial.length());return e;
     }
     void keyboard(EditText e){
         // Wait for the dialog's first focused frame instead of racing the window manager.
@@ -814,7 +810,7 @@ public class MainActivity extends Activity {
         if(span){
             String end=date.format(DateTimeFormatter.ofPattern("M월 d일",Locale.KOREAN));
             TextView info=text("",14,MUTED,false);pad(info,5,9);list.addView(info,lp(MATCH,WRAP));
-            LinearLayout options=box(true);options.setBackground(round(FIELD,24));pad(options,3,3);list.addView(options,lp(MATCH,WRAP));
+            LinearLayout options=box(true);options.setBackground(track());pad(options,3,3);list.addView(options,lp(MATCH,WRAP));
             TextView[] buttons={action(end+"만",MUTED,()->{}),action("오늘부터 매일",MUTED,()->{})};
             Runnable paint=()->{
                 for(int k=0;k<2;k++){
@@ -844,7 +840,7 @@ public class MainActivity extends Activity {
         boolean[] ready={!pair.ambiguous[0],!pair.ambiguous[1]};
         for(int i=0;i<2;i++){
             int n=i;
-            LinearLayout card=box(false);card.setBackground(round(FIELD,21));pad(card,10,7);
+            LinearLayout card=box(false);card.setBackground(tintedGlass(FIELD,21));pad(card,10,7);
             names[i]=field("일정 이름",pair.titles[i]);names[i].setSingleLine(true);
             names[i].setBackgroundColor(0);pad(names[i],8,8);
             card.addView(names[i],lp(MATCH,WRAP));
@@ -909,7 +905,7 @@ public class MainActivity extends Activity {
             if(old==null)finishDraft();d.dismiss();parent.dismiss();render(true);toast("일정 "+rows.length+"개를 저장했어요.");
             for(Item row:rows)if(row.fire>0){afterSave(row);break;}
         });
-        confirm.setBackground(round(FILL,26));list.addView(confirm,lp(MATCH,dp(52)));
+        confirm.setBackground(tintedGlass(FILL,26));list.addView(confirm,lp(MATCH,dp(52)));
     }
     void edit(Item old,String start){edit(old,start,-1);}
     void edit(Item old,String start,int preset){
@@ -926,7 +922,7 @@ public class MainActivity extends Activity {
         // Keep the actual editor (and therefore the draft) unchanged while showing the summary.
         TextView organizedText=text("",17,ACCENT,true);
         organizedText.setGravity(Gravity.START|Gravity.TOP);organizedText.setMinLines(2);
-        organizedText.setBackground(round(FIELD,16));pad(organizedText,14,13);
+        organizedText.setBackground(tintedGlass(FIELD,16));pad(organizedText,14,13);
         organizedText.setVisibility(View.GONE);panel.addView(organizedText,lp(MATCH,WRAP));gap(panel,12);
         FrameLayout segments=new FrameLayout(this);
         segments.setBackground(track());
@@ -961,7 +957,7 @@ public class MainActivity extends Activity {
         });
         top.addView(icon("닫기",MUTED,24,dialog::dismiss),lp(dp(44),dp(44)));
         TextView split=action("일정 2개로 나누기",ACCENT,()->{});
-        split.setBackground(round(PALE,23));
+        split.setBackground(tintedGlass(PALE,23));
         panel.addView(split,lp(MATCH,WRAP));
         TextView save=action("저장",WHITE,()->{});
         class Editor {
@@ -1014,7 +1010,7 @@ public class MainActivity extends Activity {
                 for(int n=0;n<Math.min(3,batch.size());n++){
                     Batch.Part p=batch.get(n);
                     LinearLayout line=box(true);pad(line,12,6);line.setMinimumHeight(dp(46));
-                    line.setBackground(round(FIELD,17));
+                    line.setBackground(tintedGlass(FIELD,17));
                     if(p.type==COST)line.addView(new Symbol(MainActivity.this,ExpenseIcons.resolve(p.title,"").key,ACCENT),lp(dp(22),dp(22)));
                     line.addView(text(labels[p.type],14,ACCENT,true));
                     TextView name=text(p.title,16,INK,true);pad(name,12,1);name.setSingleLine(true);name.setEllipsize(TextUtils.TruncateAt.END);
@@ -1028,7 +1024,7 @@ public class MainActivity extends Activity {
                     gap(batchPanel,8);
                     TextView more=action("+ "+(batch.size()-3)+"개 더 보기  ›",ACCENT,this::reviewBatch);
                     more.setTextSize(14);pad(more,16,3);more.setMinHeight(dp(40));
-                    more.setBackground(round(PALE,22));
+                    more.setBackground(tintedGlass(PALE,22));
                     LinearLayout.LayoutParams position=lp(WRAP,dp(40));position.gravity=Gravity.CENTER_HORIZONTAL;
                     batchPanel.addView(more,position);gap(batchPanel,6);
                 }
@@ -1180,7 +1176,7 @@ public class MainActivity extends Activity {
             else if(!ui.batch.isEmpty())ui.reviewBatch();
             else if(ui.proposal!=null)review(ui.proposal,old,ui.date,dialog,ui.rule);
         });
-        tap(save,ui::save);save.setBackground(round(FILL,25));gap(panel,6);panel.addView(save,lp(MATCH,dp(51)));
+        tap(save,ui::save);save.setBackground(tintedGlass(FILL,25));gap(panel,6);panel.addView(save,lp(MATCH,dp(51)));
         if(!fresh){
             LinearLayout buttons=box(true);
             buttons.addView(action(item.saved?"보관 해제":"보관함으로",ACCENT,()->{

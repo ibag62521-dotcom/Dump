@@ -33,7 +33,7 @@ final class BulkEditor {
         for(int t:new int[]{EVENT,TASK,NOTE,COST})if(counts[t]>0)types.add(labels[t]+" "+counts[t]+"개");
         stack.addView(a.text(rows.size()+"개 선택  ·  "+types,14,a.MUTED,false),a.lp(MATCH,WRAP));
         fields=a.box(false);stack.addView(fields,a.lp(MATCH,WRAP));
-        apply=a.action("",WHITE,this::save);apply.setBackground(a.round(a.FILL,26));
+        apply=a.action("",WHITE,this::save);apply.setBackground(a.tintedGlass(a.FILL,26));
         apply.setMinHeight(a.dp(52));dialog.footer(apply);
         draw();dialog.show();
     }
@@ -104,7 +104,7 @@ final class BulkEditor {
                 p.dialog.setOnDismissListener(d->{if(dialog.isShowing())pick.accept(index);});
                 p.dialog.dismiss();
             });
-            if(j==0)option.setBackground(a.round(Palette.alpha(a.ACCENT,a.dark?32:17),15));
+            if(j==0)option.setBackground(a.selectedGlass(15));
             card.addView(option,a.lp(MATCH,WRAP));
         }
         p.dialog.show();

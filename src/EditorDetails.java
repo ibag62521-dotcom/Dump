@@ -24,7 +24,7 @@ final class EditorDetails extends FrameLayout {
     EditorDetails(MainActivity host,View alarm,EditText price,EditText title){
         super(host);
         this.alarm=alarm;this.price=price;this.title=title;
-        setBackground(host.round(host.FIELD,17));
+        setBackground(host.tintedGlass(host.FIELD,17));
         price.setBackground(null);
         LinearLayout row=host.box(true);
         amount=row;

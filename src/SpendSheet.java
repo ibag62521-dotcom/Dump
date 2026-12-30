@@ -39,7 +39,7 @@ final class SpendSheet {
         a.gap(content,16);
         dialog=a.sheet(content);
         top.addView(a.icon("닫기",a.MUTED,23,dialog::dismiss),a.lp(a.dp(44),a.dp(44)));
-        TextView close=a.action("닫기",a.ACCENT,dialog::dismiss);close.setBackground(a.round(a.PALE,26));
+        TextView close=a.action("닫기",a.ACCENT,dialog::dismiss);close.setBackground(a.tintedGlass(a.PALE,26));
         content.addView(close,a.lp(MATCH,a.dp(52)));
         render();
     }
@@ -56,7 +56,7 @@ final class SpendSheet {
         SpendSummary<Item> summary=SpendSummary.of(expenses,period,now,i->i.day,i->i.cost);
         results.removeAllViews();
         LinearLayout total=a.box(false);total.setGravity(Gravity.START);a.pad(total,18,13);
-        total.setBackground(a.round(a.FIELD,23));
+        total.setBackground(a.tintedGlass(a.FIELD,23));
         total.addView(a.text(PERIODS[period]+" 지출 합계",15,a.MUTED,true),a.lp(MATCH,WRAP));a.gap(total,8);
         TextView amount=a.text(won(summary.total),33,a.ACCENT,true);
         amount.setSingleLine(true);amount.setAutoSizeTextTypeUniformWithConfiguration(17,33,1,TypedValue.COMPLEX_UNIT_SP);
@@ -78,7 +78,7 @@ final class SpendSheet {
                 Item item=group.items.get(n);
                 if(n>0)((LinearLayout.LayoutParams)a.line(card).getLayoutParams()).leftMargin=a.dp(48);
                 LinearLayout row=a.box(true);row.setMinimumHeight(a.dp(55));a.pad(row,5,7);
-                FrameLayout badge=new FrameLayout(a);badge.setBackground(a.round(a.PALE,12));
+                FrameLayout badge=new FrameLayout(a);badge.setBackground(a.tintedGlass(a.PALE,12));
                 badge.setContentDescription(item.icon().label+" 아이콘");
                 badge.addView(new Art.Symbol(a,item.icon().key,a.ACCENT),new FrameLayout.LayoutParams(a.dp(20),a.dp(20),Gravity.CENTER));
                 row.addView(badge,a.lp(a.dp(34),a.dp(34)));

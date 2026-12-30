@@ -84,7 +84,7 @@ final class MotionSheet extends Dialog {
             }
         };
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(Build.VERSION.SDK_INT>=31?a.lens(31,true):a.round(a.dark?a.colors.tint(0xfc291d21):a.colors.tint(0xfcfff8f8),31));
+        panel.setBackground(a.lens(31,true));
         panel.setClipToOutline(true);
         panel.setElevation(a.dp(9));
         panel.setClickable(true);

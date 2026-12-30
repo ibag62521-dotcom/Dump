@@ -47,7 +47,7 @@ final class ExpensePicker {
         top.addView(a.icon("닫기",a.MUTED,23,dialog::dismiss),a.lp(a.dp(44),a.dp(44)));
         header.addView(top,a.lp(MATCH,WRAP));a.gap(header,9);
         LinearLayout example=a.box(true);example.setBackground(a.surface(18));a.pad(example,12,10);
-        preview=new FrameLayout(a);preview.setBackground(a.round(a.PALE,14));
+        preview=new FrameLayout(a);preview.setBackground(a.tintedGlass(a.PALE,14));
         example.addView(preview,a.lp(a.dp(46),a.dp(46)));
         LinearLayout labels=a.box(false);a.pad(labels,12,0);
         TextView text=a.text(title.isEmpty()?"지출":title,17,a.INK,true);
@@ -72,7 +72,7 @@ final class ExpensePicker {
             FrameLayout tile=new FrameLayout(a);tiles.put(icon,tile);
             tile.setContentDescription(icon.label);
             tile.addView(new Art.Symbol(a,icon.key,a.ACCENT),new FrameLayout.LayoutParams(a.dp(27),a.dp(27),Gravity.CENTER));
-            View mark=new Art.Symbol(a,"완료",WHITE);mark.setBackground(a.round(a.FILL,10));
+            View mark=new Art.Symbol(a,"완료",WHITE);mark.setBackground(a.tintedGlass(a.FILL,10));
             FrameLayout.LayoutParams spot=new FrameLayout.LayoutParams(a.dp(15),a.dp(15),Gravity.TOP|Gravity.END);
             spot.setMargins(0,a.dp(3),a.dp(3),0);tile.addView(mark,spot);
             a.tap(tile,()->{choice=icon.key;automatic=false;paint();});
@@ -80,7 +80,7 @@ final class ExpensePicker {
             p.setMargins(a.dp(3),0,a.dp(3),0);row.addView(tile,p);
         }
         TextView apply=a.action("적용",WHITE,()->{save.accept(automatic?"":choice);dialog.dismiss();});
-        apply.setBackground(a.round(a.FILL,26));
+        apply.setBackground(a.tintedGlass(a.FILL,26));
         // On a small or landscape display let the header scroll with the options.
         if(a.getResources().getConfiguration().screenHeightDp>=540)dialog.pin(header);
         else list.addView(header,0,a.lp(MATCH,WRAP));
@@ -100,7 +100,7 @@ final class ExpensePicker {
         for(Map.Entry<ExpenseIcons,FrameLayout> e:tiles.entrySet()){
             FrameLayout tile=e.getValue();boolean on=e.getKey()==icon;
             tile.setSelected(on);tile.getChildAt(1).setVisibility(on?View.VISIBLE:View.INVISIBLE);
-            tile.setBackground(on?a.selectedGlass(15):a.round(a.FIELD,15));
+            tile.setBackground(on?a.selectedGlass(15):a.tintedGlass(a.FIELD,15));
         }
     }
 }
