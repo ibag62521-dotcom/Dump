@@ -1,4 +1,4 @@
-# Candidate build: 1.10.5 (shared in-field organizer control)
+# Candidate build: 1.10.5 (in-field organizer and multiline share verification)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:
