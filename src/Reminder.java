@@ -32,7 +32,13 @@ final class Reminder {
     }
     boolean fullScreen(){return style==3;}
     boolean fullSoundEnabled(){return enabled&&fullScreen()&&sound&&fullVolume>0;}
-    boolean useFullScreen(boolean permission){return enabled&&fullScreen()&&permission;}
+    enum Presentation { STANDARD, POPUP, FULL_SCREEN, LOCKED_NOTICE }
+    // Decide at delivery time, including each lead, due and snoozed occurrence.
+    Presentation presentation(boolean interactive,boolean keyguard,boolean canLaunch){
+        if(!enabled||!fullScreen())return Presentation.STANDARD;
+        if(interactive&&!keyguard)return Presentation.POPUP;
+        return canLaunch?Presentation.FULL_SCREEN:Presentation.LOCKED_NOTICE;
+    }
     boolean hideContent(boolean locked){return hidden&&locked;}
     String leadLabel(){
         if(lead==0)return "정시";

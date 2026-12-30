@@ -90,8 +90,8 @@ final class AlertSheet {
     void fullStatus(){
         if(fullHint==null)return;
         boolean granted=Alerts.fullScreenAllowed(a);
-        fullHint.setText(granted?"미리 알림과 정시 알림을 잠금 화면과 Dump 안에서 전체 화면으로 열어요. 다른 앱 사용 중에는 팝업으로 표시될 수 있어요."
-            :"잠금 화면에 표시하려면 기기 알림 설정에서 전체 화면 권한을 허용해 주세요. 테스트는 바로 열려요.");
+        fullHint.setText(granted?"화면이 꺼져 있거나 잠겨 있으면 전체 화면으로, 휴대폰 사용 중에는 팝업으로 알려 드려요."
+            :"잠금 중에는 일반 알림으로, 사용 중에는 팝업으로 알려 드려요. 전체 화면을 쓰려면 기기 알림 설정에서 권한을 허용해 주세요.");
     }
     void deviceSettings(){
         GlassPrompt p=new GlassPrompt(a,"알림 설정","기기 알림 설정",false);

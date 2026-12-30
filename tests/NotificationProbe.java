@@ -51,12 +51,18 @@ public final class NotificationProbe extends Instrumentation {
                 fixture(db,3,10);
             }else{
                 check(Alerts.allowed(c)&&Alerts.exact(c),"missing access");
+                check(c.getSystemService(PowerManager.class).isInteractive()
+                    &&!c.getSystemService(KeyguardManager.class).isKeyguardLocked(),"expected unlocked screen");
                 for(int mode=0;mode<4;mode++){
                     Records.Item i=fixture(db,mode,0);
                     Notification n=posted(c,i.id);
                     check(n.getChannelId().startsWith("reminder."+mode+"."),"wrong mode");
                     check(n.contentIntent!=null&&n.actions.length==2,"missing controls");
-                    check((n.fullScreenIntent!=null)==(mode==3&&Alerts.fullScreenAllowed(c)),"full-screen policy");
+                    check(n.fullScreenIntent==null,"unexpected full-screen intent while using phone");
+                    if(mode==3){
+                        check(Notification.CATEGORY_REMINDER.equals(n.category),"unlocked popup category");
+                        check(!n.getChannelId().endsWith(".app-volume"),"popup needs channel sound");
+                    }
                     NotificationChannel ch=c.getSystemService(NotificationManager.class).getNotificationChannel(n.getChannelId());
                     check(ch.getImportance()==(mode==0?2:mode==1?3:4),"importance");
                     if(mode==0)check(!ch.shouldVibrate()&&ch.getSound()==null,"silent");

@@ -354,6 +354,10 @@ PYVOL
   sleep 2
   adb shell dumpsys activity activities > /tmp/foreground-alert.txt
   grep -E '(mResumedActivity|topResumedActivity).*FullScreenAlert' /tmp/foreground-alert.txt
+  adb shell dumpsys notification --noredact > /tmp/full-preview-notifications.txt
+  if grep -E 'NotificationRecord.*pkg=app.isol.dump .*tag=dump\.(test\.|0 )' /tmp/full-preview-notifications.txt; then
+    echo 'Unexpected notification during full-screen preview'; exit 1
+  fi
   dump_ui /tmp/full-alert.xml
   grep -q '테스트 알림' /tmp/full-alert.xml
   grep -q '10분 후 다시 알림' /tmp/full-alert.xml

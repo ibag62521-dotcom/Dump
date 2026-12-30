@@ -301,7 +301,7 @@ public class MainActivity extends Activity {
         if(!Alerts.allowed(this))askNotifications();
         else if(!Alerts.channelEnabled(this,r))toast("기기 알림 설정에서 이 알림 카테고리를 켜 주세요.");
         else if(!Alerts.exact(this))toast("정확한 알림 권한이 없어 알림이 늦을 수 있어요.");
-        else if(r.fullScreen()&&!Alerts.fullScreenAllowed(this))toast("전체 화면 권한이 없어 팝업으로 알려 드려요.");
+        else if(r.fullScreen()&&!Alerts.fullScreenAllowed(this))toast("전체 화면 권한이 없어 잠금 중에는 일반 알림으로 알려 드려요.");
         else if(r.style>=2&&!Alerts.popupEnabled(this,r))toast("기기 설정에서 이 카테고리의 팝업을 켜 주세요.");
     }
     public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
@@ -342,13 +342,8 @@ public class MainActivity extends Activity {
         if(android.os.Build.VERSION.SDK_INT>=33)registerReceiver(syncReceiver,f,Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(syncReceiver,f);
     }
-    protected void onPause(){
-        if(Alerts.visible.get()==this)Alerts.visible.clear();
-        super.onPause();
-    }
     protected void onResume(){
         super.onResume();
-        Alerts.visible=new java.lang.ref.WeakReference<Activity>(this);
         CalendarLink.watch(this);CalendarLink.changed(this);Widgets.refresh(this);
         Alerts.refresh(db,false);
         if(alertSheet!=null)alertSheet.status();

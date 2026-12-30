@@ -142,7 +142,8 @@ public final class FullScreenAlert extends Activity {
             ()->Alerts.soundOpened(record,token),()->Alerts.soundFailed(record,token));
     }
     private void respond(String action){
-        controlledPlayer.stop();if(demo&&testTag!=null)Alerts.clearTest(this,testTag);else Alerts.clear(this,id);
+        controlledPlayer.stop();
+        if(demo)Alerts.clearTest(this,testTag);else Alerts.clear(this,id);
         if(!demo)sendBroadcast(new Intent(this,Alerts.class).setAction(action).setData(Uri.parse("dump://record/"+id)).putExtra("note",id));
         finish();
     }

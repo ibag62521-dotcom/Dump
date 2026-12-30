@@ -1,4 +1,4 @@
-# Candidate build: 1.9.4 (category-aware editable titles)
+# Candidate build: 1.9.5 (screen-aware reminder delivery)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

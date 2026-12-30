@@ -1,5 +1,6 @@
 package app.isol.dump;
 import java.time.*;
+import static app.isol.dump.Reminder.Presentation.*;
 final class ReminderTest {
     static ZoneId z=ZoneId.of("Asia/Seoul");
     static long ms(String s){return LocalDateTime.parse(s).atZone(z).toInstant().toEpochMilli();}
@@ -30,10 +31,13 @@ final class ReminderTest {
         old.style=3;old.fullSound="content://media/internal/audio/media/7";
         Reminder alert=new Reminder(old.encode());
         assert alert.fullScreen()&&alert.fullSound.equals(old.fullSound);
-        assert alert.useFullScreen(true)&&!alert.useFullScreen(false);
+        assert alert.presentation(true,false,true)==POPUP;
+        assert alert.presentation(false,false,true)==FULL_SCREEN;
+        assert alert.presentation(true,true,true)==FULL_SCREEN;
+        assert alert.presentation(true,true,false)==LOCKED_NOTICE;
         assert alert.hideContent(true)&&!alert.hideContent(false);
         alert.hidden=false;assert !alert.hideContent(true);
-        alert.style=2;assert !alert.useFullScreen(true);
+        alert.style=2;assert alert.presentation(false,true,true)==STANDARD;
         assert new Reminder(alert.encode()).fullSound.equals(old.fullSound);
         assert old.fullVolume==100;
         alert.fullSound="content://media/internal/audio/media/7,8";
@@ -57,7 +61,14 @@ final class ReminderTest {
             long initial=start-60000L*lead;
             assert y.next(d,"13:00",initial-1,z)==initial;
             assert y.isEarly(d,"13:00",initial,z)==(lead>0);
-            assert y.useFullScreen(true)==(style==3)&&!y.useFullScreen(false);
+            for(boolean interactive:new boolean[]{true,false})
+            for(boolean locked:new boolean[]{true,false})
+            for(boolean access:new boolean[]{true,false}){
+                Reminder.Presentation actual=y.presentation(interactive,locked,access);
+                if(style!=3)assert actual==STANDARD;
+                else if(locked||!interactive)assert actual==(access?FULL_SCREEN:LOCKED_NOTICE);
+                else assert actual==POPUP;
+            }
             assert y.hideContent(true)==hidden&&!y.hideContent(false);
             if(lead>0&&at){
                 assert y.next(d,"13:00",initial,z)==start;
@@ -66,9 +77,10 @@ final class ReminderTest {
             }
             if(repeat==0&&!at)assert y.next(d,"13:00",initial,z)==0;
             y.enabled=false;assert y.next(d,"13:00",initial-1,z)==0;
+            assert y.presentation(false,true,true)==STANDARD;
             combinations++;
         }
-        System.out.println("Passed "+combinations+" notification setting combinations");
+        System.out.println("Passed "+combinations+" notification setting combinations, "+(8*combinations)+" screen/access cases");
         FullSoundGate gate=new FullSoundGate();
         gate.register(9,1);assert gate.contains(9,1);
         gate.register(9,2);assert !gate.take(9,1)&&gate.contains(9,2);

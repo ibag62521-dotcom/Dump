@@ -23,7 +23,6 @@ import app.isol.dump.Records.Item;
 
 public final class Alerts extends BroadcastReceiver {
     static final String FIRE="app.isol.dump.FIRE",DELAY="app.isol.dump.DELAY",DONE="app.isol.dump.DONE",OPEN="app.isol.dump.OPEN";
-    static volatile java.lang.ref.WeakReference<Activity> visible=new java.lang.ref.WeakReference<>(null);
     private static final int BLOCKED=0, POSTED=1, WAIT_SOUND=2;
     static final int FLAGS=PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE;
     static SharedPreferences prefs(Context c){return c.getSharedPreferences("reminders",0);}
@@ -74,12 +73,17 @@ public final class Alerts extends BroadcastReceiver {
     }
     static void test(Context context,Reminder r,Consumer<String> status){
         Context c=context.getApplicationContext();
+        // A user-initiated preview owns the screen. Do not also post a heads-up.
+        if(r.fullScreen()&&context instanceof Activity){
+            clearTest(c,tests.current());
+            context.startActivity(new Intent(context,FullScreenAlert.class).putExtra("demo",true).putExtra("note",0L)
+                .putExtra("previewOnly",true).putExtra("early",r.lead>0).putExtra("lead",r.lead).putExtra("rule",r.encode()));
+            status.accept(!allowed(c)||!channelEnabled(c,r)?"미리보기만 열었어요. 실제 알림은 기기 알림 설정에서 허용해 주세요."
+                :!fullScreenAllowed(c)?"미리보기를 열었어요. 잠금 화면은 전체 화면 권한이 필요해요.":"전체 화면 미리보기를 열었어요.");
+            return;
+        }
         if(!allowed(c)||!channelEnabled(c,r)){
-            if(r.fullScreen()&&context instanceof Activity){
-                context.startActivity(new Intent(context,FullScreenAlert.class).putExtra("demo",true).putExtra("note",0L)
-                    .putExtra("previewOnly",true).putExtra("early",r.lead>0).putExtra("lead",r.lead).putExtra("rule",r.encode()));
-                status.accept("미리보기만 열었어요. 실제 알림은 기기 알림 설정에서 허용해 주세요.");
-            }else status.accept("기기 알림 설정에서 앱 알림과 선택한 카테고리를 켜 주세요.");
+            status.accept("기기 알림 설정에서 앱 알림과 선택한 카테고리를 켜 주세요.");
             return;
         }
         String previous=tests.current(),tag=tests.begin(SystemClock.elapsedRealtime());
@@ -95,7 +99,6 @@ public final class Alerts extends BroadcastReceiver {
             NotificationManager nm=c.getSystemService(NotificationManager.class);
             if(!active(nm,tag)){status.accept("알림창에서 표시 여부를 확인해 주세요.");return;}
             if(!popupAllowed)status.accept("알림창에 전송됨 · 팝업 카테고리 설정을 확인해 주세요.");
-            else if(r.fullScreen())status.accept(fullScreenAllowed(c)?"전체 화면 테스트 전송됨":"미리보기 전송됨 · 잠금 화면은 전체 화면 권한이 필요해요.");
             else if(r.style>=2)status.accept("알림창에 전송됨 · 팝업 표시는 기기 설정과 연속 알림 제한을 따라요.");
             else status.accept("알림창에 전송됨");
         },650);
@@ -129,6 +132,20 @@ public final class Alerts extends BroadcastReceiver {
         if(vibrate>0)ch.setVibrationPattern(vibrate==1?new long[]{0,180}:new long[]{0,340,140,420,140,340});
         ch.enableVibration(vibrate!=0);
         nm.createNotificationChannel(ch);
+        return id;
+    }
+    // No heads-up if the lock screen cannot launch the activity or its player fails.
+    // Channel importance is immutable, so leave the user's popup channel untouched.
+    private static String lockedChannel(NotificationManager nm,NotificationChannel source){
+        if(source.getImportance()<NotificationManager.IMPORTANCE_HIGH)return source.getId();
+        String id=source.getId()+".locked";
+        if(nm.getNotificationChannel(id)==null){
+            NotificationChannel ch=new NotificationChannel(id,source.getName()+" · 잠금 중",NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setSound(source.getSound(),source.getAudioAttributes());
+            if(source.getVibrationPattern()!=null)ch.setVibrationPattern(source.getVibrationPattern());
+            ch.enableVibration(source.shouldVibrate());
+            nm.createNotificationChannel(ch);
+        }
         return id;
     }
     // Two device alarms cover the entire queue. The inexact one survives exact access revocation.
@@ -207,23 +224,25 @@ public final class Alerts extends BroadcastReceiver {
         NotificationManager nm=c.getSystemService(NotificationManager.class);
         String normalChannel=channel(c,r);
         NotificationChannel normal=nm.getNotificationChannel(normalChannel);
-        boolean locked=c.getSystemService(KeyguardManager.class).isKeyguardLocked()
-            ||!c.getSystemService(PowerManager.class).isInteractive();
-        Activity host=visible.get();
-        boolean direct=full&&!locked&&host!=null&&!host.isFinishing()&&!host.isDestroyed()
-            &&(demo||normal!=null&&normal.getImportance()>=NotificationManager.IMPORTANCE_HIGH);
-        boolean usePlayer=(direct||receiver&&locked&&fullScreenAllowed(c))&&r.fullSoundEnabled()
-            &&normal!=null&&normal.getImportance()>=NotificationManager.IMPORTANCE_HIGH&&normal.getSound()!=null;
+        if(normal==null||normal.getImportance()==NotificationManager.IMPORTANCE_NONE)return BLOCKED;
+        Reminder.Presentation mode=r.presentation(c.getSystemService(PowerManager.class).isInteractive(),
+            c.getSystemService(KeyguardManager.class).isKeyguardLocked(),
+            full&&normal.getImportance()>=NotificationManager.IMPORTANCE_HIGH&&fullScreenAllowed(c));
+        boolean launch=mode==Reminder.Presentation.FULL_SCREEN;
+        boolean usePlayer=launch&&receiver&&r.fullSoundEnabled()&&normal.getSound()!=null;
         String selectedChannel=usePlayer?channel(c,r,true):normalChannel;
         if(usePlayer&&(nm.getNotificationChannel(selectedChannel).getSound()!=null||nm.getNotificationChannel(selectedChannel).getImportance()<NotificationManager.IMPORTANCE_HIGH)){
             // A user may override a channel in Android settings; don't play twice.
             usePlayer=false;selectedChannel=normalChannel;
         }
+        if(mode==Reminder.Presentation.LOCKED_NOTICE){
+            selectedChannel=lockedChannel(nm,normal);
+            if(nm.getNotificationChannel(selectedChannel).getImportance()==NotificationManager.IMPORTANCE_NONE)return BLOCKED;
+        }
         final long token=usePlayer?SystemClock.elapsedRealtimeNanos():0;
         PendingIntent openAlert=null;
-        Intent alarm=null;
-        if(full){
-            alarm=new Intent(c,FullScreenAlert.class).setAction("app.isol.dump.FULL_SCREEN")
+        if(launch){
+            Intent alarm=new Intent(c,FullScreenAlert.class).setAction("app.isol.dump.FULL_SCREEN")
                 .setData(Uri.parse("dump://alert/"+i.id+(testTag==null?"":"/"+testTag))).putExtra("note",i.id)
                 .putExtra("demo",demo).putExtra("snoozed",snoozed).putExtra("early",early).putExtra("lead",r.lead)
                 .putExtra("eventAt",eventAt).putExtra("soundToken",token)
@@ -231,59 +250,60 @@ public final class Alerts extends BroadcastReceiver {
             if(demo)alarm.putExtra("rule",r.encode()).putExtra("testTag",testTag);
             openAlert=PendingIntent.getActivity(c,3,alarm,FLAGS);
         }
+        PendingIntent openRecord=PendingIntent.getActivity(c,0,open,FLAGS);
         Notification.Builder b=new Notification.Builder(c,selectedChannel).setSmallIcon(R.drawable.bell)
             .setColor(Palette.current(c).fill).setContentTitle(i.title).setContentText(detail)
-            .setCategory(full?Notification.CATEGORY_ALARM:Notification.CATEGORY_REMINDER).setAutoCancel(true).setShowWhen(true)
+            .setCategory(launch?Notification.CATEGORY_ALARM:Notification.CATEGORY_REMINDER).setAutoCancel(true).setShowWhen(true)
             .setVisibility(r.hidden?(full?Notification.VISIBILITY_PRIVATE:Notification.VISIBILITY_SECRET):Notification.VISIBILITY_PUBLIC)
-            .setContentIntent(full?openAlert:PendingIntent.getActivity(c,0,open,FLAGS));
+            .setContentIntent(launch?openAlert:openRecord);
         if(full&&r.hidden){
             b.setPublicVersion(new Notification.Builder(c,selectedChannel).setSmallIcon(R.drawable.bell)
                 .setContentTitle("Dump 알림").setContentText("예약한 알림 시간이에요").setVisibility(Notification.VISIBILITY_PUBLIC).build());
         }
-        if(!direct&&r.useFullScreen(fullScreenAllowed(c)))b.setFullScreenIntent(openAlert,true);
+        // Android handles the locked-screen launch from this single notification.
+        if(launch)b.setFullScreenIntent(openAlert,true);
         if(!demo){
             b.addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,r.snooze+"분 후 다시",action(c,DELAY,i.id)).build());
             b.addAction(new Notification.Action.Builder((android.graphics.drawable.Icon)null,
                 i.type==Parser.TASK&&r.repeat==0?"완료":"확인",action(c,DONE,i.id)).build());
         }else b.setTimeoutAfter(full?45000:15000);
         final String tag=testTag==null?"dump."+i.id:testTag;
+        // An old player's timeout must never replace a newer popup for this record.
+        fullSoundGate.cancel(i.id);soundFallbacks.remove(i.id);
         if(usePlayer){
             fullSoundGate.register(i.id,token);
             soundFallbacks.put(i.id,()->{
-                boolean active=false;
-                for(StatusBarNotification event:nm.getActiveNotifications())
-                    if(tag.equals(event.getTag())&&event.getId()==1){active=true;break;}
-                if(!active||!allowed(c))return;
-                try{
-                    nm.cancel(tag,1);
-                    b.setChannelId(normalChannel).setFullScreenIntent(null,false);
-                    if(r.hidden)b.setPublicVersion(new Notification.Builder(c,normalChannel).setSmallIcon(R.drawable.bell)
-                        .setContentTitle("Dump 알림").setContentText("예약한 알림 시간이에요").setVisibility(Notification.VISIBILITY_PUBLIC).build());
-                    nm.notify(tag,1,b.build());
-                }catch(SecurityException ignored){}
+                if(!active(nm,tag)||!allowed(c))return;
+                postLockedNotice(c,nm,normal,tag,b,openRecord,r.hidden);
             });
         }
         try{
             nm.notify(tag,1,b.build());
-            if(direct){
-                try{host.startActivity(alarm);}
-                catch(ActivityNotFoundException|SecurityException ignored){Log.w("DumpAlerts","Full-screen view unavailable; notification retained");}
-            }
             if(!demo)Log.i("DumpAlerts","Scheduled notification posted id="+i.id+" channel="+selectedChannel);
             if(usePlayer){
                 // If Android declines to show the activity or the player can't
-                // start, the same alert receives its ordinary channel sound.
+                // start, sound can fall back without sending a new popup.
                 main.postDelayed(()->soundFailed(i.id,token),4000);
                 return WAIT_SOUND;
             }
             return POSTED;
         }catch(SecurityException denied){
             if(usePlayer){fullSoundGate.cancel(i.id);soundFallbacks.remove(i.id);}
-            if(full&&allowed(c))try{
-                b.setChannelId(normalChannel).setFullScreenIntent(null,false);nm.notify(tag,1,b.build());return POSTED;
-            }catch(SecurityException ignored){}
+            if(launch&&allowed(c)&&postLockedNotice(c,nm,normal,tag,b,openRecord,r.hidden))return POSTED;
         }
         return BLOCKED;
+    }
+    private static boolean postLockedNotice(Context c,NotificationManager nm,NotificationChannel normal,String tag,
+            Notification.Builder b,PendingIntent openRecord,boolean hidden){
+        try{
+            String channel=lockedChannel(nm,normal);
+            if(nm.getNotificationChannel(channel).getImportance()==NotificationManager.IMPORTANCE_NONE)return false;
+            b.setChannelId(channel).setFullScreenIntent(null,false).setContentIntent(openRecord);
+            if(hidden)b.setPublicVersion(new Notification.Builder(c,channel).setSmallIcon(R.drawable.bell)
+                .setContentTitle("Dump 알림").setContentText("예약한 알림 시간이에요").setVisibility(Notification.VISIBILITY_PUBLIC).build());
+            nm.notify(tag,1,b.build());
+            return true;
+        }catch(SecurityException ignored){return false;}
     }
     public void onReceive(Context c,Intent in){
         String a=in.getAction();boolean deferred=false;
