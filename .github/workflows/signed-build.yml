@@ -1,4 +1,4 @@
-# Candidate build: 1.9.6 (live glass dock and shared selection lenses)
+# Candidate build: 1.9.6 (verify calendar link above floating glass dock)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

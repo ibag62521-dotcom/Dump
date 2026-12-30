@@ -372,12 +372,37 @@ PYVOL
   dump_ui /tmp/minimal-calendar.xml
   grep -Eq '월 [0-9]+일' /tmp/minimal-calendar.xml
   adb exec-out screencap -p > minimal-calendar.png
-  for tries in 1 2 3; do
+  # The floating glass dock is drawn over the scroll view. UIAutomator can
+  # report a calendar link that is behind it; that is not a tappable link yet.
+  # Scroll until the whole target is above the quick-record bar (microphone).
+  for tries in 1 2 3 4 5 6; do
     dump_ui /tmp/calendar-widget-entry.xml
-    if grep -q '홈 화면 위젯' /tmp/calendar-widget-entry.xml; then break; fi
-    adb shell input swipe 500 1800 500 700 450
+    if python3 - <<'PYWIDGET'
+from xml.etree import ElementTree as ET
+import re,sys
+nodes=list(ET.parse('/tmp/calendar-widget-entry.xml').iter('node'))
+def bounds(n):
+    return tuple(map(int,re.findall(r'\d+',n.get('bounds',''))))
+target=next((n for n in nodes if n.get('text')=='홈 화면 위젯'),None)
+mic=next((n for n in nodes if n.get('content-desc')=='마이크'),None)
+if target is None or mic is None:
+    print('Widget entry: target or dock not visible',flush=True)
+    sys.exit(1)
+x,y,r,b=bounds(target)
+dock_top=bounds(mic)[1]-24
+print('Widget entry bounds:',(x,y,r,b),'clear above:',dock_top,flush=True)
+sys.exit(0 if r>x and b>y and b<=dock_top else 1)
+PYWIDGET
+    then break; fi
+    adb shell input swipe 500 1700 500 700 450
     sleep 1
+    if [[ "$tries" == 6 ]]; then
+      adb exec-out screencap -p > widget-entry-not-clear.png
+      echo 'Widget entry could not scroll clear of dock' >&2
+      exit 1
+    fi
   done
+  adb exec-out screencap -p > widget-entry-clear.png
   click_label '홈 화면 위젯'
   for tries in 1 2 3 4 5; do
     dump_ui /tmp/month-widget-gallery.xml
