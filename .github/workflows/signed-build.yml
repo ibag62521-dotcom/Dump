@@ -1,4 +1,4 @@
-# Candidate build: 1.10.4 (reversible summaries and widget state refresh)
+# Candidate build: 1.10.4 (widget refresh, reversible summaries and numeric safeguards)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

@@ -13,11 +13,11 @@ final class NoteSummary {
     private static final Pattern DATE=Pattern.compile(
         "(?<![가-힣a-zA-Z0-9./-])(?:(\\d{4})년\\s*(\\d{1,2})월\\s*(\\d{1,2})일|"
         +Parser.DAY.pattern()+")(?:에는|에도|까지는|까지|에|엔|은|는)?(?=$|[\\s,，·]|아침|새벽|오전|오후|저녁|밤)");
-    private static final Pattern NEGATIVE=Pattern.compile("(?:지\\s*(?:말|마|않|못|마세요)|(?:^|\\s)(?:안|못)\\s|않아|말아|금지|하지마|안됨|취소됐|취소되|보류|안\\s*돼)");
-    private static final String ACTION="조립|설치|정리|확인|청소|공부|복습|신청|제출|준비|구매|운동|세탁|예약|작업|수리|결제|납부|연락|작성|수정|검토|백업|교체|등록|포장|분리|반납|충전|출력|저장|출발|방문|수령|부탁|보관|전달|정돈|설거지|분리수거|세척|점검|정비|반송|통화|구입|주문|다운로드|업데이트|제거|처리|완성|발송|문의|신청서 제출|전화|전송|송금|이체|이동|출근|퇴근|연습|신고|취소|반품|교환|검사|인쇄|완료|요청|신청서 작성";
+    private static final Pattern NEGATIVE=Pattern.compile("(?:지\\s*(?:말|마|않|못)|(?:^|\\s)(?:안|못)\\s|않아|말아|금지|하지마|안됨|취소됐|취소되|보류|안\\s*돼)");
+    private static final String ACTION="조립|설치|정리|확인|청소|공부|복습|신청|제출|준비|구매|운동|세탁|예약|작업|수리|결제|납부|연락|작성|수정|검토|백업|교체|등록|포장|분리|반납|충전|출력|저장|출발|방문|수령|부탁|보관|전달|정돈|산책|양치|다림질|설거지|분리수거|세척|점검|정비|반송|통화|구입|주문|다운로드|업데이트|제거|처리|완성|발송|문의|신청서 제출|전화|전송|송금|이체|이동|출근|퇴근|연습|신고|취소|반품|교환|검사|인쇄|완료|요청|신청서 작성";
     private static final String END="(?:야\\s*(?:해(?:요)?|돼(?:요)?|하(?:다|는데|겠어)|합니다|한다|함|되(?:는데|겠다|네|죠|지|는거야)|됩니다|된다|지)|야겠(?:어|다)|야지|자|기로\\s*했(?:다|어)|려고\\s*해)[.!~。！]*$";
     private static final String[][] VERBS={
-        {"옮겨둬","옮겨 두기"},{"챙겨둬","챙겨 두기"},{"넣어둬","넣어 두기"},{"사둬","사 두기"},
+        {"끝내","끝내기"},{"꺼내둬","꺼내 두기"},{"내려놔","내려놓기"},{"옮겨둬","옮겨 두기"},{"챙겨둬","챙겨 두기"},{"넣어둬","넣어 두기"},{"사둬","사 두기"},
         {"가져다둬","가져다 두기"},{"사와","사 오기"},{"놓고와","놓고 오기"},{"갖다놔","갖다 놓기"},
         {"둬","두기"},{"두어","두기"},{"놔","놓기"},{"놓아","놓기"},{"버려","버리기"},
         {"가져다줘","가져다주기"},{"다녀와","다녀오기"},{"고쳐","고치기"},{"닦아","닦기"},
@@ -35,7 +35,7 @@ final class NoteSummary {
         JOINED=Pattern.compile("(?<![가-힣])("+alternatives+")야\\s*(?:하고|되고|하며|되며)[,，]?\\s+");
         VERB_END=Pattern.compile("(?<![가-힣])("+alternatives+")"+END);
     }
-    private static final Pattern OBJECT=Pattern.compile("(?<![가-힣A-Za-z0-9])([가-힣A-Za-z0-9]{1,40})[을를]\\s+(?=(?:"+ACTION+")|(?:옮기|보내|챙기|치우|꺼내|찾|읽|넣|받|만들|바꾸|사|먹|마시|쓰|끄|켜|두|놓|버리|고치|닫|열)기)");
+    private static final Pattern OBJECT=Pattern.compile("(?<![가-힣A-Za-z0-9])([가-힣A-Za-z0-9]{1,40})[을를]\\s+(?=(?:"+ACTION+")|(?:옮기|보내|챙기|치우|꺼내|찾|읽|넣|받|만들|바꾸|사|먹|마시|쓰|끄|켜|두|놓|버리|고치|닫|열|끝내)기)");
     private static final Pattern SEQUENCE=Pattern.compile("("+ACTION+")\\s*(?:하고(?:\\s*나서)?|한\\s*뒤(?:에)?|한\\s*후에?)\\s+");
     private static final Pattern DUTY=Pattern.compile("("+ACTION+")\\s*(?:해"+END+"|하(?:자|기로\\s*했(?:다|어)|려고\\s*해)[.!~]*$|할\\s*(?:예정|거야|거예요)[.!~]*$)");
     private static final Pattern PLAN=Pattern.compile("("+ACTION+")\\s*해야\\s*(?:지|겠어|겠다|되겠어|된다)[.!~]*$");
@@ -110,8 +110,11 @@ final class NoteSummary {
                 String part=parts[j];
                 if(part.isEmpty()||NEGATIVE.matcher(part).find()||part.contains("?")||part.contains("？"))continue;
                 String t=compact(part);
-                if(type==Parser.EVENT&&t.equals(part)&&!part.contains("제외")&&!part.matches(".*[0-9]\\.$"))
-                    t=Parser.eventTitle(part.replaceFirst("[.!~。]+$",""));
+                if(type==Parser.EVENT&&t.equals(part)&&!part.contains("제외")){
+                    String plain=part.replaceFirst("[.!~。]+$","");
+                    String event=Parser.eventTitle(plain.replaceFirst("(회의|모임|약속|세미나|수업|미팅|면담|상담)[이가]?\\s*있을\\s*예정(?:이야|입니다|이에요)?$","$1"));
+                    if(!event.equals(plain))t=event;
+                }
                 if(t.isEmpty())t=part;
                 if(j+1<parts.length&&!t.matches(".*[.!?。！？]$"))t+=".";
                 parts[j]=t;
@@ -133,7 +136,8 @@ final class NoteSummary {
     }
     private static String compact(String s){
         if(s.isEmpty()||s.length()>2000||NEGATIVE.matcher(s).find()||s.endsWith("?")||s.endsWith("？")||s.contains("://"))return s;
-        String t=DUTY.matcher(s).replaceFirst("$1하기");
+        String t=s.replaceFirst("("+ACTION+")\\s*해\\s*(?:줘|주세요|줄래|두자|두세요)[.!~。！]*$","$1하기");
+        t=DUTY.matcher(t).replaceFirst("$1하기");
         t=PLAN.matcher(t).replaceFirst("$1하기");
         if(t.equals(s)){
             Matcher verb=VERB_END.matcher(s);
@@ -153,8 +157,8 @@ final class NoteSummary {
         // of exclusions, conditions and all following objects intact.
         t=obligations(t).replaceAll("("+ACTION+")\\s*해야\\s*(?:하고|되고|하며|되며)[,，]?\\s+","$1하기. ")
            .replaceAll("(?<![가-힣])치우고\\s+(?=.+(?:하기|두기|놓기))","정리 후 ")
-           .replaceAll("(?<![가-힣])가져다\\s*두고\\s+","가져다 두고 ")
-           .replaceAll("(?<![가-힣])([가-힣0-9]+?)(?:이랑|랑)\\s+([가-힣0-9]+)(?=\\s+(?:가져|챙|옮|정리|준비|사기|두기))","$1·$2");
+           .replaceAll("(?<![가-힣])가져다\\s*두고\\s+","가져다 두고 ");
+        t=t.replaceAll("("+ACTION+")(?:을|를)\\s+하기(?=[.]|$)","$1하기");
         t=SEQUENCE.matcher(t).replaceAll("$1 후 ");
         t=OBJECT.matcher(t).replaceAll("$1 ");
         // Keep the source noun when condensing a relocation, e.g. 기존 서랍에서 물건 옮기기.

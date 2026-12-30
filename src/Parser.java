@@ -10,7 +10,7 @@ final class Parser {
     static final int NOTE=0, EVENT=1, TASK=2, COST=3;
     static final String[] labels={"메모","일정","할 일","지출"};
     static final Pattern CLOCK=Pattern.compile("(?<![0-9])(?:(오전|오후|저녁|아침|밤|새벽|낮)\\s*)?([01]?\\d|2[0-3])(?::([0-5]\\d)|시(?!간|즌|대|험|장|작)(?:\\s*([0-5]?\\d)분|\\s*(반))?)(?!\\d)");
-    static final Pattern DAY=Pattern.compile("(?<![가-힣])(?:내일모레|내일모래|모레|글피|오늘|내일|그제|그저께|어제|금일|익일)|(?:(다음|이번|지난)\\s*주\\s*)?([월화수목금토일])요일|(?<![0-9.])(?:(\\d{4})[./-])?(\\d{1,2})(?:월\\s*|[./-])(\\d{1,2})일?(?![0-9]|\\s*(?:원|만\\s*원|천\\s*원|억\\s*원))");
+    static final Pattern DAY=Pattern.compile("(?<![가-힣])(?:내일모레|내일모래|모레|글피|오늘|내일|그제|그저께|어제|금일|익일)|(?:(다음|이번|지난)\\s*주\\s*)?([월화수목금토일])요일|(?<![0-9.vV])(?<!버전 )(?<!버전)(?<!version )(?<!Version )(?:(\\d{4})[./-])?(\\d{1,2})(?:월\\s*|[./-])(\\d{1,2})일?(?![0-9]|[.]\\d|\\s*(?:버전|[vV]ersion|퍼센트|%|[kK][gG]|[cC][mM]|[kK][mM]|[mM][mM]|[mM][lL]|리터|그램|[mMgGlL](?![a-zA-Z])|배속|원|만\\s*원|천\\s*원|억\\s*원))");
     static final Pattern PREFIX=Pattern.compile("^(메모|노트|할\\s*일|체크|todo|일정|약속|지출|가계부)(?:\\s*[:：]\\s*|\\s+|$)",Pattern.CASE_INSENSITIVE);
     static final Pattern SCHEDULE=Pattern.compile("^(일정|약속)(?:\\s*[:：]\\s*|\\s+|$)");
     static final Pattern OBLIGATION=Pattern.compile("(?:[가-힣]야\\s*(?:하(?:는데|지|고|는|니|죠|자|겠|다)|해|돼|되|함|할|겠)|해야지|해야겠|해야만|해야$|잊지\\s*말|잊으면\\s*안|잊지\\s*않|꼭\\s*하기|알려\\s*줘|리마인드|기억해\\s*줘|(?:사|구매하|결제하|납부하|송금하|내|챙기|제출하|예약하|읽|쓰|먹|마시|연락하)기로|(?:살|낼|보낼|구매할|결제할|납부할|먹을|할)\\s*(?:예정|계획|거야|거예요|거임))");
