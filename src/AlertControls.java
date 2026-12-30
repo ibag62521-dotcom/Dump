@@ -57,27 +57,77 @@ final class AlertControls {
         }
     }
 
-    static void modes(MainActivity a,LinearLayout parent,int selected,IntConsumer change){
-        LinearLayout tiles=a.box(true);tiles.setBackground(a.lens(24,false));a.pad(tiles,4,4);
-        tiles.setContentDescription("알림 표시 방식");
-        String[] icons={"조용히","알림 설정","팝업","전체 화면"};
-        for(int n=0;n<4;n++){
-            final int mode=n;
-            boolean on=selected==mode;
-            if(n!=0)tiles.addView(new Space(a),a.lp(a.dp(2),1));
-            LinearLayout tile=a.box(false);tile.setGravity(Gravity.CENTER);
-            tile.setMinimumHeight(a.dp(80));a.pad(tile,2,8);
-            tile.setBackground(on?a.selectedGlass(21):null);tile.setSelected(on);
-            int color=on?a.ACCENT:a.INK;
-            tile.addView(new Art.Symbol(a,icons[n],color),a.lp(a.dp(30),a.dp(30)));
-            a.gap(tile,7);
-            TextView title=a.text(Reminder.modes[n],14,color,true);
-            title.setGravity(Gravity.CENTER);tile.addView(title,a.lp(MATCH,WRAP));
-            a.tap(tile,()->{if(selected!=mode)change.accept(mode);});
-            tiles.addView(tile,a.flex());
+    // Keep the same indicator and buttons attached across mode changes.
+    // slideLens resumes at the current position even after a rapid second tap.
+    static final class Modes extends FrameLayout {
+        private final MainActivity a;
+        private final LensLabels labels;
+        private final View pill;
+        private final LinearLayout[] tiles=new LinearLayout[Reminder.modes.length];
+        private int selected;
+
+        Modes(MainActivity host,int initial,IntConsumer change){
+            super(host);a=host;selected=initial;
+            setBackground(a.lens(24,false));a.pad(this,4,4);setClipToOutline(true);
+            pill=new View(a);pill.setBackground(a.selectedGlass(21));
+            addView(pill,new FrameLayout.LayoutParams(1,1));
+            labels=new LensLabels(a);labels.setContentDescription("알림 표시 방식");
+            String[] icons={"조용히","알림 설정","팝업","전체 화면"};
+            for(int n=0;n<tiles.length;n++){
+                final int mode=n;
+                if(n!=0)labels.addView(new Space(a),a.lp(a.dp(2),1));
+                LinearLayout tile=tiles[n]=a.box(false);tile.setGravity(Gravity.CENTER);
+                tile.setMinimumHeight(a.dp(80));a.pad(tile,2,8);tile.setSelected(n==initial);
+                tile.addView(new Art.Symbol(a,icons[n],a.INK),a.lp(a.dp(30),a.dp(30)));
+                a.gap(tile,7);
+                TextView title=a.text(Reminder.modes[n],14,a.INK,true);
+                title.setGravity(Gravity.CENTER);tile.addView(title,a.lp(MATCH,WRAP));
+                a.tap(tile,()->{
+                    if(!isEnabled()||selected==mode)return;
+                    tiles[selected].setSelected(false);
+                    selected=mode;tile.setSelected(true);
+                    align(true);change.accept(mode);
+                });
+                labels.addView(tile,a.flex());
+            }
+            labels.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+                if(r-l!=or-ol||b-t!=ob-ot)align(false);
+            });
+            addView(labels,new FrameLayout.LayoutParams(MATCH,WRAP));
         }
-        // Bound the row by its tallest label, even with a large system font.
-        parent.addView(tiles,a.lp(MATCH,WRAP));
+        private void align(boolean animate){
+            View tile=tiles[selected];
+            int width=tile.getWidth(),height=labels.getHeight();
+            if(width<=0||height<=0)return;
+            ViewGroup.LayoutParams size=pill.getLayoutParams();
+            if(size.width!=width||size.height!=height){
+                size.width=width;size.height=height;pill.requestLayout();
+            }
+            if(animate)a.slideLens(pill,labels,tile.getLeft(),labels.getWidth()-width);
+            else{
+                if(pill.getTag() instanceof ValueAnimator)((ValueAnimator)pill.getTag()).cancel();
+                pill.setTranslationX(tile.getLeft());pill.setScaleX(1);pill.setScaleY(1);
+                ((GlassSurface)pill.getBackground()).tilt(0);labels.invalidate();
+            }
+        }
+    }
+
+    // Disabled ViewGroups still dispatch touches to their children. Disable
+    // descendants too, including switches, seek bars and accessibility actions.
+    static void enabled(View view,boolean on){
+        view.setEnabled(on);
+        if(view instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++)enabled(group.getChildAt(i),on);
+        }
+    }
+    static void available(View view,boolean on,boolean animate){
+        enabled(view,on);
+        float alpha=on?1f:.48f;
+        view.animate().cancel();
+        if(animate&&ValueAnimator.areAnimatorsEnabled())
+            view.animate().alpha(alpha).setDuration(180).setInterpolator(ease).start();
+        else view.setAlpha(alpha);
     }
 
     static final class Card {

@@ -1,5 +1,6 @@
 package app.isol.dump;
 
+import android.animation.*;
 import android.app.*;
 import android.content.*;
 import android.net.Uri;
@@ -16,7 +17,8 @@ import static app.isol.dump.MainActivity.*;
 final class AlertSheet {
     final MainActivity a;
     final boolean global;
-    final LinearLayout list,fields;
+    final LinearLayout list,options,fields;
+    private ValueAnimator resize;
     LinearLayout section;
     final MotionSheet dialog;
     final AlertControls.Card[] cards=new AlertControls.Card[3];
@@ -42,17 +44,18 @@ final class AlertSheet {
         list.addView(top,a.lp(MATCH,WRAP));
         if(parent==null)dialog=a.sheet(list);
         else{dialog=new MotionSheet(a,list);dialog.show();}
-        top.addView(new AlertControls.Toggle(a,"알림 사용",r.enabled,on->{
-            r.enabled=on;draw();
-        }),a.lp(a.dp(56),a.dp(48)));
+        top.addView(new AlertControls.Toggle(a,"알림 사용",r.enabled,this::setEnabled),
+            a.lp(a.dp(56),a.dp(48)));
         top.addView(a.icon("닫기",a.INK,23,dialog::dismiss),a.lp(a.dp(40),a.dp(48)));
         if(parent!=null)parent.getWindow().getDecorView().setAlpha(0);
         dialog.setOnDismissListener(d->{
-            soundPreview.stop();
+            stopResize();soundPreview.stop();
             if(a.alertSheet==this)a.alertSheet=null;
             if(parent!=null&&parent.isShowing())a.returnToSheet(parent.getWindow().getDecorView());
         });
-        fields=a.box(false);list.addView(fields,a.lp(MATCH,WRAP));
+        options=a.box(false);list.addView(options,a.lp(MATCH,WRAP));a.gap(options,12);
+        options.addView(new AlertControls.Modes(a,r.style,this::setMode),a.lp(MATCH,WRAP));
+        fields=a.box(false);options.addView(fields,a.lp(MATCH,WRAP));
         list.setPadding(a.dp(17),0,a.dp(17),0);
         LinearLayout footer=a.box(false);
         test=a.box(true);test.setGravity(Gravity.CENTER);test.setMinimumHeight(a.dp(48));
@@ -69,7 +72,55 @@ final class AlertSheet {
         });
         done.setBackground(a.tintedGlass(a.FILL,26));done.setMinHeight(a.dp(52));
         footer.addView(done,a.lp(MATCH,WRAP));dialog.footer(footer);
+        device();
+        if(global){
+            TextView tip=a.text("시간이 있는 일정과 할 일에 적용해요. 개별 설정은 유지됩니다.",13,a.MUTED,false);
+            a.pad(tip,7,5);list.addView(tip,a.lp(MATCH,WRAP));
+        }else list.addView(a.action("기본 설정 따르기",a.ACCENT,()->{save.accept("");dialog.dismiss();}),a.lp(MATCH,WRAP));
         draw();
+    }
+    private void setEnabled(boolean on){
+        r.enabled=on;
+        if(!on){
+            soundPreview.stop();previewId++;
+            // A previous test can occupy several lines. Keep its measured
+            // space while clearing stale feedback and ignoring late callbacks.
+            if(testResult.getVisibility()==View.VISIBLE)testResult.setVisibility(View.INVISIBLE);
+        }
+        availability(true);
+        if(on)status();
+    }
+    private void availability(boolean animate){
+        AlertControls.available(options,r.enabled,animate);
+        AlertControls.available(test,r.enabled,animate);
+    }
+    private void setMode(int mode){
+        if(!r.enabled||r.style==mode)return;
+        int oldHeight=fields.getHeight();
+        r.style=mode;
+        if(mode==0&&expanded==1)expanded=0;
+        draw();
+        // Some modes have an extra hint or omit sound. Ease the height change
+        // instead of jumping the bottom-anchored sheet under the moving pill.
+        if(oldHeight<=0||fields.getWidth()<=0||!ValueAnimator.areAnimatorsEnabled())return;
+        fields.measure(View.MeasureSpec.makeMeasureSpec(fields.getWidth(),View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+        int height=fields.getMeasuredHeight();
+        if(oldHeight==height)return;
+        resize=ValueAnimator.ofInt(oldHeight,height);
+        resize.setDuration(270);resize.setInterpolator(ease);
+        resize.addUpdateListener(v->{
+            fields.getLayoutParams().height=(int)v.getAnimatedValue();fields.requestLayout();
+        });
+        resize.addListener(new AnimatorListenerAdapter(){
+            @Override public void onAnimationEnd(Animator animation){
+                resize=null;fields.getLayoutParams().height=WRAP;fields.requestLayout();
+            }
+        });
+        resize.start();
+    }
+    private void stopResize(){
+        if(resize!=null){resize.cancel();resize=null;}
     }
     boolean needsPermission(){
         return !Alerts.allowed(a)||!Alerts.exact(a)||(r.fullScreen()&&!Alerts.fullScreenAllowed(a))||
@@ -229,11 +280,12 @@ final class AlertSheet {
         section=cards[index].content;
     }
     void preview(){
+        if(!r.enabled)return;
         soundPreview.stop();
         if(!r.fullScreen()&&!Alerts.allowed(a)){permission();return;}
         int id=++previewId;
         Alerts.test(a,new Reminder(r.encode()),message->{
-            if(previewId!=id||!dialog.isShowing())return;
+            if(!r.enabled||previewId!=id||!dialog.isShowing())return;
             if(a.getResources().getConfiguration().screenHeightDp<480){a.toast(message);return;}
             testResult.setText(message);testResult.setVisibility(View.VISIBLE);
         });
@@ -244,8 +296,7 @@ final class AlertSheet {
         TextView name=a.text("기기 알림 설정",15,a.INK,true);a.pad(name,8,3);line.addView(name,a.flex());
         deviceStatus=a.text("",14,a.ACCENT,true);a.pad(deviceStatus,6,3);
         line.addView(deviceStatus);line.addView(new Art.Symbol(a,"다음",a.ACCENT),a.lp(a.dp(17),a.dp(17)));
-        a.tap(line,this::deviceSettings);a.gap(fields,7);fields.addView(line,a.lp(MATCH,WRAP));
-        status();
+        a.tap(line,this::deviceSettings);a.gap(list,7);list.addView(line,a.lp(MATCH,WRAP));
     }
     void volumeControl(){
         LinearLayout card=a.box(false);a.pad(card,6,7);
@@ -273,60 +324,48 @@ final class AlertSheet {
         card.addView(hint,a.lp(MATCH,WRAP));section.addView(card,a.lp(MATCH,WRAP));
     }
     void draw(){
-        soundPreview.stop();previewId++;
-        testResult.setVisibility(View.GONE);test.setVisibility(r.enabled?View.VISIBLE:View.GONE);
-        fields.removeAllViews();fullHint=null;deviceStatus=null;
+        stopResize();soundPreview.stop();previewId++;
+        testResult.setVisibility(View.GONE);
+        fields.removeAllViews();fullHint=null;
         java.util.Arrays.fill(cards,null);
-        if(r.enabled){
-            a.gap(fields,12);
-            AlertControls.modes(a,fields,r.style,mode->{
-                r.style=mode;
-                if(mode==0&&expanded==1)expanded=0;
-                draw();
-            });
-            if(r.fullScreen()||r.style<2){
-                String hint=r.style==0?"소리와 진동 없이 알림창에만 표시해요.":"상단 배너 없이 알림창에 표시해요.";
-                TextView info=a.text(hint,13,a.MUTED,false);
-                info.setPadding(a.dp(6),a.dp(9),a.dp(6),0);fields.addView(info,a.lp(MATCH,WRAP));
-                if(r.fullScreen())fullHint=info;
-            }
-            String summary=r.timing()+(global?"":" · "+Reminder.repeats[r.repeat]);
-            card(0,"시간",global?"시간 설정":"시간과 반복",summary);
-            row("알림 시점",r.leadLabel(),()->minutes(true));
-            if(r.lead>0)toggle("정시에도 알림",r.atTime,on->{
-                r.atTime=on;cards[0].detail.setText(r.timing()+(global?"":" · "+Reminder.repeats[r.repeat]));
-            });
-            row("다시 알림",r.snooze+"분 후",()->minutes(false));
-            if(!global)row("반복",Reminder.repeats[r.repeat],this::repeat);
-            if(r.style!=0){
-                card(1,"소리","소리와 진동",soundSummary());
-                LinearLayout sound=section,extra=a.box(false);
-                toggle("소리",r.sound,on->{
-                    soundPreview.stop();r.sound=on;
-                    extra.setVisibility(on?View.VISIBLE:View.GONE);
-                    cards[1].detail.setText(soundSummary());status();
-                });
-                if(r.fullScreen()){
-                    sound.addView(extra,a.lp(MATCH,WRAP));
-                    extra.setVisibility(r.sound?View.VISIBLE:View.GONE);
-                    section=extra;
-                    row("전체 화면 전용 알림음",fullSoundName(),this::pickFullSound);
-                    volumeControl();section=sound;
-                }
-                TextView vibration=a.text("진동",15,a.INK,true);
-                vibration.setPadding(0,a.dp(7),0,a.dp(9));
-                section.addView(vibration,a.lp(MATCH,WRAP));
-                choices(VIBRATION,r.vibration,n->r.vibration=n);a.gap(section,6);
-            }
-            card(2,"잠금","잠금 화면",r.hidden?"내용 숨기기":"내용 표시");
-            choices(new String[]{"내용 숨기기","내용 표시"},r.hidden?0:1,n->r.hidden=n==0);
-            a.gap(section,6);
+        if(r.fullScreen()||r.style<2){
+            String hint=r.style==0?"소리와 진동 없이 알림창에만 표시해요.":"상단 배너 없이 알림창에 표시해요.";
+            TextView info=a.text(hint,13,a.MUTED,false);
+            info.setPadding(a.dp(6),a.dp(9),a.dp(6),0);fields.addView(info,a.lp(MATCH,WRAP));
+            if(r.fullScreen())fullHint=info;
         }
-        device();
-        if(global){
-            TextView tip=a.text("시간이 있는 일정과 할 일에 적용해요. 개별 설정은 유지됩니다.",13,a.MUTED,false);
-            a.pad(tip,7,5);fields.addView(tip,a.lp(MATCH,WRAP));
-        }else fields.addView(a.action("기본 설정 따르기",a.ACCENT,()->{save.accept("");dialog.dismiss();}),a.lp(MATCH,WRAP));
+        String summary=r.timing()+(global?"":" · "+Reminder.repeats[r.repeat]);
+        card(0,"시간",global?"시간 설정":"시간과 반복",summary);
+        row("알림 시점",r.leadLabel(),()->minutes(true));
+        if(r.lead>0)toggle("정시에도 알림",r.atTime,on->{
+            r.atTime=on;cards[0].detail.setText(r.timing()+(global?"":" · "+Reminder.repeats[r.repeat]));
+        });
+        row("다시 알림",r.snooze+"분 후",()->minutes(false));
+        if(!global)row("반복",Reminder.repeats[r.repeat],this::repeat);
+        if(r.style!=0){
+            card(1,"소리","소리와 진동",soundSummary());
+            LinearLayout sound=section,extra=a.box(false);
+            toggle("소리",r.sound,on->{
+                soundPreview.stop();r.sound=on;
+                extra.setVisibility(on?View.VISIBLE:View.GONE);
+                cards[1].detail.setText(soundSummary());status();
+            });
+            if(r.fullScreen()){
+                sound.addView(extra,a.lp(MATCH,WRAP));
+                extra.setVisibility(r.sound?View.VISIBLE:View.GONE);
+                section=extra;
+                row("전체 화면 전용 알림음",fullSoundName(),this::pickFullSound);
+                volumeControl();section=sound;
+            }
+            TextView vibration=a.text("진동",15,a.INK,true);
+            vibration.setPadding(0,a.dp(7),0,a.dp(9));
+            section.addView(vibration,a.lp(MATCH,WRAP));
+            choices(VIBRATION,r.vibration,n->r.vibration=n);a.gap(section,6);
+        }
+        card(2,"잠금","잠금 화면",r.hidden?"내용 숨기기":"내용 표시");
+        choices(new String[]{"내용 숨기기","내용 표시"},r.hidden?0:1,n->r.hidden=n==0);
+        a.gap(section,6);
+        availability(false);status();
     }
     String soundSummary(){
         String sound=!r.sound?"무음":r.fullScreen()?"음량 "+r.fullVolume+"%":"소리 켬";

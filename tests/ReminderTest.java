@@ -77,6 +77,10 @@ final class ReminderTest {
             }
             if(repeat==0&&!at)assert y.next(d,"13:00",initial,z)==0;
             y.enabled=false;assert y.next(d,"13:00",initial-1,z)==0;
+            Reminder restored=new Reminder(y.encode());
+            assert !restored.enabled;
+            restored.enabled=true;
+            assert restored.encode().equals(x.encode());
             assert y.presentation(false,true,true)==STANDARD;
             combinations++;
         }

@@ -328,7 +328,12 @@ subprocess.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
 PYALERT
   sleep 1
   adb exec-out screencap -p > default-reminders.png
+  adb shell settings put global animator_duration_scale 1
+  click_label '조용히'
+  click_label '일반'
+  click_label '팝업'
   click_label '전체 화면'
+  adb shell settings put global animator_duration_scale 0
   click_label '소리와 진동'
   scroll_to_label(){
     for attempt in 1 2 3 4; do
@@ -738,8 +743,21 @@ PYROW
   done
   click_label '알림 사용'
   dump_ui /tmp/alerts-off.xml
-  if grep -q '테스트 알림 보내기' /tmp/alerts-off.xml; then exit 1; fi
+  adb exec-out screencap -p > alerts-off.png
   click_label '알림 사용'
+  dump_ui /tmp/alerts-on.xml
+  python3 - <<'PYTOGGLE'
+from xml.etree import ElementTree as ET
+def labels(path):
+    return {(n.get('text') or n.get('content-desc')):n for n in ET.parse('/tmp/'+path+'.xml').iter('node')}
+before,off,on=map(labels,['reminders','alerts-off','alerts-on'])
+for key in ['알림 사용','조용히','일반','팝업','전체 화면','시간과 반복','알림 시점','다시 알림','소리와 진동','잠금 화면','테스트 알림 보내기','적용']:
+    assert before[key].get('bounds')==off[key].get('bounds')==on[key].get('bounds'),key
+    assert off[key].get('enabled')==('true' if key in ('알림 사용','적용') else 'false'),key
+    assert on[key].get('enabled')=='true',key
+assert off['알림 사용'].get('checked')=='false' and on['알림 사용'].get('checked')=='true'
+print('Smoke: reminder switch kept the open section, mode row, footer and button bounds in place')
+PYTOGGLE
   click_label '알림 시점'
   dump_ui /tmp/minutes.xml
   grep -q '미리 알림' /tmp/minutes.xml

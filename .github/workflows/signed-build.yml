@@ -1,4 +1,4 @@
-# Candidate build: 1.10.2 (shared glass and schedule placement)
+# Candidate build: 1.10.3 (stable reminder sheet and sliding mode selection)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:
