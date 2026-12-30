@@ -26,11 +26,17 @@ final class Records extends SQLiteOpenHelper {
             id=c.getLong(0);title=c.getString(1);type=c.getInt(2);day=LocalDate.parse(c.getString(3));
             time=c.getString(4);cost=c.getLong(5);done=c.getInt(6)!=0;saved=c.getInt(7)!=0;
             rule=c.getString(8);fire=c.getLong(9);later=c.getLong(10);iconKey=c.getString(11);noteSummary=c.getString(12);
+            // Refresh stale no-op summaries from earlier releases without moving a relative date.
+            if(type==Parser.NOTE&&organized()&&noteSummary.equals(title.trim()))
+                noteSummary=NoteSummary.organize(title,LocalDate.now(),day,true,type,time,cost).text;
         }
         ExpenseIcons icon(){return ExpenseIcons.resolve(displayTitle(),iconKey);}
         String category(){return type==Parser.COST?icon().group:Parser.labels[type];}
         boolean timed(){return !saved&&!done&&!time.isEmpty()&&(type==Parser.EVENT||type==Parser.TASK);}
-        boolean organized(){return type==Parser.NOTE&&!noteSummary.isEmpty();}
+        boolean organized(){return !noteSummary.isEmpty();}
+        void refreshSummary(){
+            if(organized())noteSummary=NoteSummary.organize(title,LocalDate.now(),day,true,type,time,cost).text;
+        }
         String displayTitle(){return organized()?noteSummary:type==Parser.COST?Expense.legacy(title):title;}
         String subtitle(){
             String info=type==Parser.COST?Parser.won(cost):time.isEmpty()?"":time;
@@ -79,7 +85,7 @@ final class Records extends SQLiteOpenHelper {
         ContentValues v=new ContentValues();
         if(i.id!=0)v.put("id",i.id);
         v.put("title",i.title);v.put("day",i.day.toString());v.put("time",i.time);v.put("type",i.type);
-        v.put("note_summary",i.type==Parser.NOTE?i.noteSummary:"");
+        v.put("note_summary",i.noteSummary);
         v.put("icon",i.type==Parser.COST?i.iconKey:"");
         v.put("cost",i.cost);v.put("done",i.done);v.put("saved",i.saved);v.put("rule",i.rule);
         i.fire=Alerts.next(context,i,System.currentTimeMillis());

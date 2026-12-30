@@ -252,7 +252,7 @@ public final class Alerts extends BroadcastReceiver {
         }
         PendingIntent openRecord=PendingIntent.getActivity(c,0,open,FLAGS);
         Notification.Builder b=new Notification.Builder(c,selectedChannel).setSmallIcon(R.drawable.bell)
-            .setColor(Palette.current(c).fill).setContentTitle(i.title).setContentText(detail)
+            .setColor(Palette.current(c).fill).setContentTitle(i.displayTitle()).setContentText(detail)
             .setCategory(launch?Notification.CATEGORY_ALARM:Notification.CATEGORY_REMINDER).setAutoCancel(true).setShowWhen(true)
             .setVisibility(r.hidden?(full?Notification.VISIBILITY_PRIVATE:Notification.VISIBILITY_SECRET):Notification.VISIBILITY_PUBLIC)
             .setContentIntent(launch?openAlert:openRecord);

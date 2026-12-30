@@ -114,10 +114,110 @@ public final class NotificationProbe extends Instrumentation {
             a.finish();
         });
     }
+    // Exercise framework reapply (not just a fresh inflation), as a launcher does.
+    private void widgetRoundTrip(Context c,Records db){
+        android.widget.FrameLayout host=new android.widget.FrameLayout(c);
+        for(int k:new int[]{3,5,2,4}){
+            int type=k==3?Parser.TASK:k==4?Parser.COST:Parser.EVENT;
+            View root=new Widgets.Tile(c,db,k,155,158).r.apply(c,host);
+            android.widget.TextView detail=root.findViewById(R.id.detail);
+            android.widget.LinearLayout rows=root.findViewById(R.id.lines);
+            boolean list=k==3||k==5;
+            check(rows.getChildCount()==0&&(!list||detail.getVisibility()==View.VISIBLE),"initial "+k);
+            Records.Item item=new Records.Item();item.type=type;item.title="original text";
+            item.noteSummary="short title";item.cost=k==4?4500:0;
+            db.store(item);
+            new Widgets.Tile(c,db,k,155,158).r.reapply(c,root);
+            check(detail.getVisibility()==(list?View.GONE:View.VISIBLE),"stale detail "+k);
+            if(k==2)check("short title".contentEquals(detail.getText()),"all-day upcoming title");
+            else{
+                check(rows.getChildCount()==1,"one row "+k);
+                android.widget.TextView caption=rows.findViewById(R.id.name);
+                check("short title".contentEquals(caption.getText()),"widget summary "+k);
+            }
+            if(k==3){
+                Intent done=new Intent(Widgets.TAP).putExtra("id",item.id).putExtra("done",true);
+                Widgets.Tasks provider=new Widgets.Tasks();
+                provider.onReceive(c,done);provider.onReceive(c,done);
+                item=db.find(item.id);
+                check(item.done&&item.organized(),"idempotent complete");
+                new Widgets.Tile(c,db,k,155,158).r.reapply(c,root);
+                check(rows.getChildCount()==1&&"✓".contentEquals(((android.widget.TextView)rows.findViewById(R.id.time)).getText()),"done marker");
+                provider.onReceive(c,done.putExtra("done",false));
+                check(!db.find(item.id).done,"undo complete");
+            }
+            item.saved=true;db.store(item);
+            new Widgets.Tile(c,db,k,155,158).r.reapply(c,root);
+            check(rows.getChildCount()==0&&(!list||detail.getVisibility()==View.VISIBLE),"archive "+k);
+            if(k==2)check(detail.getVisibility()==View.GONE,"stale next event");
+            if(k==4)check("0원".contentEquals(detail.getText()),"reset total");
+            item.saved=false;item.day=LocalDate.now().minusDays(1);db.store(item);
+            new Widgets.Tile(c,db,k,155,158).r.reapply(c,root);
+            check(rows.getChildCount()==0,"past day "+k);
+            db.remove(item);
+        }
+        for(int k=0;k<Widgets.types.length;k++){
+            View root=new Widgets.Tile(c,db,k,150,130).r.apply(c,host);
+            new Widgets.Tile(c,db,k,320,280).r.reapply(c,root);
+        }
+    }
+    private View findLabel(View view,String label){
+        if(view.getVisibility()!=View.VISIBLE)return null;
+        if(view instanceof android.widget.TextView&&label.contentEquals(((android.widget.TextView)view).getText()))return view;
+        if(view instanceof android.view.ViewGroup){
+            android.view.ViewGroup group=(android.view.ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++){
+                View found=findLabel(group.getChildAt(i),label);
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
+    private void tapLabel(MainActivity a,String label){
+        View root=a.dialogs.get(a.dialogs.size()-1).getWindow().getDecorView();
+        View v=findLabel(root,label);
+        while(v!=null&&!v.isClickable())v=v.getParent() instanceof View?(View)v.getParent():null;
+        check(v!=null&&v.performClick(),"could not click "+label);
+    }
+    private void recordRoundTrip(Context c,Records db){
+        MainActivity a=(MainActivity)startActivitySync(new Intent(c,MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        waitForIdleSync();
+        String[] raw={"서류 가져다 두고 펜 제외하고 서랍에 둬야해","팀 회의가 있어요","파일을 제출해야 해","아메리카노를 구매했어"};
+        String[] compact={"서류 가져다 두고 펜 제외하고 서랍에 두기","팀 회의","파일 제출하기","아메리카노"};
+        for(int t=0;t<4;t++){
+            Records.Item item=new Records.Item();item.type=t;item.title=raw[t];item.day=LocalDate.now().minusDays(1);
+            if(t==Parser.COST){item.cost=4700;item.iconKey="coffee";}
+            if(t==Parser.EVENT||t==Parser.TASK){item.time="09:15";Reminder r=new Reminder();r.enabled=false;item.rule=r.encode();}
+            db.store(item);
+            for(boolean on:new boolean[]{true,false}){
+                runOnMainSync(()->a.edit(a.db.find(item.id),""));
+                waitForIdleSync();
+                runOnMainSync(()->tapLabel(a,"자동 정리"));
+                waitForIdleSync();
+                runOnMainSync(()->tapLabel(a,"저장"));
+                SystemClock.sleep(530);waitForIdleSync();
+                Records.Item saved=db.find(item.id);
+                check(saved.organized()==on&&saved.title.equals(item.title)&&saved.displayTitle().equals(on?compact[t]:raw[t]),
+                    "toggle "+t+" "+on+" got "+saved.displayTitle());
+                check(saved.time.equals(item.time)&&saved.day.equals(item.day)&&saved.cost==item.cost&&saved.rule.equals(item.rule)
+                    &&saved.iconKey.equals(item.iconKey),"metadata "+t);
+                if(on){
+                    BulkEdit archive=new BulkEdit();archive.saved=true;
+                    check(archive.project(saved).noteSummary.equals(saved.noteSummary),"bulk edit "+t);
+                }
+            }
+            db.remove(item);
+        }
+        runOnMainSync(a::finish);
+    }
     public void onStart(){
         Context c=getTargetContext();Bundle result=new Bundle();
         try(Records db=new Records(c)){
-            if("glass".equals(scenario)){glass(c);}
+            if("widgets".equals(scenario)){
+                runOnMainSync(()->widgetRoundTrip(c,db));
+                recordRoundTrip(c,db);
+            }else if("glass".equals(scenario)){glass(c);}
             else if("blocked".equals(scenario)){
                 check(!Alerts.allowed(c),"expected denied permission");
                 Records.Item i=fixture(db,1,0);

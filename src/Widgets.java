@@ -43,7 +43,11 @@ public class Widgets extends AppWidgetProvider {
         if(TAP.equals(in.getAction())){
             try(Records db=new Records(c)){
                 Item i=db.find(in.getLongExtra("id",0));
-                if(i!=null&&!i.saved&&i.type==TASK){i.done=!i.done;db.write(i);}
+                if(i!=null&&!i.saved&&i.type==TASK){
+                    boolean target=in.getBooleanExtra("done",!i.done);
+                    if(i.done!=target){i.done=target;db.write(i);}
+                    else refresh(c);
+                }else refresh(c);
             }
         }else super.onReceive(c,in);
     }
@@ -54,7 +58,7 @@ public class Widgets extends AppWidgetProvider {
                 boolean landscape=c.getResources().getConfiguration().orientation==2;
                 int w=b.getInt(landscape?AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH:AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
                 int h=b.getInt(landscape?AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT:AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
-                if(k==6&&Build.VERSION.SDK_INT>=31){
+                if((k==3||k==4||k==5||k==6)&&Build.VERSION.SDK_INT>=31){
                     ArrayList<SizeF> sizes=b.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
                     if(sizes!=null&&!sizes.isEmpty()&&sizes.size()<=2){
                         Map<SizeF,RemoteViews> views=new LinkedHashMap<>();
@@ -73,7 +77,13 @@ public class Widgets extends AppWidgetProvider {
         if(key.equals("edit")){a.openReminder(i);return;}
         a.root.post(()->{
             if(a.isDestroyed()||a.isFinishing())return;
+            // A widget always represents today, even when the app was on a different day.
+            if(!key.equals("month")){
+                a.homeDay=a.today=LocalDate.now();a.tab=0;
+                a.drawTabs();a.moveTab(false);a.render(false);a.scroll.scrollTo(0,0);
+            }
             switch(key){
+                case "home":break;
                 case "voice":a.voice();break;
                 case "quick":a.edit(null,a.draft);break;
                 case "event":a.edit(null,"",EVENT);break;
@@ -94,9 +104,10 @@ public class Widgets extends AppWidgetProvider {
         final int w,h;
         int dp(int n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
         PendingIntent intent(String key,long n){
-            boolean check="check".equals(key);
+            boolean check="check".equals(key)||"uncheck".equals(key);
             Intent i=new Intent(c,check?Tasks.class:MainActivity.class).setAction(check?TAP:OPEN)
                 .setData(Uri.parse("dump://widgets/"+key+"/"+n)).putExtra("note",n).putExtra("id",n).putExtra("action",key);
+            if(check)i.putExtra("done","check".equals(key));
             return check?PendingIntent.getBroadcast(c,1,i,Alerts.FLAGS):PendingIntent.getActivity(c,1,i,Alerts.FLAGS);
         }
         void symbol(int id,String name,String desc,String key,int color){
@@ -139,9 +150,10 @@ public class Widgets extends AppWidgetProvider {
             RemoteViews row=new RemoteViews(c.getPackageName(),R.layout.dump_widget_line);
             row.setTextViewText(time,task?(i.done?"✓":"○"):i.time.isEmpty()?"종일":i.time);
             row.setTextColor(time,tint);
-            row.setTextViewText(name,i.title);row.setTextColor(name,i.done?muted:ink);
-            row.setOnClickPendingIntent(line,intent(task?"check":"edit",i.id));
-            row.setContentDescription(line,i.title+(task?(i.done?" 완료 해제":" 완료하기"):" "+i.time));
+            String caption=i.displayTitle();
+            row.setTextViewText(name,caption);row.setTextColor(name,i.done?muted:ink);
+            row.setOnClickPendingIntent(line,intent(task?(i.done?"uncheck":"check"):"edit",i.id));
+            row.setContentDescription(line,caption+(task?(i.done?" 완료 해제":" 완료하기"):" "+i.time));
             r.addView(lines,row);
         }
         Tile(Context c,Records db,int k,int width,int height){
@@ -151,6 +163,10 @@ public class Widgets extends AppWidgetProvider {
             ink=night?0xfffffcfd:0xff211b22;tint=p.accent(night);muted=night?0xffd5cbd2:0xff655e66;
             r=new RemoteViews(c.getPackageName(),R.layout.dump_widget);
             r.setImageViewBitmap(backdrop,card(k==0||k==2));
+            // Reapplying RemoteViews does not restore XML defaults. Clear optional
+            // state on every render, including empty -> populated -> empty.
+            r.setViewVisibility(detail,View.GONE);
+            r.setTextViewText(detail,"");
             r.removeAllViews(lines);
             int inset=dp(w<190?12:17);
             r.setViewPadding(stack,inset,0,dp(w<190?7:12),0);
@@ -161,10 +177,15 @@ public class Widgets extends AppWidgetProvider {
             }else if(k==1){
                 title("빠른 기록",16,ink);symbol(left,"추가","글로 기록","quick",tint);symbol(right,"마이크","음성 기록","voice",tint);
             }else if(k==2){
-                List<Item> events=db.read("saved=0 AND type=1 AND done=0 AND (day>? OR (day=? AND time>=?))","day,time,id LIMIT 1",today,today,LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+                List<Item> events=db.read("saved=0 AND type=1 AND done=0 AND (day>? OR (day=? AND time>=?))","day,time,id LIMIT 1",today,today,LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT)));
+                // Prefer a timed event today, but do not skip all-day records for a future day.
+                if(events.isEmpty()||!events.get(0).day.equals(date)){
+                    List<Item> allDay=db.read("saved=0 AND type=1 AND done=0 AND day=? AND time=''","id LIMIT 1",today);
+                    if(!allDay.isEmpty())events=allDay;
+                }
                 if(events.isEmpty()){title("일정 추가",15,Color.WHITE);return;}
                 Item i=events.get(0);String when=i.day.equals(date)?"":i.day.equals(date.plusDays(1))?"내일 ":i.day.getMonthValue()+"/"+i.day.getDayOfMonth()+" ";
-                title(when+(i.time.isEmpty()?"종일":i.time),when.isEmpty()?20:15,Color.WHITE);sub(i.title,13,Color.WHITE);
+                title(when+(i.time.isEmpty()?"종일":i.time),when.isEmpty()?20:15,Color.WHITE);sub(i.displayTitle(),13,Color.WHITE);
                 r.setOnClickPendingIntent(android.R.id.background,intent("edit",i.id));
             }else if(k==4){
                 List<Item> all=db.read("saved=0 AND type=3 AND day=?","id DESC",today);long total=0;
@@ -172,7 +193,7 @@ public class Widgets extends AppWidgetProvider {
                 title("오늘 지출",13,tint);symbol(right,"추가","지출 추가","cost",tint);
                 sub(won(total),total>999999?15:19,ink);
                 if(!all.isEmpty()&&h>=107){
-                    Item i=all.get(0);i.title=i.displayTitle();i.time="최근";entry(i,false);
+                    Item i=all.get(0);i.time="최근";entry(i,false);
                 }
             }else if(k==6){
                 title(date.getMonthValue()+"월",w<220?17:21,ink);symbol(right,"추가","일정 추가","event",tint);calendar();

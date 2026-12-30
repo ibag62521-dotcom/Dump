@@ -564,7 +564,7 @@ public class MainActivity extends Activity {
         time.setPadding(0,0,dp(42),0);info.addView(time,lp(MATCH,WRAP));
         if(focus!=null){
             gap(info,5);
-            TextView caption=text(focus.title,21,WHITE,true);
+            TextView caption=text(focus.displayTitle(),21,WHITE,true);
             caption.setMaxLines(2);caption.setEllipsize(TextUtils.TruncateAt.END);info.addView(caption,lp(MATCH,WRAP));
         }else{
             time.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -974,6 +974,8 @@ public class MainActivity extends Activity {
                 if(!isDestroyed())remember(input.getText().toString());
             }
         });
+        FrameLayout summarySlot=new FrameLayout(this);
+        top.addView(summarySlot,lp(WRAP,WRAP));
         top.addView(icon("닫기",MUTED,24,dialog::dismiss),lp(dp(44),dp(44)));
         TextView split=action("일정 2개로 나누기",ACCENT,()->{});
         split.setBackground(tintedGlass(PALE,23));
@@ -992,23 +994,28 @@ public class MainActivity extends Activity {
             Pair proposal;
             List<Batch.Part> batch=Collections.emptyList();
             boolean one,showBatch;
-            boolean datePicked,titleOverride;
+            boolean titleOverride,keepSource=item.organized();
             String summary=item.noteSummary;
-            boolean organized(){return type==NOTE&&!summary.isEmpty();}
+            boolean organized(){return !summary.isEmpty();}
+            void summarize(boolean allowDate){
+                String raw=input.getText().toString();
+                NoteSummary result=NoteSummary.organize(raw,LocalDate.now(),date,!allowDate,
+                        type,clock,amount(price.getText().toString()));
+                summary=result.text;
+                if(allowDate)date=result.date;
+            }
             void toggleSummary(){
                 String raw=input.getText().toString();
-                if(raw.trim().isEmpty()){input.setError("정리할 메모를 입력해 주세요.");keyboard(input);return;}
-                fixed=true;
+                if(raw.trim().isEmpty()){input.setError("정리할 내용을 입력해 주세요.");keyboard(input);return;}
+                fixed=true;keepSource=true;
                 if(organized()){
                     summary="";
                 }else{
-                    if(item.organized()&&raw.equals(item.title)){
-                        // Reopening a saved 'tomorrow' note must not move it forward every day.
+                    if(item.organized()&&raw.equals(item.title)&&type==item.type&&date.equals(item.day)
+                            &&clock.equals(item.time)&&amount(price.getText().toString())==item.cost){
                         summary=item.noteSummary;
-                    }else{
-                        NoteSummary result=NoteSummary.make(raw,LocalDate.now(),date,datePicked);
-                        summary=result.text;date=result.date;
-                    }
+                    }else summarize(fresh&&type==NOTE&&!manualDay);
+                    if(summary.equals(raw.trim()))toast("의미를 유지하기 위해 원문을 그대로 표시해요.");
                     manualDay=true;
                     getSystemService(InputMethodManager.class).hideSoftInputFromWindow(input.getWindowToken(),0);
                 }
@@ -1017,9 +1024,12 @@ public class MainActivity extends Activity {
             }
             void category(int n){
                 fixed=true;
-                if(n!=NOTE)summary="";
-                if(n!=type)titleOverride=false;
-                type=n;update();
+                if(n!=type){
+                    titleOverride=false;
+                    type=n;
+                    if(organized())summary="";
+                }
+                update();
             }
             void reviewBatch(){
                 if(!batch.isEmpty())new BatchReview(MainActivity.this,dialog,batch,rule);
@@ -1069,7 +1079,7 @@ public class MainActivity extends Activity {
             }
             String title(){
                 String raw=input.getText().toString().trim();
-                if(organized())return input.getText().toString();
+                if(organized()||keepSource)return input.getText().toString();
                 if(raw.isEmpty()||titleOverride)return raw;
                 if(type==NOTE)return !fresh||type!=parsed.type||one?raw:parsed.title;
                 if(!fresh&&type==item.type&&raw.equals(item.title))return raw;
@@ -1095,6 +1105,7 @@ public class MainActivity extends Activity {
                 segments.setVisibility(showBatch?View.GONE:View.VISIBLE);
                 when.setVisibility(showBatch?View.GONE:View.VISIBLE);
                 if(showBatch){
+                    summarySlot.setVisibility(View.GONE);
                     proposal=null;
                     details.select(NOTE);preview.setVisibility(View.GONE);
                     suggestions();split.setVisibility(View.VISIBLE);
@@ -1103,27 +1114,31 @@ public class MainActivity extends Activity {
                     return;
                 }
                 if(!fixed)type=parsed.type;
+                summarySlot.setVisibility(type==TASK||type==EVENT?View.VISIBLE:View.GONE);
                 if(!manualDay)date=parsed.date;
                 boolean compact=organized();
                 input.setVisibility(compact?View.GONE:View.VISIBLE);
                 organizedText.setVisibility(compact?View.VISIBLE:View.GONE);
-                if(compact)NoteStyle.apply(MainActivity.this,organizedText,summary);
+
                 detailGap.setVisibility(type==NOTE?View.GONE:View.VISIBLE);
                 if(!manualTime)clock=parsed.time;
                 if(!manualCost){writing=true;price.setText(parsed.cost>0?""+parsed.cost:"");writing=false;}
+                if(compact)NoteStyle.apply(MainActivity.this,organizedText,summary);
                 for(int i=0;i<4;i++)chips[i].setSelected(i==type);
                 if(highlighted!=type)move(true);
                 if(input.length()==0)input.setHint(!fixed?hint:type==COST?"사용처 또는 품목":type==TASK?"할 일 입력":type==EVENT?"일정 이름과 시간":"메모 입력");
                 when.removeAllViews();
                 TextView day=action(date.getYear()==today.getYear()?date.format(dateFmt):date.toString(),ACCENT,()->{
-                    GlassPrompt.date(MainActivity.this,date,value->{date=value;manualDay=true;datePicked=true;update();});
+                    GlassPrompt.date(MainActivity.this,date,value->{date=value;manualDay=true;if(organized())summarize(false);update();});
                 });
                 when.addView(day,flex());
-                if(type==NOTE){
+                summarySlot.removeAllViews();
+                View organize=NoteStyle.button(MainActivity.this,compact,this::toggleSummary);
+                if(type==NOTE||type==COST){
                     day.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);pad(day,3,6);
-                    when.addView(NoteStyle.button(MainActivity.this,compact,this::toggleSummary),lp(WRAP,WRAP));
-                }
-                proposal=type!=EVENT||titleOverride?null:parsed.pair!=null?parsed.pair:fresh?null:Parser.recover(clock,input.getText().toString().trim());
+                    when.addView(organize,lp(WRAP,WRAP));
+                }else summarySlot.addView(organize);
+                proposal=type!=EVENT||titleOverride||compact?null:parsed.pair!=null?parsed.pair:fresh?null:Parser.recover(clock,input.getText().toString().trim());
                 if(!batch.isEmpty()){
                     proposal=null;split.setText("기록 "+batch.size()+"개로 나누기");split.setVisibility(View.VISIBLE);
                 }else{
@@ -1140,16 +1155,16 @@ public class MainActivity extends Activity {
                 if(proposal==null&&(type==EVENT||type==TASK)){
                     when.addView(action(clock.isEmpty()?"시간 추가":clock,ACCENT,()->{
                         LocalTime time=clock.isEmpty()?LocalTime.now():LocalTime.parse(clock);
-                        GlassPrompt.time(MainActivity.this,time,value->{clock=value.toString();manualTime=true;update();});
+                        GlassPrompt.time(MainActivity.this,time,value->{clock=value.toString();manualTime=true;if(organized())summarize(false);update();});
                     }));
                     if(!clock.isEmpty()){
-                        View clear=icon("닫기",MUTED,18,()->{clock="";manualTime=true;update();});
+                        View clear=icon("닫기",MUTED,18,()->{clock="";manualTime=true;if(organized())summarize(false);update();});
                         clear.setContentDescription("시간 삭제");when.addView(clear,lp(dp(44),dp(44)));
                     }
                 }
                 save.setText(fresh&&proposal!=null?"일정 2개 확인":!fresh&&proposal!=null?"하나로 저장":"저장");
                 String result=title();
-                if(type==COST)details.icon.bind(result,amount(price.getText().toString()),iconKey,
+                if(type==COST)details.icon.bind(compact?summary:result,amount(price.getText().toString()),iconKey,
                     value->{iconKey=value;update();});
                 boolean transformed=type!=NOTE&&!titleOverride&&!result.isEmpty()&&!result.equals(typed.trim());
                 preview.setVisibility(proposal!=null||transformed?View.VISIBLE:View.GONE);
@@ -1166,12 +1181,13 @@ public class MainActivity extends Activity {
             void save(){
                 if(showBatch){reviewBatch();return;}
                 if(fresh&&proposal!=null){review(proposal,null,date,dialog,rule);return;}
-                if(title().isEmpty()){input.setError("내용을 적어주세요.");return;}
+                String sourceTitle=title();
+                if(sourceTitle.trim().isEmpty()){input.setError("내용을 적어주세요.");return;}
                 long cost=type==COST?amount(price.getText().toString()):0;
                 if(type==COST&&cost==0){price.setError("1원 이상 금액을 입력하세요.");price.requestFocus();return;}
                 item.noteSummary=organized()?summary:"";
                 item.iconKey=type==COST?iconKey:"";
-                item.rule=type==EVENT||type==TASK?rule:"";item.type=type;item.title=title();item.day=date;item.cost=cost;
+                item.rule=type==EVENT||type==TASK?rule:"";item.type=type;item.title=sourceTitle;item.day=date;item.cost=cost;
                 item.time=type==TASK||type==EVENT?clock:"";item.done=type==TASK&&item.done;
                 db.write(item);if(tab==3)selected=date;
                 if(fresh)finishDraft();
@@ -1189,7 +1205,7 @@ public class MainActivity extends Activity {
             int n=k;TextView chip=action(labels[k],MUTED,()->ui.category(n));
             pad(chip,1,6);chip.setMinHeight(dp(40));ui.chips[k]=chip;choice.addView(chip,flex());
         }
-        watch(input,ui::update);watch(price,()->{if(!ui.writing){ui.manualCost=true;ui.update();}});ui.update();
+        watch(input,ui::update);watch(price,()->{if(!ui.writing){ui.manualCost=true;if(ui.organized())ui.summarize(false);ui.update();}});ui.update();
         tap(split,()->{
             if(ui.showBatch){ui.one=true;ui.fixed=true;ui.type=NOTE;ui.update();}
             else if(!ui.batch.isEmpty())ui.reviewBatch();

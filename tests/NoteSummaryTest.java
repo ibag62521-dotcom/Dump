@@ -10,7 +10,63 @@ final class NoteSummaryTest {
         assert x.text.equals(expected):raw+" -> "+x.text;
         count++;
     }
+    static void record(int type,String raw,String clock,long price,String expected){
+        NoteSummary result=NoteSummary.organize(raw,NOW,NOW,true,type,clock,price);
+        assert result.date.equals(NOW):result.date;
+        assert result.text.equals(expected):raw+" -> "+result.text+" expected "+expected;
+        count++;
+    }
+    static void records(){
+        for(int t:new int[]{Parser.NOTE,Parser.EVENT,Parser.TASK}){
+            record(t,"방 물건 치우고 창문 수리 부탁해야하고 책이랑 공책 가져다 두고 연필, 펜 제외하고 서랍에 둬야해","",0,
+                "방 물건 정리 후 창문 수리 부탁하기. 책·공책 가져다 두고 연필, 펜 제외하고 서랍에 두기");
+            record(t,"서류 챙겨야 하고 은행에 가야 해","",0,"서류 챙기기. 은행에 가기");
+            record(t,"부모님한테 전화해야 해. 전등 꺼야 해!","",0,"부모님께 전화하기. 전등 끄기");
+            record(t,"노트북을 챙겨야 해\n학생증은 빼고 서류를 보내야 돼","",0,"노트북 챙기기\n학생증은 빼고 서류 보내기");
+            record(t,"오늘 우산을 챙겨야 해","",0,"우산 챙기기");
+            record(t,"내일 우산을 챙겨야 해","",0,"내일 우산 챙기기");
+            record(t,"내일 가고 모레 돌아오기","",0,"내일 가고 모레 돌아오기");
+            record(t,"비가 오면 우산 챙겨야 해","",0,"비가 오면 우산 챙기기");
+            record(t,"자료 보내지 말고 백업만 해야 해","",0,"자료 보내지 말고 백업만 해야 해");
+            record(t,"파일을 삭제하면 안 돼","",0,"파일을 삭제하면 안 돼");
+            record(t,"준비물은 가방에 넣어둬야 해","",0,"준비물은 가방에 넣어 두기");
+            record(t,"회의가 취소됐어","",0,"회의가 취소됐어");
+            record(t,"12,300원 송금해야 해","",0,"12,300원 송금하기");
+            record(t,"수업 끝나면 책 두 권 반납해야지","",0,"수업 끝나면 책 두 권 반납하기");
+            record(t,"공책은 제외하고 나머지만 챙겨야 해","",0,"공책은 제외하고 나머지만 챙기기");
+            record(t,"주소 https://example.org/12/29","",0,"주소 https://example.org/12/29");
+            record(t,"계좌번호 123-456-789","",0,"계좌번호 123-456-789");
+            record(t,"장보기","",0,"장보기");
+            record(t,"도서관에 갈까?","",0,"도서관에 갈까?");
+            record(t,"분리수거해야 하고 설거지해야 돼","",0,"분리수거하기. 설거지하기");
+            for(String end:new String[]{"야해","야 해요","야 돼","야 합니다","야겠다","야지","야 함","야된다"}){
+                record(t,"상자를 창고에 둬"+end,"",0,"상자를 창고에 두기");
+                record(t,"코드를 검토해"+end,"",0,"코드 검토하기");
+            }
+        }
+        record(Parser.TASK,"오후 3시까지 보고서를 제출해야 해","15:00",0,"오후 3시까지 보고서 제출하기");
+        record(Parser.TASK,"오전 8시에 약 먹어야 해","08:00",0,"약 먹기");
+        record(Parser.EVENT,"일정: 오늘 오후 3시에 치과에서 진료받기로 했어","15:00",0,"치과 진료");
+        record(Parser.EVENT,"오전 9시에 팀 회의가 있어요","09:00",0,"팀 회의");
+        record(Parser.EVENT,"오전 9시에 팀 회의가 있어요","10:00",0,"오전 9시에 팀 회의");
+        record(Parser.EVENT,"오전 10시부터 12시까지 회의가 있어","10:00",0,"오전 10시부터 12시까지 회의");
+        record(Parser.EVENT,"오후 2시 수업, 5시 모임","14:00",0,"오후 2시 수업, 5시 모임");
+        record(Parser.EVENT,"약속 취소하지 마","",0,"약속 취소하지 마");
+        record(Parser.COST,"오늘 카페에서 커피 두 잔에 9천 원 썼어","",9000,"커피 2잔");
+        record(Parser.COST,"지출: 오늘 아메리카노 4,500원 결제했어","",4500,"아메리카노");
+        record(Parser.COST,"아메리카노를 구매했어","",4500,"아메리카노");
+        record(Parser.COST,"샌드위치 사 먹었어","",5500,"샌드위치");
+        record(Parser.COST,"기차표 3만원 환불받았어","",30000,"기차표 3만원 환불받았어");
+        record(Parser.COST,"커피 5000원 빵 3000원","",8000,"커피 5000원 빵 3000원");
+        record(Parser.COST,"점심 8천원 결제했어","",9000,"점심 8천원 결제했어");
+        record(Parser.COST,"커피 4500원 안 샀어","",4500,"커피 4500원 안 샀어");
+        record(Parser.COST,"영수증 9,000원\n주문번호 123","",9000,"영수증 9,000원\n주문번호 123");
+        record(Parser.COST,"책 12권 3만원에 샀어","",30000,"책 12권");
+        check("12월 31일까지 제출해야 해",2,"12월 31일까지 제출하기");
+        check("메모: 2027년 1월 1일에 알람을 켜야 해",3,"알람 켜기");
+    }
     public static void main(String[] args){
+        records();
         check("내일 아침에 일어나면 책상 조립하고 현재 책상에서 짐 옮겨야해",1,"아침에 일어나서 책상 조립 후 책상 짐 옮기기");
         check("금요일에 학교 끝나고 도서관 가서 공부해야지",3,"학교 끝나고 도서관에서 공부하기");
         check("다음 주 월요일에 교수님한테 메일 보내야 돼",6,"교수님께 메일 보내기");

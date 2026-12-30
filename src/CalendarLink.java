@@ -196,6 +196,7 @@ public final class CalendarLink extends JobService {
                 Item latest=db.find(i.id);
                 if(latest==null||!expected.equals(stamp(latest))||latest.saved||latest.type!=i.type)return false;
                 latest.day=i.day;latest.time=i.time;latest.title=i.title;latest.saved=i.saved;
+                latest.refreshSummary();
                 db.store(latest);sql.setTransactionSuccessful();localChanged=true;
             }finally{sql.endTransaction();}
             Alerts.clear(c,i.id);return true;

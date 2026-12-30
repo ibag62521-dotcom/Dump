@@ -42,7 +42,7 @@ final class NoteStyle {
         chip.addView(new Space(a),a.lp(a.dp(5),1));
         chip.addView(a.text("자동 정리",14,fg,true));
         target.addView(chip,new FrameLayout.LayoutParams(WRAP,WRAP,Gravity.CENTER));
-        target.setMinimumHeight(a.dp(48));target.setTooltipText(on?"원문으로 돌아가기":"메모 자동 정리");
+        target.setMinimumHeight(a.dp(48));target.setTooltipText(on?"원문으로 돌아가기":"기록 자동 정리");
         a.tap(target,click);return target;
     }
 }

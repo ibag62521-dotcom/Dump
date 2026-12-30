@@ -28,6 +28,7 @@ probe(){
 }
 adb shell appops set app.isol.dump SCHEDULE_EXACT_ALARM allow
 adb shell appops set app.isol.dump USE_FULL_SCREEN_INTENT allow
+probe widgets
 probe blocked
 adb shell pm grant app.isol.dump android.permission.POST_NOTIFICATIONS
 probe restore

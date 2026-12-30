@@ -19,7 +19,6 @@ final class BulkEdit {
         if(day!=null)i.day=day;
         if(saved!=null)i.saved=saved;
         i.type=target(source);
-        if(i.type!=NOTE)i.noteSummary="";
         if(i.type==COST){
             if(expense!=null){
                 if(expense.isEmpty())i.iconKey="";
@@ -35,6 +34,7 @@ final class BulkEdit {
             if(i.type==TASK){if(done!=null)i.done=done;}
             else i.done=false;
         }
+        if(i.type!=source.type||!i.day.equals(source.day)||!i.time.equals(source.time))i.refreshSummary();
         return i;
     }
 }
