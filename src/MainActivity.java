@@ -937,12 +937,22 @@ public class MainActivity extends Activity {
         EditText input=field(hint,fresh?start:item.title);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setMinLines(2);input.setMaxLines(6);input.setGravity(Gravity.TOP);input.setSelection(input.length());
-        panel.addView(input,lp(MATCH,WRAP));
+        // Keep text and the control in separate rows of the same glass field.
+        LinearLayout entry=box(false);
+        entry.setBackground(tintedGlass(FIELD,18));
+        input.setBackground(null);pad(input,14,13);
+        entry.addView(input,lp(MATCH,WRAP));
         // Keep the actual editor (and therefore the draft) unchanged while showing the summary.
         TextView organizedText=text("",17,ACCENT,true);
         organizedText.setGravity(Gravity.START|Gravity.TOP);organizedText.setMinLines(2);
-        organizedText.setBackground(tintedGlass(FIELD,18));pad(organizedText,14,13);
-        organizedText.setVisibility(View.GONE);panel.addView(organizedText,lp(MATCH,WRAP));gap(panel,12);
+        pad(organizedText,14,13);
+        organizedText.setVisibility(View.GONE);entry.addView(organizedText,lp(MATCH,WRAP));
+        FrameLayout summarySlot=new FrameLayout(this);
+        LinearLayout.LayoutParams summaryPosition=lp(WRAP,WRAP);
+        summaryPosition.gravity=Gravity.END;
+        summaryPosition.setMarginEnd(dp(10));summaryPosition.bottomMargin=dp(4);
+        entry.addView(summarySlot,summaryPosition);
+        panel.addView(entry,lp(MATCH,WRAP));gap(panel,12);
         FrameLayout segments=new FrameLayout(this);
         segments.setBackground(track());
         pad(segments,3,3);segments.setClipToOutline(true);
@@ -974,8 +984,6 @@ public class MainActivity extends Activity {
                 if(!isDestroyed())remember(input.getText().toString());
             }
         });
-        FrameLayout summarySlot=new FrameLayout(this);
-        top.addView(summarySlot,lp(WRAP,WRAP));
         top.addView(icon("닫기",MUTED,24,dialog::dismiss),lp(dp(44),dp(44)));
         TextView split=action("일정 2개로 나누기",ACCENT,()->{});
         split.setBackground(tintedGlass(PALE,23));
@@ -1114,7 +1122,7 @@ public class MainActivity extends Activity {
                     return;
                 }
                 if(!fixed)type=parsed.type;
-                summarySlot.setVisibility(type==TASK||type==EVENT?View.VISIBLE:View.GONE);
+                summarySlot.setVisibility(View.VISIBLE);
                 if(!manualDay)date=parsed.date;
                 boolean compact=organized();
                 input.setVisibility(compact?View.GONE:View.VISIBLE);
@@ -1131,13 +1139,13 @@ public class MainActivity extends Activity {
                 TextView day=action(date.getYear()==today.getYear()?date.format(dateFmt):date.toString(),ACCENT,()->{
                     GlassPrompt.date(MainActivity.this,date,value->{date=value;manualDay=true;if(organized())summarize(false);update();});
                 });
+                day.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);pad(day,3,6);
                 when.addView(day,flex());
-                summarySlot.removeAllViews();
-                View organize=NoteStyle.button(MainActivity.this,compact,this::toggleSummary);
-                if(type==NOTE||type==COST){
-                    day.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);pad(day,3,6);
-                    when.addView(organize,lp(WRAP,WRAP));
-                }else summarySlot.addView(organize);
+                if(summarySlot.getChildCount()==0||summarySlot.getChildAt(0).isSelected()!=compact){
+                    summarySlot.removeAllViews();
+                    summarySlot.addView(NoteStyle.button(MainActivity.this,compact,this::toggleSummary),
+                            new FrameLayout.LayoutParams(WRAP,WRAP));
+                }
                 proposal=type!=EVENT||titleOverride||compact?null:parsed.pair!=null?parsed.pair:fresh?null:Parser.recover(clock,input.getText().toString().trim());
                 if(!batch.isEmpty()){
                     proposal=null;split.setText("기록 "+batch.size()+"개로 나누기");split.setVisibility(View.VISIBLE);

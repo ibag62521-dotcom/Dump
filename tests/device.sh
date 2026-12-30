@@ -89,6 +89,14 @@ PY
 # A stale keyboard state can make BACK dismiss the composer itself.
 # The sheet resizes to keep Save accessible while the keyboard is open.
 dump_ui /tmp/ui.xml
+# A cold emulator may dismiss the first share sheet during unlock. Retry only
+# on the empty home screen, never when an editor is already open.
+if ! grep -q 'android.widget.EditText' /tmp/ui.xml && grep -q '지출 추가' /tmp/ui.xml; then
+  adb shell am force-stop app.isol.dump
+  adb shell "am start -W -n app.isol.dump/.MainActivity -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '오늘 커피 4500원짜리 먹었어'"
+  sleep 3
+  dump_ui /tmp/ui.xml
+fi
 adb exec-out screencap -p > editor.png
 grep -q '오늘 커피 4500원짜리 먹었어' /tmp/ui.xml
 grep -q 'text="4500"' /tmp/ui.xml
@@ -171,6 +179,10 @@ click_label '홈'
 echo 'Smoke: selected lens drag and tap return passed'
 # Verify the automatic icon of an existing entry, an explicit override and both inbox modes.
 grep -q '커피잔 아이콘' /tmp/after.xml
+click_label '커피'
+# Check the actual text area, label and tab bounds in the editor, including
+# a six-line scrolling draft. Close without saving before the picker test.
+python3 tests/organizer_ui.py
 click_label '커피'
 click_label '지출 아이콘 변경 · 커피잔'
 dump_ui /tmp/icons.xml
