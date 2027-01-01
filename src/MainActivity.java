@@ -947,11 +947,20 @@ public class MainActivity extends Activity {
         organizedText.setGravity(Gravity.START|Gravity.TOP);organizedText.setMinLines(2);
         pad(organizedText,14,13);
         organizedText.setVisibility(View.GONE);entry.addView(organizedText,lp(MATCH,WRAP));
+        // Both controls share the footer; the title stays at the same left inset as the text.
+        LinearLayout entryFooter=box(true);
+        entryFooter.setPadding(dp(14),0,dp(10),dp(4));
+        TextView titlePreview=text("",14,MUTED,false);
+        titlePreview.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        titlePreview.setMaxLines(2);titlePreview.setEllipsize(TextUtils.TruncateAt.END);
+        titlePreview.setMinHeight(dp(28));
+        titlePreview.setVisibility(View.INVISIBLE);
+        entryFooter.addView(titlePreview,flex());
         FrameLayout summarySlot=new FrameLayout(this);
         LinearLayout.LayoutParams summaryPosition=lp(WRAP,WRAP);
-        summaryPosition.gravity=Gravity.END;
-        summaryPosition.setMarginEnd(dp(10));summaryPosition.bottomMargin=dp(4);
-        entry.addView(summarySlot,summaryPosition);
+        summaryPosition.gravity=Gravity.CENTER_VERTICAL;
+        entryFooter.addView(summarySlot,summaryPosition);
+        entry.addView(entryFooter,lp(MATCH,WRAP));
         panel.addView(entry,lp(MATCH,WRAP));gap(panel,12);
         FrameLayout segments=new FrameLayout(this);
         segments.setBackground(track());
@@ -1013,6 +1022,9 @@ public class MainActivity extends Activity {
                 if(allowDate)date=result.date;
             }
             void toggleSummary(){
+                // Old organized event/expense entries may restore their source by tapping
+                // their compact text, but no new summary switch is offered in those categories.
+                if(!organized()&&!NoteSummary.supportsToggle(type))return;
                 String raw=input.getText().toString();
                 if(raw.trim().isEmpty()){input.setError("정리할 내용을 입력해 주세요.");keyboard(input);return;}
                 fixed=true;keepSource=true;
@@ -1036,6 +1048,7 @@ public class MainActivity extends Activity {
                     titleOverride=false;
                     type=n;
                     if(organized())summary="";
+                    if(!NoteSummary.supportsToggle(n))keepSource=false;
                 }
                 update();
             }
@@ -1113,7 +1126,7 @@ public class MainActivity extends Activity {
                 segments.setVisibility(showBatch?View.GONE:View.VISIBLE);
                 when.setVisibility(showBatch?View.GONE:View.VISIBLE);
                 if(showBatch){
-                    summarySlot.setVisibility(View.GONE);
+                    entryFooter.setVisibility(View.GONE);
                     proposal=null;
                     details.select(NOTE);preview.setVisibility(View.GONE);
                     suggestions();split.setVisibility(View.VISIBLE);
@@ -1122,7 +1135,8 @@ public class MainActivity extends Activity {
                     return;
                 }
                 if(!fixed)type=parsed.type;
-                summarySlot.setVisibility(View.VISIBLE);
+                boolean showOrganizer=NoteSummary.supportsToggle(type);
+                summarySlot.setVisibility(showOrganizer?View.VISIBLE:View.GONE);
                 if(!manualDay)date=parsed.date;
                 boolean compact=organized();
                 input.setVisibility(compact?View.GONE:View.VISIBLE);
@@ -1141,7 +1155,7 @@ public class MainActivity extends Activity {
                 });
                 day.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);pad(day,3,6);
                 when.addView(day,flex());
-                if(summarySlot.getChildCount()==0||summarySlot.getChildAt(0).isSelected()!=compact){
+                if(showOrganizer&&(summarySlot.getChildCount()==0||summarySlot.getChildAt(0).isSelected()!=compact)){
                     summarySlot.removeAllViews();
                     summarySlot.addView(NoteStyle.button(MainActivity.this,compact,this::toggleSummary),
                             new FrameLayout.LayoutParams(WRAP,WRAP));
@@ -1175,16 +1189,21 @@ public class MainActivity extends Activity {
                 if(type==COST)details.icon.bind(compact?summary:result,amount(price.getText().toString()),iconKey,
                     value->{iconKey=value;update();});
                 boolean transformed=type!=NOTE&&!titleOverride&&!result.isEmpty()&&!result.equals(typed.trim());
-                preview.setVisibility(proposal!=null||transformed?View.VISIBLE:View.GONE);
+                // Multi-event proposals stay in their original separate detail row.
+                boolean showTitle=proposal==null&&transformed;
+                entryFooter.setVisibility(showOrganizer||showTitle?View.VISIBLE:View.GONE);
+                titlePreview.setVisibility(showTitle?View.VISIBLE:View.INVISIBLE);
+                if(showTitle)titlePreview.setText("저장 제목  ·  "+result+"  ✎");
+                titlePreview.setClickable(showTitle);
+                titlePreview.setContentDescription(showTitle?"저장 제목 수정":null);
+                preview.setVisibility(proposal!=null?View.VISIBLE:View.GONE);
                 if(proposal!=null){
                     String first=proposal.titles[0],second=proposal.titles[1];
                     String times=proposal.display(0)+" · "+proposal.display(1);
                     preview.setText(first.equals(second)?first+"  ·  "+times:proposal.display(0)+" "+first+"  ·  "+proposal.display(1)+" "+second);
                     if(proposal.until)day.setText(date.format(dateFmt)+"까지");
                 }
-                else if(transformed)preview.setText("저장 제목  ·  "+result+"  ✎");
-                preview.setClickable(proposal==null&&transformed);
-                preview.setContentDescription(proposal==null&&transformed?"저장 제목 수정":null);
+
             }
             void save(){
                 if(showBatch){reviewBatch();return;}
@@ -1206,7 +1225,7 @@ public class MainActivity extends Activity {
                 if(!date.equals(base)||tab==2&&fresh)toast(date.format(dateFmt)+"에 저장했어요.");
             }
         }
-        Editor ui=new Editor();tap(alarm,ui::settings);tap(preview,ui::editSuggestedTitle);
+        Editor ui=new Editor();tap(alarm,ui::settings);tap(titlePreview,ui::editSuggestedTitle);
         tap(organizedText,()->{if(ui.organized()){ui.toggleSummary();keyboard(input);}});
         choice.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(r-l!=or-ol)ui.move(false);});
         for(int k=0;k<4;k++){

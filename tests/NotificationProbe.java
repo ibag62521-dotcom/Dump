@@ -190,6 +190,33 @@ public final class NotificationProbe extends Instrumentation {
             if(t==Parser.COST){item.cost=4700;item.iconKey="coffee";}
             if(t==Parser.EVENT||t==Parser.TASK){item.time="09:15";Reminder r=new Reminder();r.enabled=false;item.rule=r.encode();}
             db.store(item);
+            if(t==Parser.EVENT||t==Parser.COST){
+                // Previously organized records remain readable and retain raw source + metadata.
+                item.noteSummary=compact[t];db.store(item);
+                runOnMainSync(()->a.edit(a.db.find(item.id),""));
+                waitForIdleSync();
+                runOnMainSync(()->{
+                    View root=a.dialogs.get(a.dialogs.size()-1).getWindow().getDecorView();
+                    check(findLabel(root,"자동 정리")==null,"no redundant organizer for "+item.type);
+                    tapLabel(a,"저장");
+                });
+                SystemClock.sleep(530);waitForIdleSync();
+                Records.Item saved=db.find(item.id);
+                check(saved.title.equals(item.title)&&saved.noteSummary.equals(compact[t])
+                    &&saved.time.equals(item.time)&&saved.day.equals(item.day)&&saved.cost==item.cost
+                    &&saved.rule.equals(item.rule)&&saved.iconKey.equals(item.iconKey),"legacy organizer retained "+t);
+                runOnMainSync(()->a.edit(a.db.find(item.id),""));
+                waitForIdleSync();
+                runOnMainSync(()->tapLabel(a,item.noteSummary+"\u2060✧"));
+                waitForIdleSync();
+                runOnMainSync(()->tapLabel(a,"저장"));
+                SystemClock.sleep(530);waitForIdleSync();
+                saved=db.find(item.id);
+                check(!saved.organized()&&saved.title.equals(item.title)&&saved.time.equals(item.time)
+                    &&saved.day.equals(item.day)&&saved.cost==item.cost&&saved.iconKey.equals(item.iconKey),
+                    "legacy original restoration "+t);
+                db.remove(item);continue;
+            }
             for(boolean on:new boolean[]{true,false}){
                 runOnMainSync(()->a.edit(a.db.find(item.id),""));
                 waitForIdleSync();

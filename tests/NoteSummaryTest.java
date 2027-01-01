@@ -79,6 +79,10 @@ final class NoteSummaryTest {
         check("메모: 2027년 1월 1일에 알람을 켜야 해",3,"알람 켜기");
     }
     public static void main(String[] args){
+        assert NoteSummary.supportsToggle(Parser.NOTE);
+        assert NoteSummary.supportsToggle(Parser.TASK);
+        assert !NoteSummary.supportsToggle(Parser.EVENT);
+        assert !NoteSummary.supportsToggle(Parser.COST);
         records();
         check("내일 아침에 일어나면 책상 조립하고 현재 책상에서 짐 옮겨야해",1,"아침에 일어나서 책상 조립 후 책상 짐 옮기기");
         check("금요일에 학교 끝나고 도서관 가서 공부해야지",3,"학교 끝나고 도서관에서 공부하기");

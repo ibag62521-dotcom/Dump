@@ -1,4 +1,4 @@
-# Candidate build: 1.10.5 (in-field organizer and multiline share verification)
+# Candidate build: 1.10.6 (shared editor footer and category-specific organizer)
 name: Build and publish signed Dump
 on:
   workflow_dispatch:

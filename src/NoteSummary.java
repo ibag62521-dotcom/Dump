@@ -9,6 +9,8 @@ final class NoteSummary {
     final LocalDate date;
     final String text;
     private NoteSummary(LocalDate date,String text){this.date=date;this.text=text;}
+    // The parser still extracts titles/fields for every category; only the visible toggle is scoped.
+    static boolean supportsToggle(int type){return type==Parser.NOTE||type==Parser.TASK;}
 
     private static final Pattern DATE=Pattern.compile(
         "(?<![가-힣a-zA-Z0-9./-])(?:(\\d{4})년\\s*(\\d{1,2})월\\s*(\\d{1,2})일|"
